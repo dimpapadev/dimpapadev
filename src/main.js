@@ -90,7 +90,7 @@ let avatarQuoteIdx = 0
 
 const PROP_TOOLTIPS = {
   dev: '☕ Click Dimitrios for dev wisdom',
-  vinyl: '♪ Click vinyl turntable to toggle ambient audio',
+  vinyl: '♪ Click vinyl turntable to spin the Forgot About Dre beat',
   dog: '♥ Click Yorkie for actions (Pet · Jump · Turn · Treat)',
   cat: '◉ Click cat for actions (Wake · Scratches · Hop · Nap)',
 }
@@ -396,7 +396,7 @@ function toggleAudio() {
   stage3d.setAudioPlaying(isOn)
   toggleAudioBtn.classList.toggle('active', isOn)
   toggleAudioBtn.setAttribute('aria-pressed', String(isOn))
-  showToast(isOn ? '♪ Synthwave Vinyl Audio ON' : '♪ Synthwave Audio OFF')
+  showToast(isOn ? '♪ Vinyl Spinning — Forgot About Dre Beat ON' : '♪ Vinyl Audio OFF')
 }
 toggleAudioBtn.addEventListener('click', toggleAudio)
 

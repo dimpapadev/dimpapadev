@@ -1,4 +1,5 @@
-// Pure Web Audio API ambient synthwave soundscape + subtle retro micro-SFX.
+// Pure Web Audio API West-Coast Hip-Hop Instrumental ("Forgot About Dre" tribute)
+// + warm vinyl crackle + subtle tactile UI micro-SFX.
 // Off by default until the user clicks the vinyl turntable or HUD audio toggle.
 
 export class RetroAudio {
@@ -8,9 +9,13 @@ export class RetroAudio {
     this.master = null
     this.musicBus = null
     this.sfxBus = null
-    this.stepTimer = null
+    this.noiseBuffer = null
+    this.schedulerTimer = null
     this.crackleNode = null
     this.step = 0
+    this.nextNoteTime = 0
+    // 67 BPM half-time (= 134 BPM double-time) -> iconic 16th-note staccato string drive
+    this.bpm = 67
   }
 
   _ensureContext() {
@@ -18,17 +23,48 @@ export class RetroAudio {
     const AudioCtx = window.AudioContext || window.webkitAudioContext
     if (!AudioCtx) return
     this.ctx = new AudioCtx()
+
+    // Studio bus compressor to glue the West-Coast drums, staccato strings & Moog bass
+    const comp = this.ctx.createDynamicsCompressor()
+    comp.threshold.value = -14
+    comp.knee.value = 18
+    comp.ratio.value = 3.6
+    comp.attack.value = 0.004
+    comp.release.value = 0.14
+
+    // Warm vinyl output shelf so highs stay silky and classy
+    const warmth = this.ctx.createBiquadFilter()
+    warmth.type = 'lowpass'
+    warmth.frequency.value = 9600
+    warmth.Q.value = 0.5
+
     this.master = this.ctx.createGain()
     this.master.gain.value = 0.0001
+
+    comp.connect(warmth)
+    warmth.connect(this.master)
     this.master.connect(this.ctx.destination)
 
     this.musicBus = this.ctx.createGain()
-    this.musicBus.gain.value = 0.22
-    this.musicBus.connect(this.master)
+    this.musicBus.gain.value = 0.52
+    this.musicBus.connect(comp)
 
     this.sfxBus = this.ctx.createGain()
     this.sfxBus.gain.value = 0.28
     this.sfxBus.connect(this.master)
+
+    this._createNoiseBuffer()
+  }
+
+  _createNoiseBuffer() {
+    if (!this.ctx || this.noiseBuffer) return
+    const length = Math.floor(this.ctx.sampleRate * 1.0)
+    const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate)
+    const data = buffer.getChannelData(0)
+    for (let i = 0; i < length; i++) {
+      data[i] = Math.random() * 2 - 1
+    }
+    this.noiseBuffer = buffer
   }
 
   toggle() {
@@ -49,17 +85,19 @@ export class RetroAudio {
     const now = this.ctx.currentTime
     this.master.gain.cancelScheduledValues(now)
     this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now)
-    this.master.gain.exponentialRampToValueAtTime(0.65, now + 0.45)
+    this.master.gain.exponentialRampToValueAtTime(0.72, now + 0.18)
 
+    this.step = 0
+    this.nextNoteTime = now + 0.04
     this._startVinylCrackle()
-    this._startArpeggioLoop()
+    this._startDreBeatScheduler()
   }
 
   stop() {
     this.enabled = false
-    if (this.stepTimer) {
-      clearInterval(this.stepTimer)
-      this.stepTimer = null
+    if (this.schedulerTimer) {
+      clearInterval(this.schedulerTimer)
+      this.schedulerTimer = null
     }
     if (this.crackleNode) {
       try {
@@ -72,7 +110,7 @@ export class RetroAudio {
       const now = this.ctx.currentTime
       this.master.gain.cancelScheduledValues(now)
       this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now)
-      this.master.gain.exponentialRampToValueAtTime(0.0001, now + 0.3)
+      this.master.gain.exponentialRampToValueAtTime(0.0001, now + 0.25)
     }
   }
 
@@ -83,9 +121,8 @@ export class RetroAudio {
     const buffer = this.ctx.createBuffer(1, length, sampleRate)
     const data = buffer.getChannelData(0)
     for (let i = 0; i < length; i++) {
-      // Gentle warm tape hiss + occasional tiny vinyl dust pops
-      const hiss = (Math.random() * 2 - 1) * 0.006
-      const pop = Math.random() < 0.00035 ? (Math.random() * 2 - 1) * 0.14 : 0
+      const hiss = (Math.random() * 2 - 1) * 0.0045
+      const pop = Math.random() < 0.00028 ? (Math.random() * 2 - 1) * 0.11 : 0
       data[i] = hiss + pop
     }
     const src = this.ctx.createBufferSource()
@@ -94,11 +131,11 @@ export class RetroAudio {
 
     const filter = this.ctx.createBiquadFilter()
     filter.type = 'bandpass'
-    filter.frequency.value = 2400
-    filter.Q.value = 0.8
+    filter.frequency.value = 2600
+    filter.Q.value = 0.85
 
     const gain = this.ctx.createGain()
-    gain.gain.value = 0.25
+    gain.gain.value = 0.14
 
     src.connect(filter)
     filter.connect(gain)
@@ -107,36 +144,344 @@ export class RetroAudio {
     this.crackleNode = src
   }
 
-  _startArpeggioLoop() {
-    if (this.stepTimer) return
-    // Dreamy minor-9th synthwave chord progression (Am9 -> Fmaj7 -> Dm9 -> Em7)
-    const chords = [
-      [220.0, 261.63, 329.63, 392.0, 493.88],
-      [174.61, 220.0, 261.63, 329.63, 392.0],
-      [146.83, 220.0, 261.63, 329.63, 440.0],
-      [164.81, 246.94, 293.66, 392.0, 493.88],
-    ]
-    const bassNotes = [55.0, 43.65, 36.71, 41.2]
+  // Sample-accurate Web Audio lookahead scheduler for rock-solid West-Coast pocket
+  _startDreBeatScheduler() {
+    if (this.schedulerTimer) return
+    const lookaheadSec = 0.12
+    const stepDur = 60 / this.bpm / 4 // 16th note at 67 BPM (~0.2239s)
 
-    this.stepTimer = setInterval(() => {
-      if (!this.enabled || !this.ctx) return
-      const bar = Math.floor(this.step / 8) % chords.length
-      const sub = this.step % 8
-      const chord = chords[bar]
-      const now = this.ctx.currentTime
+    const scheduleStep = (stepIndex, time) => {
+      const bar = Math.floor(stepIndex / 16) % 4
+      const sub = stepIndex % 16
 
-      // Soft warm analog sub-pad on beat 0 and 4
-      if (sub === 0 || sub === 4) {
-        this._playTone(bassNotes[bar] * 2, now, 1.35, 'triangle', 0.17, 290, this.musicBus)
+      // Subtle classic West-Coast swing on odd 16th notes
+      const swingOffset = sub % 2 === 1 ? stepDur * 0.065 : 0
+      const t = time + swingOffset
+
+      // --- 1. SIGNATURE STACCATO SPICCATO STRINGS (G#m -> E -> D# harmonic minor) ---
+      // Iconic 16-step chord rhythm:
+      //   Steps 0..7:  G#m  [G#4, B4, D#5]  (+ low G#3 body)
+      //   Steps 8..10: E    [G#4, B4, E5]   (signature half-step lift D#5 -> E5!)
+      //   Steps 11..15: D#  [G4,  A#4, D#5] (sinister harmonic-minor dominant tension!)
+      let chord
+      if (sub < 8) {
+        chord = [207.65, 415.30, 493.88, 622.25] // G#3, G#4, B4, D#5
+      } else if (sub < 11) {
+        chord = [164.81, 415.30, 493.88, 659.25] // E3, G#4, B4, E5
+      } else {
+        chord = [155.56, 392.00, 466.16, 622.25] // D#3, G4(Fx4), A#4, D#5
       }
 
-      // Lush, late-night ambient Rhodes/Tape arpeggio (Treefingers / nocturnal lo-fi vibe)
-      const note = chord[sub % chord.length] * (sub >= 6 ? 2 : 1)
-      this._playTone(note, now, 0.72, 'sine', 0.055, 960, this.musicBus)
-      this._playTone(note * 1.002, now, 0.64, 'triangle', 0.02, 760, this.musicBus)
+      // Dynamic phrasing accents (stronger downbeats + chord changes on 0, 4, 8, 11, 12)
+      const isChordChange = sub === 0 || sub === 8 || sub === 11
+      const isDownbeat = sub % 4 === 0
+      const stringVel = isChordChange ? 1.0 : isDownbeat ? 0.88 : sub % 2 === 0 ? 0.72 : 0.56
+      this._playStaccatoStrings(chord, t, stepDur * 0.72, stringVel)
 
-      this.step++
-    }, 360)
+      // Subtle plucked orchestral top-octave reinforcement on chord changes
+      if (isChordChange) {
+        const topNote = chord[3] * 2 // D#6 / E6
+        this._playPluckAccent(topNote, t, 0.16, 0.055)
+      }
+
+      // --- 2. PUNCHY WEST-COAST DRE KICK PATTERN ---
+      // Classic bouncing pocket: beat 1 (0), syncopated 'a'/& pickup (2, 7), beat 3 bounce (10)
+      if (sub === 0 || sub === 7 || sub === 10) {
+        this._playKick(t, sub === 0 ? 1.0 : 0.86)
+      } else if (sub === 2 && bar % 2 === 1) {
+        // Subtle ghost double-kick on alternate bars
+        this._playKick(t, 0.62)
+      } else if (sub === 15 && bar === 3) {
+        // Turnaround pickup kick every 4th bar
+        this._playKick(t, 0.72)
+      }
+
+      // --- 3. CRISP LAYERED DRE SNARE + CLAP ON BEATS 2 & 4 (steps 4 & 12) ---
+      if (sub === 4 || sub === 12) {
+        this._playSnareClap(t, 1.0)
+      }
+
+      // --- 4. TIGHT 16TH HI-HAT GROOVE + OPEN HAT ACCENT ---
+      if (sub === 14) {
+        this._playHiHat(t, true, 0.34)
+      } else {
+        const hatVel = sub % 4 === 0 ? 0.34 : sub % 2 === 0 ? 0.24 : 0.14
+        this._playHiHat(t, false, hatVel)
+      }
+
+      // --- 5. FAT ANALOG MOOG SUB-BASS (G#1 -> E1 -> D#1) ---
+      if (sub === 0) {
+        this._playMoogBass(51.91, t, stepDur * 2.4, 0.52) // G#1
+      } else if (sub === 3) {
+        this._playMoogBass(103.83, t, stepDur * 0.9, 0.30) // G#2 octave bounce
+      } else if (sub === 6) {
+        this._playMoogBass(51.91, t, stepDur * 1.4, 0.42) // G#1
+      } else if (sub === 8) {
+        this._playMoogBass(41.20, t, stepDur * 2.5, 0.54) // E1
+      } else if (sub === 11) {
+        this._playMoogBass(38.89, t, stepDur * 2.6, 0.56) // D#1
+      } else if (sub === 14) {
+        const turnaround = bar % 2 === 1 ? 46.25 : 77.78 // F#1 walkup or D#2 pop
+        this._playMoogBass(turnaround, t, stepDur * 1.4, 0.34)
+      }
+
+      // --- 6. SUBTLE WEST-COAST HIGH STRING / G-FUNK GLIDE ON BARS 3–4 ---
+      if (bar === 2 && sub === 0) {
+        this._playGlideLead(1244.51, 1318.51, t, stepDur * 6.5, 0.042) // D#6 -> E6
+      } else if (bar === 2 && sub === 8) {
+        this._playGlideLead(1318.51, 1244.51, t, stepDur * 5.5, 0.042) // E6 -> D#6
+      } else if (bar === 3 && sub === 0) {
+        this._playGlideLead(1244.51, 987.77, t, stepDur * 6.0, 0.038) // D#6 -> B5
+      } else if (bar === 3 && sub === 8) {
+        this._playGlideLead(987.77, 830.61, t, stepDur * 6.5, 0.038) // B5 -> G#5
+      }
+    }
+
+    this.schedulerTimer = setInterval(() => {
+      if (!this.enabled || !this.ctx) return
+      while (this.nextNoteTime < this.ctx.currentTime + lookaheadSec) {
+        scheduleStep(this.step, this.nextNoteTime)
+        this.nextNoteTime += stepDur
+        this.step++
+      }
+    }, 25)
+  }
+
+  // Crisp orchestral spiccato string stab (layered detuned saws + woody string body bandpass)
+  _playStaccatoStrings(freqs, startTime, duration, velocity) {
+    const chordGain = this.ctx.createGain()
+    const bodyFilter = this.ctx.createBiquadFilter()
+    bodyFilter.type = 'lowpass'
+    bodyFilter.frequency.setValueAtTime(3400, startTime)
+    bodyFilter.frequency.exponentialRampToValueAtTime(1450, startTime + duration)
+    bodyFilter.Q.value = 1.1
+
+    // Subtle wooden string resonance boost around 1.1 kHz
+    const formant = this.ctx.createBiquadFilter()
+    formant.type = 'peaking'
+    formant.frequency.value = 1150
+    formant.Q.value = 1.4
+    formant.gain.value = 4.5
+
+    const peak = 0.16 * velocity
+    chordGain.gain.setValueAtTime(0.0001, startTime)
+    chordGain.gain.linearRampToValueAtTime(peak, startTime + 0.007)
+    chordGain.gain.exponentialRampToValueAtTime(peak * 0.48, startTime + duration * 0.45)
+    chordGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration)
+
+    bodyFilter.connect(formant)
+    formant.connect(chordGain)
+    chordGain.connect(this.musicBus)
+
+    freqs.forEach((f, idx) => {
+      // Two slightly detuned saws per voice create an authentic ensemble string bite
+      const detunes = idx === 0 ? [0] : [-5.5, 5.5]
+      detunes.forEach((cents) => {
+        const osc = this.ctx.createOscillator()
+        const voiceGain = this.ctx.createGain()
+        osc.type = idx === 0 ? 'triangle' : 'sawtooth'
+        osc.frequency.setValueAtTime(f, startTime)
+        osc.detune.setValueAtTime(cents, startTime)
+        voiceGain.gain.value = idx === 0 ? 0.34 : 0.24
+        osc.connect(voiceGain)
+        voiceGain.connect(bodyFilter)
+        osc.start(startTime)
+        osc.stop(startTime + duration + 0.025)
+      })
+    })
+  }
+
+  // Crisp upper-octave pizzicato / harpsichord-style pluck on chord transitions
+  _playPluckAccent(freq, startTime, duration, peakGain) {
+    const osc = this.ctx.createOscillator()
+    const filter = this.ctx.createBiquadFilter()
+    const gain = this.ctx.createGain()
+
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(freq, startTime)
+
+    filter.type = 'bandpass'
+    filter.frequency.value = freq * 1.4
+    filter.Q.value = 1.2
+
+    gain.gain.setValueAtTime(0.0001, startTime)
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.004)
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration)
+
+    osc.connect(filter)
+    filter.connect(gain)
+    gain.connect(this.musicBus)
+    osc.start(startTime)
+    osc.stop(startTime + duration + 0.02)
+  }
+
+  // Tight West-Coast MPC / 808-hybrid punchy kick
+  _playKick(startTime, velocity) {
+    const osc = this.ctx.createOscillator()
+    const gain = this.ctx.createGain()
+
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(148, startTime)
+    osc.frequency.exponentialRampToValueAtTime(48, startTime + 0.048)
+    osc.frequency.exponentialRampToValueAtTime(34, startTime + 0.22)
+
+    gain.gain.setValueAtTime(0.0001, startTime)
+    gain.gain.linearRampToValueAtTime(0.76 * velocity, startTime + 0.003)
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.24)
+
+    osc.connect(gain)
+    gain.connect(this.musicBus)
+    osc.start(startTime)
+    osc.stop(startTime + 0.26)
+
+    // Subtle beater click transient so kick cuts cleanly even on laptop speakers
+    const click = this.ctx.createOscillator()
+    const clickGain = this.ctx.createGain()
+    click.type = 'triangle'
+    click.frequency.setValueAtTime(920, startTime)
+    click.frequency.exponentialRampToValueAtTime(160, startTime + 0.015)
+    clickGain.gain.setValueAtTime(0.18 * velocity, startTime)
+    clickGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.018)
+    click.connect(clickGain)
+    clickGain.connect(this.musicBus)
+    click.start(startTime)
+    click.stop(startTime + 0.022)
+  }
+
+  // Signature Dr. Dre crisp layered snare + multi-tap studio handclap
+  _playSnareClap(startTime, velocity) {
+    if (!this.noiseBuffer) return
+
+    // 1. Snare woody body thump (~195 Hz)
+    const body = this.ctx.createOscillator()
+    const bodyGain = this.ctx.createGain()
+    body.type = 'triangle'
+    body.frequency.setValueAtTime(215, startTime)
+    body.frequency.exponentialRampToValueAtTime(125, startTime + 0.065)
+    bodyGain.gain.setValueAtTime(0.32 * velocity, startTime)
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.09)
+    body.connect(bodyGain)
+    bodyGain.connect(this.musicBus)
+    body.start(startTime)
+    body.stop(startTime + 0.1)
+
+    // 2. Crisp snare wire snap
+    const snap = this.ctx.createBufferSource()
+    snap.buffer = this.noiseBuffer
+    const snapFilter = this.ctx.createBiquadFilter()
+    snapFilter.type = 'highpass'
+    snapFilter.frequency.value = 1450
+    const snapGain = this.ctx.createGain()
+    snapGain.gain.setValueAtTime(0.36 * velocity, startTime)
+    snapGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.135)
+    snap.connect(snapFilter)
+    snapFilter.connect(snapGain)
+    snapGain.connect(this.musicBus)
+    snap.start(startTime)
+    snap.stop(startTime + 0.15)
+
+    // 3. Tight layered clap flam (subtle 9ms micro-flam gives that unmistakable 2001 crack!)
+    ;[0, 0.009, 0.017].forEach((offset, idx) => {
+      const clap = this.ctx.createBufferSource()
+      clap.buffer = this.noiseBuffer
+      const bp = this.ctx.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.frequency.value = 1300
+      bp.Q.value = 1.6
+      const cg = this.ctx.createGain()
+      const dur = idx === 2 ? 0.12 : 0.025
+      cg.gain.setValueAtTime((idx === 2 ? 0.28 : 0.18) * velocity, startTime + offset)
+      cg.gain.exponentialRampToValueAtTime(0.0001, startTime + offset + dur)
+      clap.connect(bp)
+      bp.connect(cg)
+      cg.connect(this.musicBus)
+      clap.start(startTime + offset)
+      clap.stop(startTime + offset + dur + 0.015)
+    })
+  }
+
+  // Tight crisp 16th-note West-Coast hi-hat
+  _playHiHat(startTime, open, velocity) {
+    if (!this.noiseBuffer) return
+    const src = this.ctx.createBufferSource()
+    src.buffer = this.noiseBuffer
+
+    const hp = this.ctx.createBiquadFilter()
+    hp.type = 'highpass'
+    hp.frequency.value = open ? 6200 : 7600
+
+    const gain = this.ctx.createGain()
+    const dur = open ? 0.19 : 0.042
+    gain.gain.setValueAtTime(0.24 * velocity, startTime)
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + dur)
+
+    src.connect(hp)
+    hp.connect(gain)
+    gain.connect(this.musicBus)
+    src.start(startTime)
+    src.stop(startTime + dur + 0.015)
+  }
+
+  // Fat analog Moog West-Coast bass (sub sine + warm filtered saw harmonic)
+  _playMoogBass(freq, startTime, duration, peakGain) {
+    const sub = this.ctx.createOscillator()
+    const grit = this.ctx.createOscillator()
+    const filter = this.ctx.createBiquadFilter()
+    const gain = this.ctx.createGain()
+
+    sub.type = 'sine'
+    sub.frequency.setValueAtTime(freq, startTime)
+    grit.type = 'sawtooth'
+    grit.frequency.setValueAtTime(freq * 2, startTime)
+
+    filter.type = 'lowpass'
+    filter.frequency.setValueAtTime(420, startTime)
+    filter.frequency.exponentialRampToValueAtTime(175, startTime + duration)
+    filter.Q.value = 1.8
+
+    const gritMix = this.ctx.createGain()
+    gritMix.gain.value = 0.24
+
+    gain.gain.setValueAtTime(0.0001, startTime)
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.012)
+    gain.gain.exponentialRampToValueAtTime(peakGain * 0.55, startTime + duration * 0.65)
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration)
+
+    sub.connect(filter)
+    grit.connect(gritMix)
+    gritMix.connect(filter)
+    filter.connect(gain)
+    gain.connect(this.musicBus)
+
+    sub.start(startTime)
+    grit.start(startTime)
+    sub.stop(startTime + duration + 0.03)
+    grit.stop(startTime + duration + 0.03)
+  }
+
+  // Silky understated G-Funk / West-Coast portamento whistle/string glide
+  _playGlideLead(startFreq, endFreq, startTime, duration, peakGain) {
+    const osc = this.ctx.createOscillator()
+    const filter = this.ctx.createBiquadFilter()
+    const gain = this.ctx.createGain()
+
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(startFreq, startTime)
+    osc.frequency.exponentialRampToValueAtTime(endFreq, startTime + duration * 0.35)
+
+    filter.type = 'lowpass'
+    filter.frequency.value = 2600
+
+    gain.gain.setValueAtTime(0.0001, startTime)
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.14)
+    gain.gain.exponentialRampToValueAtTime(peakGain * 0.6, startTime + duration * 0.72)
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration)
+
+    osc.connect(filter)
+    filter.connect(gain)
+    gain.connect(this.musicBus)
+    osc.start(startTime)
+    osc.stop(startTime + duration + 0.04)
   }
 
   _playTone(freq, startTime, duration, type, peakGain, cutoff, dest) {
@@ -152,7 +497,7 @@ export class RetroAudio {
     filter.frequency.setValueAtTime(cutoff, startTime)
 
     gain.gain.setValueAtTime(0.0001, startTime)
-    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.018)
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.015)
     gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration)
 
     osc.connect(filter)
@@ -167,8 +512,8 @@ export class RetroAudio {
   playClick() {
     if (!this.enabled || !this.ctx) return
     const now = this.ctx.currentTime
-    this._playTone(640, now, 0.06, 'triangle', 0.14, 2400, this.sfxBus)
-    this._playTone(960, now + 0.02, 0.06, 'sine', 0.08, 3000, this.sfxBus)
+    this._playTone(622.25, now, 0.055, 'triangle', 0.12, 2200, this.sfxBus) // D#5 (in key!)
+    this._playTone(830.61, now + 0.02, 0.055, 'sine', 0.08, 2800, this.sfxBus) // G#5 (in key!)
   }
 
   playLaser() {
@@ -177,9 +522,9 @@ export class RetroAudio {
     const osc = this.ctx.createOscillator()
     const gain = this.ctx.createGain()
     osc.type = 'square'
-    osc.frequency.setValueAtTime(920, now)
-    osc.frequency.exponentialRampToValueAtTime(220, now + 0.11)
-    gain.gain.setValueAtTime(0.08, now)
+    osc.frequency.setValueAtTime(830.61, now)
+    osc.frequency.exponentialRampToValueAtTime(207.65, now + 0.11)
+    gain.gain.setValueAtTime(0.075, now)
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12)
     osc.connect(gain)
     gain.connect(this.sfxBus)
@@ -190,30 +535,30 @@ export class RetroAudio {
   playZap() {
     if (!this.enabled || !this.ctx) return
     const now = this.ctx.currentTime
-    this._playTone(523.25, now, 0.09, 'square', 0.07, 2000, this.sfxBus)
-    this._playTone(783.99, now + 0.06, 0.12, 'triangle', 0.09, 2400, this.sfxBus)
+    this._playTone(493.88, now, 0.09, 'square', 0.065, 2000, this.sfxBus) // B4
+    this._playTone(830.61, now + 0.06, 0.12, 'triangle', 0.085, 2400, this.sfxBus) // G#5
   }
 
   playPet() {
     if (!this.enabled || !this.ctx) return
     const now = this.ctx.currentTime
-    this._playTone(587.33, now, 0.08, 'sine', 0.12, 2600, this.sfxBus)
-    this._playTone(880.0, now + 0.07, 0.14, 'sine', 0.12, 2800, this.sfxBus)
+    this._playTone(622.25, now, 0.08, 'sine', 0.11, 2600, this.sfxBus)
+    this._playTone(830.61, now + 0.07, 0.14, 'sine', 0.11, 2800, this.sfxBus)
   }
 
   playPurr() {
     if (!this.enabled || !this.ctx) return
     const now = this.ctx.currentTime
-    this._playTone(130.81, now, 0.28, 'triangle', 0.14, 400, this.sfxBus)
-    this._playTone(196.0, now + 0.06, 0.24, 'sine', 0.08, 600, this.sfxBus)
+    this._playTone(103.83, now, 0.28, 'triangle', 0.14, 400, this.sfxBus)
+    this._playTone(155.56, now + 0.06, 0.24, 'sine', 0.08, 600, this.sfxBus)
   }
 
   playPowerUp() {
     if (!this.enabled || !this.ctx) return
     const now = this.ctx.currentTime
-    const notes = [440, 554.37, 659.25, 880, 1108.73]
+    const notes = [415.30, 493.88, 622.25, 830.61, 987.77] // G#m pentatonic chime!
     notes.forEach((n, idx) => {
-      this._playTone(n, now + idx * 0.055, 0.18, 'triangle', 0.1, 3200, this.sfxBus)
+      this._playTone(n, now + idx * 0.055, 0.16, 'triangle', 0.09, 3000, this.sfxBus)
     })
   }
 }
