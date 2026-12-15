@@ -4,196 +4,88 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Dimitrios Papageorgiou — Senior Software Engineer & Software Architect. Java, C#, Angular, React, Azure Cloud." />
-  <title>DIMITRIOS.EXE — Senior Software Engineer</title>
+  <meta name="description" content="Dimitrios Papageorgiou — Senior Software Engineer & Software Architect. Java, C#, Angular, React, Azure Cloud & eGovernment Systems." />
+  <title>DIMITRIOS.EXE — Senior Software Engineer &amp; Architect</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Press+Start+2P&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
-  <canvas id="bg"></canvas>
-  <div id="avatar-speech" class="speech-bubble">I REALLY KNOW THAT!</div>
-  <div id="dog-speech" class="speech-bubble dog-bubble">HE AIN'T LYING, WE MISSED WALKS TO LEARN THAT!</div>
-  <div id="cat-speech" class="speech-bubble cat-bubble">I DON'T REALLY CARE, BUT IT BRINGS FOOD TO THE TABLE, SO I CONCUR.</div>
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <canvas id="stage3d" aria-label="Interactive 3D developer desk, vinyl turntable, roaming dog and sleeping cat"></canvas>
+  <div id="cursor-glow" aria-hidden="true"></div>
 
-  <div id="avatar-illustration" class="avatar-illustration" aria-hidden="true">
-    <img id="avatar-img" class="avatar-img" alt="" />
+  <!-- Floating world speech bubbles -->
+  <div id="avatar-speech" class="speech-bubble" role="status" aria-live="polite">I REALLY KNOW THAT!</div>
+  <div id="dog-speech" class="speech-bubble dog-bubble" role="status" aria-live="polite">HE AIN'T LYING, WE MISSED WALKS TO LEARN THAT!</div>
+  <div id="cat-speech" class="speech-bubble cat-bubble" role="status" aria-live="polite">I DON'T REALLY CARE, BUT IT BRINGS FOOD TO THE TABLE, SO I CONCUR.</div>
+
+  <!-- Subtle floating Zzz above the 3D sleeping cat + interactive hover cue -->
+  <div id="cat-zzz-float" class="cat-zzz-overlay" aria-hidden="true">Z<span>z</span></div>
+  <div id="stage-tooltip" class="stage-tooltip" aria-hidden="true"></div>
+
+  <!-- Accessible transparent interactive hotspots synced to studio subjects -->
+  <div id="stage-hotspots" aria-label="Interactive studio subjects">
+    <button type="button" class="stage-hotspot" data-prop="dev" aria-label="Click Dimitrios for dev wisdom"></button>
+    <button type="button" class="stage-hotspot" data-prop="vinyl" aria-label="Click vinyl turntable to toggle ambient audio"></button>
+    <button type="button" class="stage-hotspot" data-prop="cat" aria-label="Click cat to interact"></button>
+    <button type="button" class="stage-hotspot" data-prop="dog" aria-label="Click Yorkshire Terrier to interact"></button>
   </div>
 
-  <div id="desk-prop" class="desk-prop" aria-hidden="true">
-    <div class="desk-prop-notes">&#9834;<span>&#9835;</span></div>
-    <svg viewBox="0 0 200 160" class="desk-table-svg">
-      <rect x="34" y="70" width="16" height="80" fill="#5a3a22" stroke="#0a0a0a" stroke-width="3" />
-      <rect x="150" y="70" width="16" height="80" fill="#5a3a22" stroke="#0a0a0a" stroke-width="3" />
-      <rect x="14" y="46" width="172" height="26" rx="2" fill="#8a5a3a" stroke="#0a0a0a" stroke-width="4" />
-      <rect x="14" y="46" width="172" height="6" fill="rgba(255,255,255,0.18)" />
-    </svg>
-    <img id="vinyl-gif" class="vinyl-gif" alt="" />
+  <!-- Classy Floating Pet Action Docks (appear cleanly on click, dismiss automatically) -->
+  <div id="dog-action-dock" class="pet-dock" role="menu" aria-label="Yorkie interactions">
+    <button type="button" class="pet-action-btn" data-dog-action="pet">&#9829; PET</button>
+    <button type="button" class="pet-action-btn" data-dog-action="jump">&#8593; JUMP</button>
+    <button type="button" class="pet-action-btn" data-dog-action="turn">&#8644; TURN</button>
+    <button type="button" class="pet-action-btn" data-dog-action="treat">&#9733; TREAT</button>
   </div>
+
+  <div id="cat-action-dock" class="pet-dock" role="menu" aria-label="Cat interactions">
+    <button type="button" class="pet-action-btn" data-cat-action="wake">&#9673; WAKE</button>
+    <button type="button" class="pet-action-btn" data-cat-action="stretch">&#9829; SCRATCHES</button>
+    <button type="button" class="pet-action-btn" data-cat-action="hop">&#8593; HOP</button>
+    <button type="button" class="pet-action-btn" data-cat-action="sleep">&#9789; NAP</button>
+  </div>
+
+  <!-- Floating XP / heart pops layer -->
+  <div id="fx-layer" aria-hidden="true"></div>
 
   <div id="bear-swarm" aria-hidden="true">
-    <img class="bear-sprite" alt="" />
-    <img class="bear-sprite" alt="" />
-    <img class="bear-sprite" alt="" />
-    <img class="bear-sprite" alt="" />
+    <img class="bear-sprite" data-bear-index="0" alt="" title="Click to zap!" />
+    <img class="bear-sprite" data-bear-index="1" alt="" title="Click to zap!" />
+    <img class="bear-sprite" data-bear-index="2" alt="" title="Click to zap!" />
+    <img class="bear-sprite" data-bear-index="3" alt="" title="Click to zap!" />
   </div>
 
-  <div id="skill-modal" class="skill-modal">
-    <div class="skill-modal-panel">
-      <button id="skill-modal-close" class="skill-modal-close" aria-label="Close" type="button">&#10005;</button>
-      <h3 id="skill-modal-title" class="skill-modal-title"></h3>
-      <p id="skill-modal-desc" class="skill-modal-desc"></p>
-    </div>
-  </div>
+  <!-- Optional subtle scanlines + cinematic vignette -->
+  <div id="scanlines" aria-hidden="true"></div>
+  <div id="vignette" aria-hidden="true"></div>
 
-  <div id="dog-illustration" class="dog-illustration" data-pose="walk" aria-hidden="true">
-    <svg viewBox="0 0 280 180" class="dog-svg">
-      <!-- tail -->
-      <path class="dog-tail" d="M40,100 C26,94 20,82 30,72" stroke="#0a0a0a" stroke-width="15" stroke-linecap="round" fill="none" />
-      <path class="dog-tail" d="M40,100 C26,94 20,82 30,72" stroke="#8a5a2e" stroke-width="10.5" stroke-linecap="round" fill="none" />
-
-      <!-- legs: walk cycle (two alternating sets), sit, and jump-tucked -->
-      <g class="dog-legs-walk">
-        <g class="leg-set-a">
-          <rect x="60" y="125" width="17" height="40" rx="8" fill="#6b4521" />
-          <rect x="100" y="130" width="17" height="34" rx="8" fill="#8a5a2e" />
-          <rect x="145" y="130" width="17" height="34" rx="8" fill="#6b4521" />
-          <rect x="183" y="125" width="17" height="40" rx="8" fill="#8a5a2e" />
-        </g>
-        <g class="leg-set-b">
-          <rect x="70" y="130" width="17" height="34" rx="8" fill="#8a5a2e" />
-          <rect x="92" y="125" width="17" height="40" rx="8" fill="#6b4521" />
-          <rect x="155" y="125" width="17" height="40" rx="8" fill="#8a5a2e" />
-          <rect x="175" y="130" width="17" height="34" rx="8" fill="#6b4521" />
-        </g>
-      </g>
-      <g class="dog-legs-sit">
-        <rect x="70" y="128" width="17" height="36" rx="8" fill="#6b4521" />
-        <rect x="150" y="122" width="17" height="42" rx="8" fill="#8a5a2e" />
-        <rect x="180" y="122" width="17" height="42" rx="8" fill="#6b4521" />
-      </g>
-      <g class="dog-legs-jump">
-        <ellipse cx="85" cy="138" rx="15" ry="11" fill="#6b4521" />
-        <ellipse cx="125" cy="140" rx="15" ry="11" fill="#8a5a2e" />
-        <ellipse cx="165" cy="140" rx="15" ry="11" fill="#6b4521" />
-        <ellipse cx="195" cy="138" rx="15" ry="11" fill="#8a5a2e" />
-      </g>
-
-      <!-- body -->
-      <ellipse cx="130" cy="103" rx="75" ry="33" fill="#1c1c1e" stroke="#0a0a0a" stroke-width="3" />
-
-      <!-- head + snout, then a floppy hanging ear draped over the cheek -->
-      <circle cx="205" cy="65" r="30" fill="#1c1c1e" stroke="#0a0a0a" stroke-width="3" />
-      <rect x="222" y="56" width="38" height="28" rx="7" fill="#1c1c1e" stroke="#0a0a0a" stroke-width="3" />
-      <path d="M196,38 C184,40 176,56 182,72 C186,80 196,80 198,70
-               C200,60 199,48 196,38 Z" fill="#8a5a2e" stroke="#0a0a0a" stroke-width="2.5" />
-
-      <!-- eye -->
-      <circle cx="222" cy="58" r="5" fill="#f4ede0" stroke="#0a0a0a" stroke-width="2" />
-      <circle cx="223" cy="58" r="2.3" fill="#0a0a0a" />
-
-      <!-- nose + simple mouth line -->
-      <ellipse cx="261" cy="71" rx="4.5" ry="3.5" fill="#0a0a0a" />
-      <path d="M257,76 Q248,82 240,78" stroke="#0a0a0a" stroke-width="2.5" stroke-linecap="round" fill="none" />
-
-      <!-- little tongue flick, only shown while licking -->
-      <ellipse class="dog-tongue" cx="247" cy="84" rx="3.5" ry="7" fill="#e07a8a" stroke="#0a0a0a" stroke-width="1.5" />
-    </svg>
-  </div>
-
-  <div id="cat-illustration" class="cat-illustration" aria-hidden="true">
-    <svg viewBox="0 0 200 110" class="cat-bed-svg" aria-hidden="true">
-      <!-- fluffy scalloped rim, built from overlapping circles -->
-      <g fill="#d8b48a" stroke="#2a1f14" stroke-width="4">
-        <circle cx="20" cy="55" r="22" />
-        <circle cx="45" cy="30" r="22" />
-        <circle cx="75" cy="18" r="22" />
-        <circle cx="105" cy="14" r="22" />
-        <circle cx="135" cy="18" r="22" />
-        <circle cx="165" cy="30" r="22" />
-        <circle cx="185" cy="55" r="22" />
-        <circle cx="165" cy="80" r="22" />
-        <circle cx="135" cy="92" r="22" />
-        <circle cx="105" cy="96" r="22" />
-        <circle cx="75" cy="92" r="22" />
-        <circle cx="45" cy="80" r="22" />
-      </g>
-      <!-- inner cushion the cat sits on -->
-      <ellipse cx="100" cy="55" rx="78" ry="42" fill="#fdf0df" stroke="#2a1f14" stroke-width="4" />
-    </svg>
-    <div class="cat-zzz">Z<span>z</span></div>
-    <svg viewBox="0 0 200 200" class="cat-svg" stroke="#2a1f14" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none">
-      <!-- tail: dark outline stroke, then a white stroke on top, so it reads as a
-           solid white tail (no closed shape needed for the curl) -->
-      <path d="M168,150 C195,140 205,110 188,90 C178,78 165,82 168,95 C171,108 180,118 172,135"
-        stroke-width="9" />
-      <path d="M168,150 C195,140 205,110 188,90 C178,78 165,82 168,95 C171,108 180,118 172,135"
-        stroke="#fdfaf2" stroke-width="6.5" />
-
-      <!-- body, sitting — white fur -->
-      <path d="M52,96 C30,102 20,130 24,158 C27,182 42,196 65,196 L135,196
-               C158,196 172,182 174,156 C176,128 165,102 145,96"
-        fill="#fdfaf2" />
-      <!-- brown patches on the body -->
-      <ellipse cx="140" cy="135" rx="19" ry="15" fill="#9c6a35" stroke="none" />
-      <ellipse cx="58" cy="165" rx="13" ry="10" fill="#9c6a35" stroke="none" />
-
-      <!-- front legs -->
-      <path d="M88,140 C80,165 75,185 80,196" />
-      <path d="M112,140 C120,165 125,185 120,196" />
-
-      <!-- head + ears, single outline — white fur -->
-      <path d="M58,18 C45,30 38,50 38,72 C38,88 45,98 55,98 L145,98
-               C155,98 162,88 162,72 C162,50 155,30 142,18
-               L118,55 C112,48 108,45 100,46 C92,45 88,48 82,55 Z"
-        fill="#fdfaf2" />
-      <!-- brown patch tucked into one ear -->
-      <ellipse cx="136" cy="40" rx="9" ry="11" fill="#9c6a35" stroke="none" />
-
-      <!-- small fur tufts between the ears -->
-      <path d="M92,24 L90,34" stroke-width="4" />
-      <path d="M100,20 L100,32" stroke-width="4" />
-      <path d="M108,24 L110,34" stroke-width="4" />
-
-      <!-- eyes -->
-      <circle cx="78" cy="68" r="13" fill="#fdf6ea" stroke-width="5" />
-      <circle cx="122" cy="68" r="13" fill="#fdf6ea" stroke-width="5" />
-      <circle cx="75" cy="64" r="3.4" fill="#2a1f14" stroke="none" />
-      <circle cx="119" cy="64" r="3.4" fill="#2a1f14" stroke="none" />
-
-      <!-- nose + mouth -->
-      <ellipse cx="100" cy="84" rx="7" ry="4.5" stroke-width="5" />
-      <path d="M100,88 L100,91" stroke-width="5" />
-      <path d="M100,91 Q92,98 84,93" stroke-width="5" />
-      <path d="M100,91 Q108,98 116,93" stroke-width="5" />
-
-      <!-- whiskers -->
-      <path d="M58,80 L30,76" stroke-width="4" />
-      <path d="M58,88 L28,90" stroke-width="4" />
-      <path d="M60,95 L32,103" stroke-width="4" />
-      <path d="M142,80 L170,76" stroke-width="4" />
-      <path d="M142,88 L172,90" stroke-width="4" />
-      <path d="M140,95 L168,103" stroke-width="4" />
-    </svg>
-  </div>
-
-  <div id="scanlines"></div>
-  <div id="vignette"></div>
-
+  <!-- Snappy refined boot screen -->
   <div id="boot-screen">
-    <div class="boot-text">
-      <p>LOADING DIMITRIOS.EXE<span class="dots"></span></p>
+    <div class="boot-card">
+      <div class="boot-kicker">SYSTEM.INIT // v2.6</div>
+      <p class="boot-title">LOADING DIMITRIOS.EXE<span class="dots"></span></p>
       <div class="boot-bar"><div class="boot-bar-fill"></div></div>
-      <p class="press-start">PRESS ANY KEY / SCROLL TO START</p>
+      <div class="boot-log">
+        <span>[OK] AZURE CLOUD &amp; eGOV ARCHITECTURE</span>
+        <span>[OK] JAVA · C# · ANGULAR · REACT</span>
+        <span>[OK] DOG &amp; SLEEPING CAT SYNCHRONIZED</span>
+      </div>
+      <p class="press-start">CLICK, SCROLL OR PRESS ANY KEY</p>
     </div>
   </div>
 
+  <!-- Sleek Hybrid Glass + 8-Bit HUD -->
   <header id="hud">
     <div class="hud-left">
-      <span class="hud-life">&hearts; &hearts; &hearts;</span>
+      <span class="hud-life" id="hud-hearts" title="Full Health — Senior Architect Ready">&hearts; &hearts; &hearts;</span>
+      <span class="hud-level-pill" id="hud-level">LVL 1-1</span>
     </div>
-    <nav id="hud-nav">
-      <button data-target="hero">P1</button>
+
+    <nav id="hud-nav" aria-label="CV Sections">
+      <div id="hud-nav-slider" aria-hidden="true"></div>
+      <button data-target="hero" class="active">P1</button>
       <button data-target="about">ABOUT</button>
       <button data-target="career">CAREER</button>
       <button data-target="stack">STACK</button>
@@ -201,257 +93,663 @@
       <button data-target="cloud">CLOUD</button>
       <button data-target="services">AZURE</button>
       <button data-target="infra">INFRA</button>
+      <button data-target="remediation">WATCH</button>
       <button data-target="contact">END</button>
     </nav>
+
     <div class="hud-right">
-      <span id="hud-score">SCORE 000000</span>
+      <span id="hud-score" title="Scroll &amp; interact to earn XP">XP 000000</span>
+      <div class="hud-controls">
+        <button id="toggle-audio" class="hud-icon-btn" type="button" title="Toggle Ambient Synthwave Audio (M)" aria-pressed="false">&#9834;</button>
+        <button id="toggle-crt" class="hud-icon-btn" type="button" title="Toggle Retro 8-Bit CRT Mode (C)" aria-pressed="false">CRT</button>
+        <button id="open-cv-btn" class="hud-icon-btn hud-cv-btn" type="button" title="Open Clean Executive CV &amp; Print View">CV</button>
+      </div>
     </div>
   </header>
 
   <div id="progress-track"><div id="progress-fill"></div></div>
 
+  <!-- Toast notifications -->
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- Deep Skill Dossier Modal -->
+  <div id="skill-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="skill-modal-title">
+    <div class="modal-panel glass-panel">
+      <button id="skill-modal-close" class="modal-close" aria-label="Close modal" type="button">&#10005;</button>
+      <div class="modal-meta-row">
+        <span id="skill-modal-tier" class="pixel-chip">CORE</span>
+        <span id="skill-modal-context" class="mono-meta">Production Experience</span>
+      </div>
+      <h3 id="skill-modal-title" class="skill-modal-title"></h3>
+      <p id="skill-modal-desc" class="skill-modal-desc"></p>
+      <div id="skill-modal-related-wrap" class="modal-related-wrap">
+        <div class="modal-related-label">CONNECTED IN STACK</div>
+        <div id="skill-modal-related" class="modal-related-chips"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clean Executive / Printable CV Modal for Recruiters -->
+  <div id="cv-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cv-modal-title">
+    <div class="modal-panel cv-sheet glass-panel">
+      <div class="cv-sheet-actions no-print">
+        <button id="cv-print-btn" class="btn-modern primary" type="button">&#128424; PRINT / SAVE PDF</button>
+        <button id="cv-copy-email-btn" class="btn-modern" type="button">&#10697; COPY EMAIL</button>
+        <button id="cv-modal-close" class="modal-close static-close" aria-label="Close CV view" type="button">&#10005;</button>
+      </div>
+      <div class="cv-sheet-body">
+        <div class="cv-sheet-header">
+          <div>
+            <h2 id="cv-modal-title">Dimitrios Papageorgiou</h2>
+            <p class="cv-sheet-role">Senior Software Engineer &amp; Software Architect</p>
+          </div>
+          <div class="cv-sheet-links">
+            <a href="mailto:papajim1990@gmail.com">papajim1990@gmail.com</a>
+            <a href="https://github.com/dimpapadev" target="_blank" rel="noopener">github.com/dimpapadev</a>
+            <a href="https://www.linkedin.com/in/dimitris-papageorgiou-096b43136/" target="_blank" rel="noopener">linkedin.com/in/dimitris-papageorgiou</a>
+          </div>
+        </div>
+
+        <div class="cv-sheet-section">
+          <h3>Executive Summary</h3>
+            <p>
+            Senior Software Engineer and developing Software Architect with end-to-end full-stack, cloud solution design,
+            DevOps, AI-augmented engineering, and infrastructure experience. Primarily builds enterprise systems in Java
+            and C# on the backend and Angular and React on the frontend, with deep recent specialization in designing,
+            securing, and operating regulated eGovernment platforms on Microsoft Azure — leveraging AI agents, n8n
+            automation, and modern agentic coding tools under strict verification, testing, and security guardrails.
+          </p>
+        </div>
+
+        <div class="cv-sheet-grid">
+          <div class="cv-sheet-section">
+            <h3>Career &amp; Leadership Highlights</h3>
+            <ul>
+              <li><strong>Senior Software Engineer:</strong> Architectural decision-making, scalable Java/Spring &amp; .NET backend systems, modular long-term maintainable codebases.</li>
+              <li><strong>Team Lead:</strong> Supporting engineers, reviewing architecture, and guiding delivery smoothly from conceptual design through production.</li>
+              <li><strong>eGovernment Domain:</strong> Delivering regulated public-sector platforms under strict security, reliability, compliance, and localization standards.</li>
+            </ul>
+          </div>
+          <div class="cv-sheet-section">
+            <h3>Core Technical Matrix</h3>
+            <ul>
+              <li><strong>Backend:</strong> Java, Spring Boot, Spring Cloud/Data, WebFlux (Reactive), C#, .NET Core / ASP.NET MVC, EF Core, REST &amp; gRPC, Microservices.</li>
+              <li><strong>Frontend:</strong> Angular (RxJS, NgRx), React (Redux, Context API), TypeScript, HTTP/HTTPS &amp; Web Standards.</li>
+              <li><strong>Azure &amp; IaC:</strong> Bicep/ARM, Azure DevOps YAML, VNets, Subnets, Private Endpoints, NSGs, Firewalls, Azure Policy &amp; Governance.</li>
+              <li><strong>Azure Services:</strong> App Services, Functions, Container Apps, AKS, ACR, App Gateway, APIM, Front Door, Service Bus, Event Hubs, Event Grid, Azure SQL, Cosmos DB, AI Search, Translator, Entra ID, Managed Identity, Key Vault, Monitor, App Insights, Log Analytics.</li>
+              <li><strong>AI &amp; Agentic Workflows:</strong> AI Agents &amp; Orchestration, n8n Workflow Automation, Agentic Coding Tools &amp; IDEs, MCP Integrations, Prompt/Context Engineering, and strict AI Output Verification, Test Coverage &amp; Security Guardrails.</li>
+              <li><strong>Observability &amp; Auto-Remediation:</strong> Azure Monitor, Application Insights, KQL Log Analytics, Watchdog &amp; Health Probes, Action Groups, and automated incident mitigation via Azure Logic Apps &amp; Azure Functions runbooks.</li>
+              <li><strong>QA &amp; Ops:</strong> JUnit/Mockito, xUnit/NUnit, Integration Testing, Selenium/Cypress/Playwright, SonarQube, Docker, Kubernetes, Reverse Proxies, TLS/SSL, Scaling &amp; Resilience.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <main id="content">
 
+    <!-- ==================== LEVEL 1-1: HERO ==================== -->
     <section id="hero" class="stage" data-level="1-1">
       <div class="level-tag">LEVEL 1-1 &mdash; SPAWN POINT</div>
-      <div class="panel hero-panel">
+      <div class="panel glass-panel hero-panel" data-tilt="subtle">
+        <div class="hero-status-row">
+          <span class="status-dot"></span>
+          <span class="mono-meta">SYSTEM ONLINE // FULL-STACK · AZURE CLOUD · eGOVERNMENT</span>
+        </div>
+
         <h1 class="glitch" data-text="DIMITRIOS PAPAGEORGIOU">DIMITRIOS PAPAGEORGIOU</h1>
-        <p class="subtitle typewriter">SENIOR SOFTWARE ENGINEER // SOFTWARE ARCHITECT</p>
-        <p class="hero-desc">
-          A full-stack &amp; cloud player with a solid build in
-          <span class="tag tag-java" data-title="Java" data-desc="Primary backend language for high-throughput, enterprise-grade services — especially in regulated eGovernment systems.">JAVA</span><span class="tag tag-csharp" data-title="C#" data-desc="Primary language for the .NET side of the stack, powering Core/MVC services and Web APIs.">C#</span>
-          on the backend and
-          <span class="tag tag-angular" data-title="Angular" data-desc="Component-based SPA framework used for large enterprise frontends with strong typing and structure.">ANGULAR</span><span class="tag tag-react" data-title="React" data-desc="Component-driven UI library used for fast, modern single-page applications.">REACT</span>
-          on the frontend.
+
+        <p class="subtitle">
+          <span id="role-cycler">SENIOR SOFTWARE ENGINEER // SOFTWARE ARCHITECT</span><span class="cursor-block" aria-hidden="true"></span>
         </p>
+
+        <p class="hero-desc">
+          Designing &amp; shipping resilient full-stack and cloud systems with
+          <span class="tag tag-java" data-cat="backend" data-title="Java" data-desc="Primary backend language for high-throughput, enterprise-grade services — especially in regulated eGovernment systems.">JAVA</span>
+          <span class="tag tag-csharp" data-cat="backend" data-title="C#" data-desc="Primary language for the .NET side of the stack, powering Core/MVC services and Web APIs.">C#</span>
+          on the backend,
+          <span class="tag tag-angular" data-cat="frontend" data-title="Angular" data-desc="Component-based SPA framework used for large enterprise frontends with strong typing and structure.">ANGULAR</span>
+          <span class="tag tag-react" data-cat="frontend" data-title="React" data-desc="Component-driven UI library used for fast, modern single-page applications.">REACT</span>
+          on the frontend, and
+          <span class="tag tag-azure" data-cat="cloud" data-title="Azure Cloud Platform" data-desc="End-to-end cloud architecture, private networking, Bicep IaC, PaaS/AKS compute, zero-secret security, and governance for mission-critical eGovernment solutions.">AZURE</span>
+          in production.
+        </p>
+
+        <div class="hero-pillars">
+          <div class="pillar-chip"><span>01</span> FULL-STACK DEPTH</div>
+          <div class="pillar-chip"><span>02</span> CLOUD ARCHITECTURE</div>
+          <div class="pillar-chip"><span>03</span> eGOV COMPLIANCE</div>
+          <div class="pillar-chip"><span>04</span> SECURITY-BY-DESIGN</div>
+        </div>
+
         <div class="cta-row">
-          <a href="#about" class="btn-8bit primary">&#9658; START GAME</a>
-          <a href="#contact" class="btn-8bit">&#9873; CONTINUE</a>
+          <a href="#about" class="btn-8bit primary">&#9658; START EXPLORING</a>
+          <button id="hero-cv-btn" type="button" class="btn-8bit">&#8862; EXECUTIVE CV</button>
+          <a href="#contact" class="btn-8bit">&#9873; CONTACT</a>
+        </div>
+
+        <div class="hero-micro-hints">
+          <span>&#9670; Click any skill to inspect</span>
+          <span>&#9670; Spin the vinyl for synthwave</span>
+          <span>&#9670; Pet the dog · Zap the bears</span>
         </div>
       </div>
-      <div class="scroll-hint">SCROLL &#9660;</div>
+      <div class="scroll-hint">SCROLL TO WALK &#9660;</div>
     </section>
 
+    <!-- ==================== LEVEL 1-2: ABOUT ==================== -->
     <section id="about" class="stage" data-level="1-2">
       <div class="level-tag">LEVEL 1-2 &mdash; CHARACTER PROFILE</div>
-      <div class="panel">
-        <h2 class="section-title">&#9658; ABOUT ME</h2>
-        <p class="body-text">
-          I am a <strong>Senior Software Engineer</strong> and developing <strong>Software Architect</strong>
-          with a solid full-stack and cloud background, working primarily with
-          <strong>Java</strong> and <strong>C#</strong> on the backend and <strong>Angular</strong> and
-          <strong>React</strong> on the frontend.
-        </p>
-        <p class="body-text">
-          My career spans software engineering, cloud solution design, DevOps practices, and infrastructure
-          implementation — giving me a comprehensive understanding of how modern systems are planned,
-          built, deployed, and operated.
-        </p>
-        <div class="stat-grid">
-          <div class="stat-box"><span class="stat-label">CLASS</span><span class="stat-value">ARCHITECT</span></div>
-          <div class="stat-box"><span class="stat-label">SPECIALTY</span><span class="stat-value">FULL-STACK</span></div>
-          <div class="stat-box"><span class="stat-label">REALM</span><span class="stat-value">AZURE CLOUD</span></div>
-          <div class="stat-box"><span class="stat-label">SECTOR</span><span class="stat-value">eGOV</span></div>
+      <div class="panel glass-panel" data-tilt="subtle">
+        <div class="panel-header-row">
+          <h2 class="section-title">&#9658; ABOUT ME</h2>
+          <span class="mono-meta">END-TO-END SYSTEMS THINKING</span>
+        </div>
+
+        <div class="about-grid">
+          <div class="about-narrative">
+            <p class="body-text">
+              I am a <strong>Senior Software Engineer</strong> and developing <strong>Software Architect</strong>
+              with a solid full-stack and cloud background, working primarily with
+              <strong>Java</strong> and <strong>C#</strong> on the backend and <strong>Angular</strong> and
+              <strong>React</strong> on the frontend.
+            </p>
+            <p class="body-text">
+              My career spans software engineering, cloud solution design, DevOps practices, and infrastructure
+              implementation &mdash; giving me a comprehensive understanding of how modern systems are planned,
+              built, deployed, secured, and operated over the long term. I actively integrate modern
+              <strong>AI agents</strong>, <strong>n8n workflow automation</strong>, and <strong>agentic coding IDEs</strong>
+              into engineering workflows while enforcing strict human verification, test coverage, and security
+              guardrails so quality and safety never slip.
+            </p>
+
+            <div class="stat-grid">
+              <div class="stat-box">
+                <span class="stat-label">CLASS</span>
+                <span class="stat-value">ARCHITECT</span>
+                <span class="stat-sub">Clean &amp; Modular Design</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">SPECIALTY</span>
+                <span class="stat-value">FULL-STACK</span>
+                <span class="stat-sub">Java · C# · Angular · React</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">REALM</span>
+                <span class="stat-value">AZURE CLOUD</span>
+                <span class="stat-sub">Bicep IaC · Zero-Secret Ops</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">SECTOR</span>
+                <span class="stat-value">eGOVERNMENT</span>
+                <span class="stat-sub">Security &amp; Compliance First</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="radar-card">
+            <div class="radar-header">
+              <span class="pixel-chip-sm">CAPABILITY MATRIX</span>
+              <span class="mono-meta">HOVER AXES</span>
+            </div>
+            <div class="radar-wrap">
+              <canvas id="radar-canvas" width="320" height="280" aria-label="Engineering capability radar chart"></canvas>
+            </div>
+            <div id="radar-readout" class="radar-readout">
+              <strong class="radar-readout-title">FULL-LIFECYCLE PROFILE</strong>
+              <p class="radar-readout-desc">Hover any vertex to inspect depth across backend, cloud, frontend, DevOps, security &amp; architecture.</p>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
+    <!-- ==================== LEVEL 2-1: CAREER ==================== -->
     <section id="career" class="stage" data-level="2-1">
       <div class="level-tag">LEVEL 2-1 &mdash; THE eGOVERNMENT DUNGEON</div>
-      <div class="panel">
-        <h2 class="section-title">&#9658; CAREER PATH</h2>
+      <div class="panel glass-panel" data-tilt="subtle">
+        <div class="panel-header-row">
+          <h2 class="section-title">&#9658; CAREER PATH &amp; DOMAIN MASTERY</h2>
+          <span class="mono-meta">MISSION-CRITICAL DELIVERY</span>
+        </div>
+
         <p class="body-text">
           A significant part of my experience has been in the <strong>eGovernment sector</strong>, where I
           have participated in and led projects requiring strict standards for security, reliability, and
-          compliance.
+          compliance &mdash; bridging architectural vision with hands-on production craftsmanship.
         </p>
-        <div class="quest-log">
-          <div class="quest-item">
-            <span class="quest-icon">&#9876;</span>
-            <div>
-              <h3>SENIOR ENGINEER</h3>
-              <p>Contributed to architectural decisions, built scalable backend systems with clean, modular,
-                long-term maintainable design.</p>
+
+        <div class="quest-grid">
+          <article class="quest-card">
+            <div class="quest-card-top">
+              <span class="quest-icon">&#9876;</span>
+              <span class="quest-badge">HANDS-ON CORE</span>
             </div>
-          </div>
-          <div class="quest-item">
-            <span class="quest-icon">&#128737;</span>
-            <div>
-              <h3>TEAM LEAD</h3>
-              <p>Supported team members and ensured smooth delivery from initial design through to
-                production.</p>
+            <h3>SENIOR SOFTWARE ENGINEER</h3>
+            <p>
+              Contributed to core architectural decisions and built scalable Java/Spring &amp; .NET backend systems
+              with clean, modular, long-term maintainable design across complex business domains.
+            </p>
+            <div class="quest-tags">
+              <span>Java / Spring</span><span>C# / .NET</span><span>REST &amp; gRPC</span><span>Clean Architecture</span>
             </div>
-          </div>
-          <div class="quest-item">
-            <span class="quest-icon">&#9733;</span>
-            <div>
-              <h3>COMPLIANCE &amp; SECURITY</h3>
-              <p>Delivered under strict eGovernment standards for security, reliability, and compliance.</p>
+          </article>
+
+          <article class="quest-card">
+            <div class="quest-card-top">
+              <span class="quest-icon">&#9881;</span>
+              <span class="quest-badge">CLOUD DESIGN</span>
             </div>
+            <h3>SOFTWARE ARCHITECT</h3>
+            <p>
+              Translating regulatory &amp; business requirements into end-to-end Azure cloud blueprints &mdash;
+              private networking, event-driven decoupling, zero-secret identities, and scalable PaaS/AKS topologies.
+            </p>
+            <div class="quest-tags">
+              <span>Azure Architecture</span><span>Bicep IaC</span><span>Private VNets</span><span>Microservices</span>
+            </div>
+          </article>
+
+          <article class="quest-card">
+            <div class="quest-card-top">
+              <span class="quest-icon">&#128737;</span>
+              <span class="quest-badge">LEADERSHIP</span>
+            </div>
+            <h3>TECHNICAL TEAM LEAD</h3>
+            <p>
+              Supported team members, established engineering &amp; code-review standards, and ensured smooth,
+              predictable delivery from initial conceptual design through production operations.
+            </p>
+            <div class="quest-tags">
+              <span>Mentoring</span><span>Delivery Ownership</span><span>Branching &amp; CI/CD</span><span>Code Quality</span>
+            </div>
+          </article>
+
+          <article class="quest-card">
+            <div class="quest-card-top">
+              <span class="quest-icon">&#9733;</span>
+              <span class="quest-badge">PUBLIC SECTOR</span>
+            </div>
+            <h3>COMPLIANCE &amp; SECURITY</h3>
+            <p>
+              Delivered under strict eGovernment mandates for security, reliability, accessibility, localization,
+              and governance &mdash; where auditability and zero-trust posture are baseline requirements.
+            </p>
+            <div class="quest-tags">
+              <span>eGov Standards</span><span>Entra ID &amp; RBAC</span><span>Azure Policy</span><span>High Availability</span>
+            </div>
+          </article>
+        </div>
+
+        <!-- Interactive System Lifecycle Ownership Stepper -->
+        <div class="lifecycle-box">
+          <div class="lifecycle-header">
+            <span class="pixel-chip-sm">END-TO-END LIFECYCLE OWNERSHIP</span>
+            <span class="mono-meta">SELECT A PHASE</span>
           </div>
+          <div id="lifecycle-tabs" class="lifecycle-tabs" role="tablist"></div>
+          <div id="lifecycle-detail" class="lifecycle-detail" role="tabpanel"></div>
         </div>
       </div>
     </section>
 
+    <!-- ==================== LEVEL 2-2: TECH STACK ==================== -->
     <section id="stack" class="stage" data-level="2-2">
       <div class="level-tag">LEVEL 2-2 &mdash; THE INVENTORY</div>
-      <div class="panel">
-        <h2 class="section-title">&#9658; TECH STACK</h2>
+      <div class="panel glass-panel" data-tilt="subtle">
+        <div class="panel-header-row">
+          <h2 class="section-title">&#9658; TECH STACK</h2>
+          <div class="filter-pills" id="stack-filters" role="group" aria-label="Filter tech stack">
+            <button type="button" class="filter-pill active" data-filter="all">ALL</button>
+            <button type="button" class="filter-pill" data-filter="backend">BACKEND</button>
+            <button type="button" class="filter-pill" data-filter="frontend">FRONTEND</button>
+            <button type="button" class="filter-pill" data-filter="ai">AI &amp; AGENTS</button>
+            <button type="button" class="filter-pill" data-filter="principles">ARCHITECTURE</button>
+          </div>
+        </div>
+
+        <p class="micro-caption">
+          Hover any item to illuminate connected stack synergies &middot; Click to open its technical dossier.
+        </p>
+
         <div class="inventory">
-          <div class="inv-column">
-            <h3>BACKEND</h3>
+          <div class="inv-column" data-group="backend">
+            <h3>BACKEND ENGINEERING</h3>
             <ul class="inv-list">
-              <li data-power="92" data-title="Java" data-desc="Primary JVM language for enterprise backend services — used for everything from REST APIs to long-running batch processing in regulated eGovernment systems.">Java</li>
-              <li data-power="88" data-title="Spring Boot" data-desc="Main framework for building Java microservices: auto-configuration, embedded servers, and production-ready REST APIs with minimal boilerplate.">Spring Boot</li>
-              <li data-power="82" data-title="Spring Cloud &amp; Spring Data" data-desc="Microservice ecosystem tooling — config management, service discovery, and repository-based data access (JPA/Hibernate) layered on Spring Boot.">Spring Cloud &amp; Spring Data</li>
-              <li data-power="80" data-title="Reactive Programming" data-desc="Non-blocking, event-driven backend flows using Project Reactor and Spring WebFlux for high-concurrency, low-latency services.">Reactive Programming (WebFlux)</li>
-              <li data-power="90" data-title="C#" data-desc="Primary language for the .NET side of the stack, sharing many architectural patterns with the Java backend services.">C#</li>
-              <li data-power="85" data-title=".NET Core / ASP.NET MVC" data-desc="Cross-platform .NET backend services and MVC web applications, including ASP.NET Web API endpoints.">.NET Core / ASP.NET MVC</li>
-              <li data-power="78" data-title="Entity Framework Core" data-desc="Code-first and database-first ORM used for data access layers in .NET applications, including migrations and query optimization.">Entity Framework Core</li>
-              <li data-power="86" data-title="REST &amp; gRPC APIs" data-desc="Designing versioned, well-documented REST endpoints and high-performance gRPC contracts for service-to-service communication.">REST &amp; gRPC APIs</li>
-              <li data-power="84" data-title="Microservices Architecture" data-desc="Decomposing monolithic systems into independently deployable services with clear bounded contexts and contracts.">Microservices Architecture</li>
+              <li data-cat="backend" data-power="92" data-title="Java" data-desc="Primary JVM language for enterprise backend services — used for everything from REST APIs to long-running batch processing in regulated eGovernment systems.">
+                <span class="inv-name">Java</span>
+              </li>
+              <li data-cat="backend" data-power="88" data-title="Spring Boot" data-desc="Main framework for building Java microservices: auto-configuration, embedded servers, and production-ready REST APIs with minimal boilerplate.">
+                <span class="inv-name">Spring Boot</span>
+              </li>
+              <li data-cat="backend" data-power="82" data-title="Spring Cloud &amp; Spring Data" data-desc="Microservice ecosystem tooling — config management, service discovery, and repository-based data access (JPA/Hibernate) layered on Spring Boot.">
+                <span class="inv-name">Spring Cloud &amp; Spring Data</span>
+              </li>
+              <li data-cat="backend" data-power="80" data-title="Reactive Programming" data-desc="Non-blocking, event-driven backend flows using Project Reactor and Spring WebFlux for high-concurrency, low-latency services.">
+                <span class="inv-name">Reactive Programming (WebFlux)</span>
+              </li>
+              <li data-cat="backend" data-power="90" data-title="C#" data-desc="Primary language for the .NET side of the stack, sharing many architectural patterns with the Java backend services.">
+                <span class="inv-name">C#</span>
+              </li>
+              <li data-cat="backend" data-power="85" data-title=".NET Core / ASP.NET MVC" data-desc="Cross-platform .NET backend services and MVC web applications, including ASP.NET Web API endpoints.">
+                <span class="inv-name">.NET Core / ASP.NET MVC</span>
+              </li>
+              <li data-cat="backend" data-power="78" data-title="Entity Framework Core" data-desc="Code-first and database-first ORM used for data access layers in .NET applications, including migrations and query optimization.">
+                <span class="inv-name">Entity Framework Core</span>
+              </li>
+              <li data-cat="backend" data-power="86" data-title="REST &amp; gRPC APIs" data-desc="Designing versioned, well-documented REST endpoints and high-performance gRPC contracts for service-to-service communication.">
+                <span class="inv-name">REST &amp; gRPC APIs</span>
+              </li>
+              <li data-cat="backend" data-power="84" data-title="Microservices Architecture" data-desc="Decomposing monolithic systems into independently deployable services with clear bounded contexts and contracts.">
+                <span class="inv-name">Microservices Architecture</span>
+              </li>
             </ul>
           </div>
-          <div class="inv-column">
+
+          <div class="inv-column" data-group="frontend">
             <h3>FRONTEND &amp; WEB</h3>
             <ul class="inv-list">
-              <li data-power="84" data-title="Angular" data-desc="Component-based SPA framework used for large enterprise frontends, including routing, forms, and dependency injection at scale.">Angular</li>
-              <li data-power="76" data-title="RxJS &amp; NgRx" data-desc="Reactive state management and async data flows in Angular applications using observables and a Redux-style store.">RxJS &amp; NgRx</li>
-              <li data-power="86" data-title="React" data-desc="Component-driven UI library used for fast, modern single-page applications and dashboards.">React</li>
-              <li data-power="75" data-title="Redux / Context API" data-desc="Predictable state containers and lightweight state sharing patterns in React applications.">Redux / Context API</li>
-              <li data-power="88" data-title="TypeScript" data-desc="Statically typed superset of JavaScript used across both the Angular and React codebases for safer, more maintainable UI code.">TypeScript</li>
-              <li data-power="80" data-title="HTTP/HTTPS &amp; Web Standards" data-desc="Deep working knowledge of HTTP semantics, caching, CORS, TLS, and REST conventions that underpin every web integration.">HTTP/HTTPS &amp; Web Standards</li>
+              <li data-cat="frontend" data-power="84" data-title="Angular" data-desc="Component-based SPA framework used for large enterprise frontends, including routing, forms, and dependency injection at scale.">
+                <span class="inv-name">Angular</span>
+              </li>
+              <li data-cat="frontend" data-power="76" data-title="RxJS &amp; NgRx" data-desc="Reactive state management and async data flows in Angular applications using observables and a Redux-style store.">
+                <span class="inv-name">RxJS &amp; NgRx</span>
+              </li>
+              <li data-cat="frontend" data-power="86" data-title="React" data-desc="Component-driven UI library used for fast, modern single-page applications and dashboards.">
+                <span class="inv-name">React</span>
+              </li>
+              <li data-cat="frontend" data-power="75" data-title="Redux / Context API" data-desc="Predictable state containers and lightweight state sharing patterns in React applications.">
+                <span class="inv-name">Redux / Context API</span>
+              </li>
+              <li data-cat="frontend" data-power="88" data-title="TypeScript" data-desc="Statically typed superset of JavaScript used across both the Angular and React codebases for safer, more maintainable UI code.">
+                <span class="inv-name">TypeScript</span>
+              </li>
+              <li data-cat="frontend" data-power="80" data-title="HTTP/HTTPS &amp; Web Standards" data-desc="Deep working knowledge of HTTP semantics, caching, CORS, TLS, and REST conventions that underpin every web integration.">
+                <span class="inv-name">HTTP/HTTPS &amp; Web Standards</span>
+              </li>
             </ul>
           </div>
-          <div class="inv-column">
-            <h3>DESIGN PRINCIPLES</h3>
-            <ul class="inv-list plain">
-              <li data-title="Clean Architecture" data-desc="Layering code so business logic stays independent of frameworks, databases, and UI — easier to test and evolve.">Clean Architecture</li>
-              <li data-title="Modular Design" data-desc="Splitting systems into well-bounded modules with explicit contracts, reducing accidental coupling.">Modular Design</li>
-              <li data-title="Long-term Maintainability" data-desc="Favoring readability and conventions that keep a codebase healthy years after the original authors have moved on.">Long-term Maintainability</li>
-              <li data-title="Full-Stack Capability" data-desc="Comfortable owning a feature end-to-end, from the database and API layer through to the UI that consumes it.">Full-Stack Capability</li>
+
+          <div class="inv-column" data-group="ai">
+            <h3>AI, AGENTS &amp; AUTOMATION</h3>
+            <ul class="inv-list">
+              <li data-cat="ai" data-power="88" data-title="AI Agents &amp; Orchestration" data-desc="Designing and running multi-step AI agent workflows with explicit tool boundaries, deterministic fallbacks, and human-in-the-loop checkpoints.">
+                <span class="inv-name">AI Agents &amp; Orchestration</span>
+              </li>
+              <li data-cat="ai" data-power="86" data-title="n8n Workflow Automation" data-desc="Building reliable visual and code-backed automation pipelines in n8n connecting webhooks, APIs, AI models, notifications, and operational tasks.">
+                <span class="inv-name">n8n Workflow Automation</span>
+              </li>
+              <li data-cat="ai" data-power="92" data-title="Agentic Coding Tools &amp; IDEs" data-desc="Hands-on fluency across modern agentic coding assistants and AI-native IDEs to accelerate prototyping, refactoring, and complex multi-file delivery.">
+                <span class="inv-name">Agentic Coding Tools &amp; IDEs</span>
+              </li>
+              <li data-cat="ai" data-power="94" data-title="AI Output Verification &amp; Safety" data-desc="Treating every AI-generated diff and agent action as an untrusted draft — enforcing architectural review, automated test suites, SonarQube checks, and zero-leak security hygiene before merge.">
+                <span class="inv-name">AI Output Verification &amp; Safety</span>
+              </li>
+              <li data-cat="ai" data-power="87" data-title="Prompt &amp; Context Engineering" data-desc="Structuring domain specs, constraints, and codebase context so AI coding tools produce clean, idiomatic, long-term maintainable implementations.">
+                <span class="inv-name">Prompt &amp; Context Engineering</span>
+              </li>
+              <li data-cat="ai" data-power="84" data-title="MCP &amp; Tool Integrations" data-desc="Wiring AI agents safely into documentation, repositories, and cloud services via MCP and least-privilege API scopes with clear auditability.">
+                <span class="inv-name">MCP &amp; Tool Integrations</span>
+              </li>
             </ul>
+          </div>
+
+          <div class="inv-column" data-group="principles">
+            <h3>DESIGN PRINCIPLES &amp; GUARDRAILS</h3>
+            <ul class="inv-list plain">
+              <li data-cat="backend" data-title="Clean Architecture" data-desc="Layering code so business logic stays independent of frameworks, databases, and UI — easier to test and evolve.">Clean Architecture</li>
+              <li data-cat="backend" data-title="Modular Design" data-desc="Splitting systems into well-bounded modules with explicit contracts, reducing accidental coupling.">Modular Design</li>
+              <li data-cat="backend" data-title="Long-term Maintainability" data-desc="Favoring readability and conventions that keep a codebase healthy years after the original authors have moved on.">Long-term Maintainability</li>
+              <li data-cat="frontend" data-title="Full-Stack Capability" data-desc="Comfortable owning a feature end-to-end, from the database and API layer through to the UI that consumes it.">Full-Stack Capability</li>
+              <li data-cat="ai" data-title="Human-in-the-Loop AI Governance" data-desc="Using agentic AI for leverage while keeping architectural ownership, code quality, data safety, and compliance strictly verified by humans and automated gates.">Human-in-the-Loop AI Governance</li>
+            </ul>
+
+            <div class="principles-callout">
+              <div class="pixel-chip-sm">ARCHITECTURAL CREDO</div>
+              <p>
+                &ldquo;AI accelerates iteration, but engineering rigor ships production &mdash; every line
+                still earns its place through clear boundaries, tests, and verification.&rdquo;
+              </p>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
+    <!-- ==================== LEVEL 3-1: QUALITY & DELIVERY ==================== -->
     <section id="quality" class="stage" data-level="3-1">
       <div class="level-tag">LEVEL 3-1 &mdash; THE TESTING GROUNDS</div>
-      <div class="panel">
-        <h2 class="section-title">&#9658; QUALITY &amp; DELIVERY</h2>
+      <div class="panel glass-panel" data-tilt="subtle">
+        <div class="panel-header-row">
+          <h2 class="section-title">&#9658; QUALITY &amp; DELIVERY</h2>
+          <button id="run-qa-sim" type="button" class="btn-modern primary">&#9658; SIMULATE QUALITY GATE</button>
+        </div>
+
         <p class="body-text">
-          Throughout the development lifecycle, I apply best practices for testing, automation, and
-          environment management to ensure quality and consistency.
+          Throughout the development lifecycle, I apply rigorous engineering practices for automated testing,
+          static analysis, and deterministic environment management so every release ships with confidence.
         </p>
+
+        <!-- Interactive Quality Gate Run Strip -->
+        <div class="qa-sim-strip" id="qa-sim-strip">
+          <div class="qa-step" data-step="0">
+            <span class="qa-dot"></span>
+            <div class="qa-step-info">
+              <strong>UNIT SUITE</strong>
+              <small>JUnit / Mockito / xUnit</small>
+            </div>
+            <span class="qa-metric">READY</span>
+          </div>
+          <div class="qa-step" data-step="1">
+            <span class="qa-dot"></span>
+            <div class="qa-step-info">
+              <strong>STATIC ANALYSIS</strong>
+              <small>SonarQube Gate</small>
+            </div>
+            <span class="qa-metric">READY</span>
+          </div>
+          <div class="qa-step" data-step="2">
+            <span class="qa-dot"></span>
+            <div class="qa-step-info">
+              <strong>INTEGRATION</strong>
+              <small>API + DB Containers</small>
+            </div>
+            <span class="qa-metric">READY</span>
+          </div>
+          <div class="qa-step" data-step="3">
+            <span class="qa-dot"></span>
+            <div class="qa-step-info">
+              <strong>E2E REGRESSION</strong>
+              <small>Selenium / Cypress</small>
+            </div>
+            <span class="qa-metric">READY</span>
+          </div>
+          <div class="qa-step" data-step="4">
+            <span class="qa-dot"></span>
+            <div class="qa-step-info">
+              <strong>RELEASE PROMOTE</strong>
+              <small>Dev &rarr; Stage &rarr; Prod</small>
+            </div>
+            <span class="qa-metric">READY</span>
+          </div>
+        </div>
+
         <div class="badge-row">
-          <div class="badge" data-title="Unit Testing" data-desc="JUnit &amp; Mockito on the Java side, xUnit/NUnit on .NET — fast, isolated tests covering business logic.">UNIT TESTING (JUNIT / XUNIT)</div>
-          <div class="badge" data-title="Integration Testing" data-desc="Verifying that services, databases, and external dependencies work together correctly, often via Testcontainers-style setups.">INTEGRATION TESTING</div>
-          <div class="badge" data-title="Test Automation" data-desc="Automated UI and API regression suites using tools like Selenium, Cypress, or Playwright wired into the pipeline.">TEST AUTOMATION (SELENIUM / CYPRESS)</div>
-          <div class="badge" data-title="CI/CD Pipelines" data-desc="Automated build, test, and release pipelines that catch regressions early and ship with confidence.">CI/CD PIPELINES</div>
-          <div class="badge" data-title="Environment Management" data-desc="Keeping dev, test, staging, and production environments consistent and reproducible.">ENVIRONMENT MANAGEMENT</div>
-          <div class="badge" data-title="Static Analysis &amp; Code Quality" data-desc="Code quality gates using tools like SonarQube to catch bugs, code smells, and security issues before merge.">STATIC ANALYSIS (SONARQUBE)</div>
+          <div class="badge" data-cat="qa" data-title="Unit Testing" data-desc="JUnit &amp; Mockito on the Java side, xUnit/NUnit on .NET — fast, isolated tests covering business logic.">UNIT TESTING (JUNIT / XUNIT)</div>
+          <div class="badge" data-cat="qa" data-title="Integration Testing" data-desc="Verifying that services, databases, and external dependencies work together correctly, often via Testcontainers-style setups.">INTEGRATION TESTING</div>
+          <div class="badge" data-cat="qa" data-title="Test Automation" data-desc="Automated UI and API regression suites using tools like Selenium, Cypress, or Playwright wired into the pipeline.">TEST AUTOMATION (SELENIUM / CYPRESS)</div>
+          <div class="badge" data-cat="qa" data-title="CI/CD Pipelines" data-desc="Automated build, test, and release pipelines that catch regressions early and ship with confidence.">CI/CD PIPELINES</div>
+          <div class="badge" data-cat="qa" data-title="Environment Management" data-desc="Keeping dev, test, staging, and production environments consistent and reproducible.">ENVIRONMENT MANAGEMENT</div>
+          <div class="badge" data-cat="qa" data-title="Static Analysis &amp; Code Quality" data-desc="Code quality gates using tools like SonarQube to catch bugs, code smells, and security issues before merge.">STATIC ANALYSIS (SONARQUBE)</div>
+          <div class="badge" data-cat="ai" data-title="AI Output Verification &amp; Safety" data-desc="Auditing, profiling, and verifying AI-assisted code against architecture standards, test coverage, and security gates so velocity never erodes reliability.">AI CODE VERIFICATION</div>
+          <div class="badge" data-cat="ai" data-title="Human-in-the-Loop AI Governance" data-desc="Sandboxed agentic workflows, least-privilege tokens, secret hygiene, and deterministic CI gates keeping AI-assisted delivery safe and compliant.">SAFE AGENTIC WORKFLOWS</div>
         </div>
       </div>
     </section>
 
+    <!-- ==================== LEVEL 3-2: CLOUD & DEVOPS ==================== -->
     <section id="cloud" class="stage" data-level="3-2">
       <div class="level-tag">LEVEL 3-2 &mdash; ASCENDING TO THE CLOUD</div>
-      <div class="panel">
-        <h2 class="section-title">&#9658; CLOUD &amp; DEVOPS — AZURE</h2>
+      <div class="panel glass-panel" data-tilt="subtle">
+        <div class="panel-header-row">
+          <h2 class="section-title">&#9658; CLOUD &amp; DEVOPS &mdash; AZURE</h2>
+          <span class="mono-meta">CONCEPT &rarr; GOVERNANCE &rarr; PRODUCTION</span>
+        </div>
+
         <p class="body-text">
           In recent years, my work has focused heavily on designing and implementing cloud solutions on the
-          <strong>Azure Cloud Platform</strong> — taking systems from conceptual architecture through
-          deployment.
+          <strong>Azure Cloud Platform</strong> &mdash; taking systems from conceptual architecture through
+          repeatable, policy-enforced Infrastructure as Code deployment.
         </p>
+
         <div class="pipeline">
-          <div class="pipe-node" data-title="Design" data-desc="Conceptual architecture: mapping requirements to Azure services, network topology, and a delivery plan before any code is written.">DESIGN</div>
-          <div class="pipe-arrow">&rarr;</div>
-          <div class="pipe-node" data-title="Azure DevOps Pipelines" data-desc="YAML-defined build and release pipelines with automated builds, branching strategies, and test integration.">AZURE DEVOPS<br/>PIPELINES</div>
-          <div class="pipe-arrow">&rarr;</div>
-          <div class="pipe-node" data-title="Build &amp; Release" data-desc="Versioned artifacts promoted through environments with approvals and gated releases.">BUILD &amp; RELEASE</div>
-          <div class="pipe-arrow">&rarr;</div>
-          <div class="pipe-node" data-title="Policy Enforcement" data-desc="Azure Policy and pipeline gates enforcing security, tagging, and compliance rules before deployment.">POLICY<br/>ENFORCEMENT</div>
-          <div class="pipe-arrow">&rarr;</div>
-          <div class="pipe-node" data-title="Production" data-desc="Monitored, governed production environments with rollback plans and observability built in from day one.">PRODUCTION</div>
+          <div class="pipe-node" data-cat="cloud" data-title="Design" data-desc="Conceptual architecture: mapping requirements to Azure services, network topology, and a delivery plan before any code is written.">
+            <span class="pipe-num">01</span>DESIGN
+          </div>
+          <div class="pipe-connector" aria-hidden="true"><span class="pipe-packet"></span></div>
+          <div class="pipe-node" data-cat="cloud" data-title="Azure DevOps Pipelines" data-desc="YAML-defined build and release pipelines with automated builds, branching strategies, and test integration.">
+            <span class="pipe-num">02</span>AZURE DEVOPS<br/>PIPELINES
+          </div>
+          <div class="pipe-connector" aria-hidden="true"><span class="pipe-packet" style="animation-delay:0.4s"></span></div>
+          <div class="pipe-node" data-cat="cloud" data-title="Build &amp; Release" data-desc="Versioned artifacts promoted through environments with approvals and gated releases.">
+            <span class="pipe-num">03</span>BUILD &amp;<br/>RELEASE
+          </div>
+          <div class="pipe-connector" aria-hidden="true"><span class="pipe-packet" style="animation-delay:0.8s"></span></div>
+          <div class="pipe-node" data-cat="cloud" data-title="Policy Enforcement" data-desc="Azure Policy and pipeline gates enforcing security, tagging, and compliance rules before deployment.">
+            <span class="pipe-num">04</span>POLICY<br/>ENFORCEMENT
+          </div>
+          <div class="pipe-connector" aria-hidden="true"><span class="pipe-packet" style="animation-delay:1.2s"></span></div>
+          <div class="pipe-node" data-cat="cloud" data-title="Production" data-desc="Monitored, governed production environments with rollback plans and observability built in from day one.">
+            <span class="pipe-num">05</span>PRODUCTION
+          </div>
         </div>
+
+        <!-- Interactive Bicep / DevOps / Security Code Blueprint -->
+        <div class="code-blueprint">
+          <div class="code-blueprint-bar">
+            <div class="code-tabs" role="tablist">
+              <button type="button" class="code-tab active" data-snippet="bicep">Bicep Private Endpoint</button>
+              <button type="button" class="code-tab" data-snippet="pipeline">Azure DevOps YAML</button>
+              <button type="button" class="code-tab" data-snippet="identity">Zero-Secret RBAC</button>
+            </div>
+            <button type="button" id="copy-code-btn" class="code-copy-btn">COPY</button>
+          </div>
+          <div class="code-meta-strip">
+            <span id="code-filename" class="mono-meta">infra/network-private-endpoint.bicep</span>
+            <span id="code-caption" class="code-caption"></span>
+          </div>
+          <pre class="code-pre"><code id="code-content"></code></pre>
+        </div>
+
         <p class="body-text">
           Infrastructure as Code with <strong>Bicep</strong>: virtual networks, subnets, private endpoints,
           NSGs, firewalls, and secure communication flows.
         </p>
+
         <div class="badge-row">
-          <div class="badge" data-title="Bicep &amp; ARM Templates" data-desc="Declarative Infrastructure as Code for Azure — Bicep compiles down to ARM templates for repeatable, version-controlled environments.">BICEP &amp; ARM TEMPLATES</div>
-          <div class="badge" data-title="VNets &amp; Subnets" data-desc="Designing virtual network topologies and subnet segmentation to isolate workloads and control traffic flow.">VNETS &amp; SUBNETS</div>
-          <div class="badge" data-title="Private Endpoints" data-desc="Bringing PaaS services into a private network, removing public internet exposure for sensitive data paths.">PRIVATE ENDPOINTS</div>
-          <div class="badge" data-title="NSGs &amp; Firewalls" data-desc="Network Security Groups and Azure Firewall rules controlling inbound/outbound traffic at the subnet and network level.">NSGs &amp; FIREWALLS</div>
-          <div class="badge" data-title="Branching Strategies" data-desc="GitFlow and trunk-based branching strategies tailored to release cadence and team size.">BRANCHING STRATEGIES</div>
-          <div class="badge" data-title="Azure Policy &amp; Governance" data-desc="Org-wide guardrails — naming, tagging, allowed resource types, and compliance auditing enforced via Azure Policy.">POLICY &amp; GOVERNANCE</div>
+          <div class="badge" data-cat="cloud" data-title="Bicep &amp; ARM Templates" data-desc="Declarative Infrastructure as Code for Azure — Bicep compiles down to ARM templates for repeatable, version-controlled environments.">BICEP &amp; ARM TEMPLATES</div>
+          <div class="badge" data-cat="cloud" data-title="VNets &amp; Subnets" data-desc="Designing virtual network topologies and subnet segmentation to isolate workloads and control traffic flow.">VNETS &amp; SUBNETS</div>
+          <div class="badge" data-cat="cloud" data-title="Private Endpoints" data-desc="Bringing PaaS services into a private network, removing public internet exposure for sensitive data paths.">PRIVATE ENDPOINTS</div>
+          <div class="badge" data-cat="cloud" data-title="NSGs &amp; Firewalls" data-desc="Network Security Groups and Azure Firewall rules controlling inbound/outbound traffic at the subnet and network level.">NSGs &amp; FIREWALLS</div>
+          <div class="badge" data-cat="cloud" data-title="Branching Strategies" data-desc="GitFlow and trunk-based branching strategies tailored to release cadence and team size.">BRANCHING STRATEGIES</div>
+          <div class="badge" data-cat="cloud" data-title="Azure Policy &amp; Governance" data-desc="Org-wide guardrails — naming, tagging, allowed resource types, and compliance auditing enforced via Azure Policy.">POLICY &amp; GOVERNANCE</div>
         </div>
       </div>
     </section>
 
+    <!-- ==================== LEVEL 3-3: AZURE SERVICES ==================== -->
     <section id="services" class="stage" data-level="3-3">
       <div class="level-tag">LEVEL 3-3 &mdash; THE AZURE ARMORY</div>
-      <div class="panel">
-        <h2 class="section-title">&#9658; AZURE SERVICES ARSENAL</h2>
-
-        <div class="armory-category">
-          <h3>COMPUTE &amp; HOSTING</h3>
-          <div class="armory-grid">
-            <div class="armory-item" data-title="App Services" data-desc="PaaS web hosting for APIs and web apps, with deployment slots, auto-scale, and managed identity built in."><span class="armory-icon">&#129513;</span>App Services</div>
-            <div class="armory-item" data-title="Azure Functions" data-desc="Event-driven, serverless compute for short-lived workloads — triggers from HTTP, queues, timers, and more."><span class="armory-icon">&#9881;</span>Azure Functions</div>
-            <div class="armory-item" data-title="Container Apps" data-desc="Serverless containers for microservices, with built-in scaling and Dapr/KEDA-style event-driven patterns."><span class="armory-icon">&#128230;</span>Container Apps</div>
-            <div class="armory-item" data-title="AKS &amp; Container Registry" data-desc="Azure Kubernetes Service for orchestrating containerized workloads, backed by a private Container Registry for images."><span class="armory-icon">&#9775;</span>AKS &amp; Container Registry</div>
+      <div class="panel glass-panel" data-tilt="subtle">
+        <div class="panel-header-row">
+          <h2 class="section-title">&#9658; AZURE SERVICES ARSENAL</h2>
+          <div class="view-toggle" role="group" aria-label="Azure view mode">
+            <button type="button" class="toggle-btn active" data-azure-view="grid">ARMORY GRID</button>
+            <button type="button" class="toggle-btn" data-azure-view="map">LIVE ARCHITECTURE MAP</button>
           </div>
         </div>
 
-        <div class="armory-category">
-          <h3>NETWORKING &amp; DELIVERY</h3>
-          <div class="armory-grid">
-            <div class="armory-item" data-title="Application Gateway" data-desc="Layer-7 load balancer: configuring listeners, path-based routing rules, backend pools, health probes, and WAF policies to wire traffic into the right services."><span class="armory-icon">&#128682;</span>Application Gateway</div>
-            <div class="armory-item" data-title="API Management" data-desc="Fronting APIs with a managed gateway — policies, rate limiting, versioning, and a developer portal."><span class="armory-icon">&#128268;</span>API Management</div>
-            <div class="armory-item" data-title="Front Door / CDN" data-desc="Global entry point for web apps — edge caching, SSL offload, and routing across regions for low-latency delivery."><span class="armory-icon">&#127760;</span>Front Door / CDN</div>
-            <div class="armory-item" data-title="Private DNS &amp; Endpoints" data-desc="Private DNS zones resolving private endpoints so internal traffic never has to leave the virtual network."><span class="armory-icon">&#128279;</span>Private DNS &amp; Endpoints</div>
+        <!-- Interactive Live Reference Architecture SVG Map -->
+        <div id="azure-map-view" class="azure-map-view hidden">
+          <div class="map-caption-row">
+            <span class="pixel-chip-sm">eGOV REFERENCE TOPOLOGY</span>
+            <span class="mono-meta">CLICK ANY NODE TO INSPECT SERVICE DOSSIER</span>
+          </div>
+          <div class="topology-canvas-wrap">
+            <svg id="azure-topology-svg" viewBox="0 0 780 390" class="topology-svg" role="img" aria-label="Interactive Azure Reference Architecture Topology"></svg>
+          </div>
+          <div class="map-legend">
+            <span><i style="background:#3fa9ff"></i> Edge &amp; Gateway</span>
+            <span><i style="background:#39ff9d"></i> Compute</span>
+            <span><i style="background:#ffd23f"></i> Async Messaging</span>
+            <span><i style="background:#b16cff"></i> Data &amp; AI</span>
+            <span><i style="background:#ff3d7f"></i> Zero-Trust Identity</span>
+            <span><i style="background:#39ffe0"></i> Observability</span>
           </div>
         </div>
 
-        <div class="armory-category">
-          <h3>MESSAGING &amp; EVENTING</h3>
-          <div class="armory-grid">
-            <div class="armory-item" data-title="Service Bus" data-desc="Enterprise message broker with queues and topics for reliable, ordered, transactional messaging between services."><span class="armory-icon">&#128232;</span>Service Bus</div>
-            <div class="armory-item" data-title="Event Hubs" data-desc="High-throughput event ingestion for telemetry and streaming pipelines, akin to a managed Kafka."><span class="armory-icon">&#128225;</span>Event Hubs</div>
-            <div class="armory-item" data-title="Event Grid" data-desc="Lightweight, push-based pub/sub for reacting to resource and application events across Azure services.">Event Grid</div>
-            <div class="armory-item" data-title="Storage Queues" data-desc="Simple, durable queueing for decoupling background work from the request path."><span class="armory-icon">&#128229;</span>Storage Queues</div>
+        <!-- Armory Grid View -->
+        <div id="azure-grid-view">
+          <div class="armory-category">
+            <h3>COMPUTE &amp; HOSTING</h3>
+            <div class="armory-grid">
+              <div class="armory-item" data-cat="cloud" data-title="App Services" data-desc="PaaS web hosting for APIs and web apps, with deployment slots, auto-scale, and managed identity built in."><span class="armory-icon">&#129513;</span>App Services</div>
+              <div class="armory-item" data-cat="cloud" data-title="Azure Functions" data-desc="Event-driven, serverless compute for short-lived workloads — triggers from HTTP, queues, timers, and more."><span class="armory-icon">&#9881;</span>Azure Functions</div>
+            <div class="armory-item" data-cat="remediation" data-title="Azure Logic Apps" data-desc="Workflow automation orchestrating alerts, incident triage, approvals, and self-healing remediation pipelines across Azure services."><span class="armory-icon">&#128260;</span>Azure Logic Apps</div>
+              <div class="armory-item" data-cat="cloud" data-title="Container Apps" data-desc="Serverless containers for microservices, with built-in scaling and Dapr/KEDA-style event-driven patterns."><span class="armory-icon">&#128230;</span>Container Apps</div>
+              <div class="armory-item" data-cat="cloud" data-title="AKS &amp; Container Registry" data-desc="Azure Kubernetes Service for orchestrating containerized workloads, backed by a private Container Registry for images."><span class="armory-icon">&#9775;</span>AKS &amp; Container Registry</div>
+            </div>
           </div>
-        </div>
 
-        <div class="armory-category">
-          <h3>DATA &amp; AI</h3>
-          <div class="armory-grid">
-            <div class="armory-item" data-title="Azure Storage" data-desc="Blob, table, and queue storage underpinning everything from static assets to durable function state."><span class="armory-icon">&#128190;</span>Azure Storage</div>
-            <div class="armory-item" data-title="Azure SQL Database" data-desc="Managed relational database service for transactional workloads, with built-in HA and automated backups.">Azure SQL Database</div>
-            <div class="armory-item" data-title="Cosmos DB" data-desc="Globally distributed, multi-model NoSQL database for low-latency, high-throughput data access patterns.">Cosmos DB</div>
-            <div class="armory-item" data-title="Azure AI Search" data-desc="Managed search-as-a-service with full-text search, vector search, and AI-enriched indexing pipelines."><span class="armory-icon">&#128269;</span>Azure AI Search</div>
-            <div class="armory-item" data-title="Azure Translator" data-desc="Cognitive Services translation API used to localize content across languages in eGovernment-facing applications."><span class="armory-icon">&#127757;</span>Azure Translator</div>
+          <div class="armory-category">
+            <h3>NETWORKING &amp; DELIVERY</h3>
+            <div class="armory-grid">
+              <div class="armory-item" data-cat="cloud" data-title="Application Gateway" data-desc="Layer-7 load balancer: configuring listeners, path-based routing rules, backend pools, health probes, and WAF policies to wire traffic into the right services."><span class="armory-icon">&#128682;</span>Application Gateway</div>
+              <div class="armory-item" data-cat="cloud" data-title="API Management" data-desc="Fronting APIs with a managed gateway — policies, rate limiting, versioning, and a developer portal."><span class="armory-icon">&#128268;</span>API Management</div>
+              <div class="armory-item" data-cat="cloud" data-title="Front Door / CDN" data-desc="Global entry point for web apps — edge caching, SSL offload, and routing across regions for low-latency delivery."><span class="armory-icon">&#127760;</span>Front Door / CDN</div>
+              <div class="armory-item" data-cat="cloud" data-title="Private DNS &amp; Endpoints" data-desc="Private DNS zones resolving private endpoints so internal traffic never has to leave the virtual network."><span class="armory-icon">&#128279;</span>Private DNS &amp; Endpoints</div>
+            </div>
           </div>
-        </div>
 
-        <div class="armory-category">
-          <h3>IDENTITY &amp; SECURITY</h3>
-          <div class="armory-grid">
-            <div class="armory-item" data-title="Entra ID" data-desc="Azure's identity platform (formerly Azure AD) for authentication, SSO, and conditional access policies."><span class="armory-icon">&#129516;</span>Entra ID</div>
-            <div class="armory-item" data-title="Managed Identity" data-desc="Letting Azure resources authenticate to each other without secrets in code or config — credential-free by design."><span class="armory-icon">&#128434;</span>Managed Identity</div>
-            <div class="armory-item" data-title="Key Vault" data-desc="Centralized, audited storage for secrets, connection strings, and certificates."><span class="armory-icon">&#128273;</span>Key Vault</div>
-            <div class="armory-item" data-title="Azure RBAC" data-desc="Role-based access control scoping who can do what, at the subscription, resource group, or resource level.">Azure RBAC</div>
+          <div class="armory-category">
+            <h3>MESSAGING &amp; EVENTING</h3>
+            <div class="armory-grid">
+              <div class="armory-item" data-cat="cloud" data-title="Service Bus" data-desc="Enterprise message broker with queues and topics for reliable, ordered, transactional messaging between services."><span class="armory-icon">&#128232;</span>Service Bus</div>
+              <div class="armory-item" data-cat="cloud" data-title="Event Hubs" data-desc="High-throughput event ingestion for telemetry and streaming pipelines, akin to a managed Kafka."><span class="armory-icon">&#128225;</span>Event Hubs</div>
+              <div class="armory-item" data-cat="cloud" data-title="Event Grid" data-desc="Lightweight, push-based pub/sub for reacting to resource and application events across Azure services."><span class="armory-icon">&#9889;</span>Event Grid</div>
+              <div class="armory-item" data-cat="cloud" data-title="Storage Queues" data-desc="Simple, durable queueing for decoupling background work from the request path."><span class="armory-icon">&#128229;</span>Storage Queues</div>
+            </div>
           </div>
-        </div>
 
-        <div class="armory-category">
-          <h3>OBSERVABILITY</h3>
-          <div class="armory-grid">
-            <div class="armory-item" data-title="Azure Monitor" data-desc="Centralized metrics and alerting across every Azure resource in a solution.">Azure Monitor</div>
-            <div class="armory-item" data-title="Application Insights" data-desc="APM for live applications — request tracing, dependency maps, and performance diagnostics.">Application Insights</div>
-            <div class="armory-item" data-title="Log Analytics" data-desc="Kusto-queryable log aggregation across services, used for diagnostics, audits, and dashboards.">Log Analytics</div>
+          <div class="armory-category">
+            <h3>DATA &amp; AI</h3>
+            <div class="armory-grid">
+              <div class="armory-item" data-cat="cloud" data-title="Azure Storage" data-desc="Blob, table, and queue storage underpinning everything from static assets to durable function state."><span class="armory-icon">&#128190;</span>Azure Storage</div>
+              <div class="armory-item" data-cat="cloud" data-title="Azure SQL Database" data-desc="Managed relational database service for transactional workloads, with built-in HA and automated backups."><span class="armory-icon">&#128451;</span>Azure SQL Database</div>
+              <div class="armory-item" data-cat="cloud" data-title="Cosmos DB" data-desc="Globally distributed, multi-model NoSQL database for low-latency, high-throughput data access patterns."><span class="armory-icon">&#127756;</span>Cosmos DB</div>
+              <div class="armory-item" data-cat="cloud" data-title="Azure AI Search" data-desc="Managed search-as-a-service with full-text search, vector search, and AI-enriched indexing pipelines."><span class="armory-icon">&#128269;</span>Azure AI Search</div>
+              <div class="armory-item" data-cat="cloud" data-title="Azure Translator" data-desc="Cognitive Services translation API used to localize content across languages in eGovernment-facing applications."><span class="armory-icon">&#127757;</span>Azure Translator</div>
+            </div>
+          </div>
+
+          <div class="armory-category">
+            <h3>IDENTITY &amp; SECURITY</h3>
+            <div class="armory-grid">
+              <div class="armory-item" data-cat="cloud" data-title="Entra ID" data-desc="Azure's identity platform (formerly Azure AD) for authentication, SSO, and conditional access policies."><span class="armory-icon">&#129516;</span>Entra ID</div>
+              <div class="armory-item" data-cat="cloud" data-title="Managed Identity" data-desc="Letting Azure resources authenticate to each other without secrets in code or config — credential-free by design."><span class="armory-icon">&#128434;</span>Managed Identity</div>
+              <div class="armory-item" data-cat="cloud" data-title="Key Vault" data-desc="Centralized, audited storage for secrets, connection strings, and certificates."><span class="armory-icon">&#128273;</span>Key Vault</div>
+              <div class="armory-item" data-cat="cloud" data-title="Azure RBAC" data-desc="Role-based access control scoping who can do what, at the subscription, resource group, or resource level."><span class="armory-icon">&#128737;</span>Azure RBAC</div>
+            </div>
+          </div>
+
+          <div class="armory-category">
+            <h3>OBSERVABILITY</h3>
+            <div class="armory-grid">
+              <div class="armory-item" data-cat="infra" data-title="Azure Monitor" data-desc="Centralized metrics and alerting across every Azure resource in a solution."><span class="armory-icon">&#128200;</span>Azure Monitor</div>
+              <div class="armory-item" data-cat="infra" data-title="Application Insights" data-desc="APM for live applications — request tracing, dependency maps, and performance diagnostics."><span class="armory-icon">&#128300;</span>Application Insights</div>
+              <div class="armory-item" data-cat="infra" data-title="Log Analytics" data-desc="Kusto-queryable log aggregation across services, used for diagnostics, audits, and dashboards."><span class="armory-icon">&#128220;</span>Log Analytics</div>
+            </div>
           </div>
         </div>
 
@@ -462,40 +760,186 @@
       </div>
     </section>
 
+    <!-- ==================== LEVEL 4-1: INFRA & OPS ==================== -->
     <section id="infra" class="stage" data-level="4-1">
       <div class="level-tag">LEVEL 4-1 &mdash; THE ENGINE ROOM</div>
-      <div class="panel">
-        <h2 class="section-title">&#9658; INFRASTRUCTURE &amp; OPERATIONS</h2>
+      <div class="panel glass-panel" data-tilt="subtle">
+        <div class="panel-header-row">
+          <h2 class="section-title">&#9658; INFRASTRUCTURE &amp; OPERATIONS</h2>
+          <button id="spike-sim-btn" type="button" class="btn-modern">&#9889; SIMULATE TRAFFIC SPIKE</button>
+        </div>
+
         <p class="body-text">
           Beyond cloud and application development, I have hands-on experience with containerized
-          deployments, server configuration, and keeping distributed systems healthy and fast.
+          deployments, server configuration, and keeping distributed systems healthy, secure, and fast under real load.
         </p>
+
+        <!-- Live Interactive Resilience Telemetry Strip -->
+        <div class="telemetry-grid" id="telemetry-grid">
+          <div class="telemetry-card">
+            <div class="telemetry-head">
+              <span class="mono-meta">P99 LATENCY</span>
+              <span class="telemetry-val" id="tel-latency">28 ms</span>
+            </div>
+            <canvas id="spark-latency" width="180" height="44"></canvas>
+          </div>
+          <div class="telemetry-card">
+            <div class="telemetry-head">
+              <span class="mono-meta">AKS REPLICAS</span>
+              <span class="telemetry-val" id="tel-pods">4 / 12</span>
+            </div>
+            <div class="pod-bars" id="pod-bars" aria-hidden="true"></div>
+          </div>
+          <div class="telemetry-card">
+            <div class="telemetry-head">
+              <span class="mono-meta">EDGE TLS / WAF</span>
+              <span class="telemetry-val good" id="tel-tls">TLS 1.3 OK</span>
+            </div>
+            <div class="telemetry-sub">Zero-trust private ingress &amp; auto-renewed certs</div>
+          </div>
+          <div class="telemetry-card">
+            <div class="telemetry-head">
+              <span class="mono-meta">CIRCUIT BREAKER</span>
+              <span class="telemetry-val good" id="tel-cb">CLOSED</span>
+            </div>
+            <div class="telemetry-sub" id="tel-cb-sub">Retry + exponential backoff nominal</div>
+          </div>
+        </div>
+
         <div class="badge-row">
-          <div class="badge" data-title="Docker" data-desc="Containerizing applications for consistent builds and deployments across every environment.">DOCKER</div>
-          <div class="badge" data-title="Container Registries" data-desc="Versioned, access-controlled storage for container images feeding deployments and pipelines.">CONTAINER REGISTRIES</div>
-          <div class="badge" data-title="Kubernetes / AKS" data-desc="Orchestrating containerized workloads — deployments, services, ingress, and autoscaling.">KUBERNETES / AKS</div>
-          <div class="badge" data-title="Server Configuration &amp; Maintenance" data-desc="Provisioning, patching, and maintaining the servers and VMs that underpin a solution.">SERVER CONFIG &amp; MAINTENANCE</div>
-          <div class="badge" data-title="Reverse Proxies &amp; Load Balancing" data-desc="Routing and balancing web traffic across instances using reverse proxies and load balancers for resilience.">REVERSE PROXIES &amp; LOAD BALANCING</div>
-          <div class="badge" data-title="TLS/SSL &amp; Certificates" data-desc="Issuing, renewing, and wiring up TLS certificates to keep every web endpoint encrypted end-to-end.">TLS/SSL &amp; CERTIFICATES</div>
-          <div class="badge" data-title="Performance Optimization" data-desc="Profiling and tuning applications and queries to remove bottlenecks under real-world load.">PERFORMANCE OPTIMIZATION</div>
-          <div class="badge" data-title="Scaling Strategies" data-desc="Horizontal and vertical scaling, plus autoscale rules, to handle variable load without overprovisioning.">SCALING STRATEGIES</div>
-          <div class="badge" data-title="Logging &amp; Monitoring" data-desc="Centralized logging and monitoring (Azure Monitor / Application Insights) for fast root-cause analysis.">LOGGING &amp; MONITORING</div>
-          <div class="badge" data-title="Resilience &amp; Application Stability" data-desc="Retry policies, circuit breakers, and graceful degradation patterns that keep distributed systems standing under failure.">RESILIENCE &amp; STABILITY</div>
+          <div class="badge" data-cat="infra" data-title="Docker" data-desc="Containerizing applications for consistent builds and deployments across every environment.">DOCKER</div>
+          <div class="badge" data-cat="infra" data-title="Container Registries" data-desc="Versioned, access-controlled storage for container images feeding deployments and pipelines.">CONTAINER REGISTRIES</div>
+          <div class="badge" data-cat="infra" data-title="Kubernetes / AKS" data-desc="Orchestrating containerized workloads — deployments, services, ingress, and autoscaling.">KUBERNETES / AKS</div>
+          <div class="badge" data-cat="infra" data-title="Server Configuration &amp; Maintenance" data-desc="Provisioning, patching, and maintaining the servers and VMs that underpin a solution.">SERVER CONFIG &amp; MAINTENANCE</div>
+          <div class="badge" data-cat="infra" data-title="Reverse Proxies &amp; Load Balancing" data-desc="Routing and balancing web traffic across instances using reverse proxies and load balancers for resilience.">REVERSE PROXIES &amp; LOAD BALANCING</div>
+          <div class="badge" data-cat="infra" data-title="TLS/SSL &amp; Certificates" data-desc="Issuing, renewing, and wiring up TLS certificates to keep every web endpoint encrypted end-to-end.">TLS/SSL &amp; CERTIFICATES</div>
+          <div class="badge" data-cat="infra" data-title="Performance Optimization" data-desc="Profiling and tuning applications and queries to remove bottlenecks under real-world load.">PERFORMANCE OPTIMIZATION</div>
+          <div class="badge" data-cat="infra" data-title="Scaling Strategies" data-desc="Horizontal and vertical scaling, plus autoscale rules, to handle variable load without overprovisioning.">SCALING STRATEGIES</div>
+          <div class="badge" data-cat="infra" data-title="Logging &amp; Monitoring" data-desc="Centralized logging and monitoring (Azure Monitor / Application Insights) for fast root-cause analysis.">LOGGING &amp; MONITORING</div>
+          <div class="badge" data-cat="infra" data-title="Resilience &amp; Application Stability" data-desc="Retry policies, circuit breakers, and graceful degradation patterns that keep distributed systems standing under failure.">RESILIENCE &amp; STABILITY</div>
         </div>
       </div>
     </section>
 
+    <!-- ==================== LEVEL 4-2: WATCHDOG & AUTO-REMEDIATION ==================== -->
+    <section id="remediation" class="stage" data-level="4-2">
+      <div class="level-tag">LEVEL 4-2 &mdash; WATCHDOG &amp; SELF-HEALING</div>
+      <div class="panel glass-panel" data-tilt="subtle">
+        <div class="panel-header-row">
+          <h2 class="section-title">&#9658; WATCHDOG, TELEMETRY &amp; AUTO-REMEDIATION</h2>
+          <button id="run-heal-sim" type="button" class="btn-modern primary">&#9658; SIMULATE AUTO-HEAL</button>
+        </div>
+
+        <p class="body-text">
+          True production reliability goes beyond dashboards: I architect closed-loop
+          <strong>Azure Monitor</strong> observability pipelines combining structured logging,
+          <strong>KQL</strong> anomaly watchdogs, and severity-routed <strong>Action Groups</strong>
+          wired directly into <strong>Azure Logic Apps</strong> and <strong>Azure Functions</strong>
+          so recurring faults are automatically mitigated, verified, and audited before users notice.
+        </p>
+
+        <!-- Interactive Incident Scenario Selector -->
+        <div class="heal-scenario-bar">
+          <div class="filter-pills" id="heal-scenarios" role="group" aria-label="Select remediation scenario">
+            <button type="button" class="filter-pill active" data-scenario="http5xx">HTTP 5xx SPIKE</button>
+            <button type="button" class="filter-pill" data-scenario="dlq">DEAD-LETTER SURGE</button>
+            <button type="button" class="filter-pill" data-scenario="cert">CERT / SECRET WATCHDOG</button>
+          </div>
+          <span class="mono-meta" id="heal-status-label">WATCHDOG ARMED · NOMINAL</span>
+        </div>
+
+        <!-- 5-Stage Closed-Loop Self-Healing Pipeline -->
+        <div class="heal-flow" id="heal-flow">
+          <div class="heal-step" data-heal-step="0">
+            <span class="heal-step-num">01</span>
+            <strong>TELEMETRY &amp; LOGS</strong>
+            <small>App Insights · KQL</small>
+          </div>
+          <div class="heal-step" data-heal-step="1">
+            <span class="heal-step-num">02</span>
+            <strong>WATCHDOG ALERT</strong>
+            <small>Azure Monitor Rule</small>
+          </div>
+          <div class="heal-step" data-heal-step="2">
+            <span class="heal-step-num">03</span>
+            <strong>ACTION GROUP</strong>
+            <small>Webhook / Event Grid</small>
+          </div>
+          <div class="heal-step" data-heal-step="3">
+            <span class="heal-step-num">04</span>
+            <strong>AUTO-MITIGATE</strong>
+            <small>Logic App / Function</small>
+          </div>
+          <div class="heal-step" data-heal-step="4">
+            <span class="heal-step-num">05</span>
+            <strong>VERIFIED SAFE</strong>
+            <small>Probe OK · Audited</small>
+          </div>
+        </div>
+
+        <!-- Compact KQL Rule & Live Remediation Audit Console -->
+        <div class="heal-console">
+          <div class="heal-console-head">
+            <span class="pixel-chip-sm">KQL WATCHDOG QUERY</span>
+            <span class="mono-meta">CLOSED-LOOP TELEMETRY TRACE</span>
+          </div>
+          <code id="heal-kql" class="heal-kql-line"></code>
+          <ul id="heal-log-list" class="heal-log-list">
+            <li><span class="log-tag">IDLE</span> Watchdog polling Log Analytics workspace &amp; health probes every 60s. Click <strong>SIMULATE AUTO-HEAL</strong> to watch automated mitigation.</li>
+          </ul>
+        </div>
+
+        <div class="badge-row">
+          <div class="badge" data-cat="remediation" data-title="Azure Monitor Pipeline" data-desc="Unified telemetry ingestion across App Insights, platform metrics, and diagnostic logs feeding dashboards, alerts, and automated triggers.">AZURE MONITOR PIPELINE</div>
+          <div class="badge" data-cat="remediation" data-title="KQL Log Analytics" data-desc="Authoring Kusto Query Language (KQL) rules for real-time exception correlation, latency percentiles, and anomaly detection across services.">KQL LOG ANALYTICS</div>
+          <div class="badge" data-cat="remediation" data-title="Watchdog &amp; Health Probes" data-desc="Synthetic availability tests, deep dependency health checks, and SLA watchdogs catching silent degradations early.">WATCHDOG &amp; HEALTH PROBES</div>
+          <div class="badge" data-cat="remediation" data-title="Action Groups &amp; Alerting" data-desc="Severity-tiered Azure Monitor Action Groups dispatching clean, low-noise alerts to webhooks, Event Grid, Teams/email, and automation targets.">ACTION GROUPS &amp; ALERTING</div>
+          <div class="badge" data-cat="remediation" data-title="Azure Logic Apps" data-desc="Low-code/JSON workflow playbooks orchestrating multi-step incident triage, dead-letter replay, approval gates, and audit notifications.">AZURE LOGIC APPS</div>
+          <div class="badge" data-cat="remediation" data-title="Azure Functions Runbooks" data-desc="Serverless, Managed-Identity-authenticated runbooks executing safe remediation actions like slot swaps, cache flushes, or instance drains.">AZURE FUNCTIONS RUNBOOKS</div>
+          <div class="badge" data-cat="remediation" data-title="Automated Remediation" data-desc="Closed-loop self-healing workflows with strict guardrails, idempotency, rate limits, and post-action health verification.">AUTOMATED REMEDIATION</div>
+          <div class="badge" data-cat="remediation" data-title="Dead-Letter &amp; Fault Mitigation" data-desc="Automated Service Bus dead-letter inspection, transient retry with backoff, poison-message quarantine, and correlation-ID audit trails.">DEAD-LETTER MITIGATION</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== FINAL LEVEL: CONTACT ==================== -->
     <section id="contact" class="stage" data-level="boss">
       <div class="level-tag">FINAL LEVEL &mdash; CONTINUE?</div>
-      <div class="panel hero-panel">
+      <div class="panel glass-panel hero-panel" data-tilt="subtle">
         <h2 class="section-title center">GAME OVER<span class="blink">_</span></h2>
         <p class="body-text center">Insert salary to continue the conversation.</p>
+
+        <!-- Playful Session Arcade Summary -->
+        <div class="session-recap">
+          <div class="recap-item">
+            <span class="recap-label">SESSION XP</span>
+            <strong id="recap-xp">000000</strong>
+          </div>
+          <div class="recap-item">
+            <span class="recap-label">SKILLS INSPECTED</span>
+            <strong id="recap-skills">0</strong>
+          </div>
+          <div class="recap-item">
+            <span class="recap-label">BEARS ZAPPED</span>
+            <strong id="recap-bears">0</strong>
+          </div>
+          <div class="recap-item">
+            <span class="recap-label">DOG PETS</span>
+            <strong id="recap-pets">0</strong>
+          </div>
+        </div>
+
         <div class="contact-row">
           <a class="btn-8bit primary" href="mailto:papajim1990@gmail.com">&#9993; EMAIL</a>
+          <button id="copy-email-btn" class="btn-8bit" type="button">&#10697; COPY EMAIL</button>
           <a class="btn-8bit" href="https://github.com/dimpapadev" target="_blank" rel="noopener">GITHUB</a>
           <a class="btn-8bit" href="https://www.linkedin.com/in/dimitris-papageorgiou-096b43136/" target="_blank" rel="noopener">LINKEDIN</a>
+          <button id="footer-cv-btn" class="btn-8bit" type="button">&#8862; PRINTABLE CV</button>
         </div>
-        <p class="footer-note">&copy; <span id="year"></span> DIMITRIOS PAPAGEORGIOU — BUILT WITH THREE.JS &amp; PURE NOSTALGIA</p>
+
+        <p class="footer-note">
+          &copy; <span id="year"></span> DIMITRIOS PAPAGEORGIOU &mdash; BUILT WITH THREE.JS, GLSL SHADERS &amp; PURE NOSTALGIA
+        </p>
       </div>
     </section>
 

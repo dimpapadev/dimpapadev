@@ -2,175 +2,139 @@ import * as THREE from 'three'
 import signImgLeftSrc from './assets/image.png'
 import signImgRightSrc from './assets/images.jpg'
 
-// Per-level color themes: [sky top, sky bottom, mountain, accent]
+// ============================================================================
+// PixelWorld — Architectural 8-Bit × Photorealistic Aegean Home Studio
+// Clean modern Mediterranean studio interior:
+//   • Matte architectural walls with museum-framed gallery art (left & right)
+//   • Expansive panoramic window overlooking the calm shimmering Aegean Sea,
+//     distant Cycladic island silhouettes with tiny warm village lights, and
+//     the iconic glowing retro-cut sunset sun
+//   • Warm smoked-walnut perspective hardwood floor catching soft dusk sunbeams
+//   • Subtle sunbeam dust motes + understated Space Invaders & Radiohead bears
+//     confined gracefully to the upper twilight sky inside the window
+// ============================================================================
+
+// Serene Aegean golden-hour -> twilight -> moonlit progression across CV levels
 const THEMES = [
-  { sky1: 0x1b1035, sky2: 0x3a1656, mountain: 0x241b4a, accent: 0xff3d7f }, // hero
-  { sky1: 0x0d1b3a, sky2: 0x1c3a6b, mountain: 0x16264a, accent: 0x3fa9ff }, // about
-  { sky1: 0x2a0d1b, sky2: 0x5a1530, mountain: 0x3a1224, accent: 0xff3d7f }, // career (dungeon)
-  { sky1: 0x0d2a1f, sky2: 0x14543a, mountain: 0x123a28, accent: 0x39ff9d }, // stack (inventory)
-  { sky1: 0x241a0d, sky2: 0x4a3315, mountain: 0x2e2210, accent: 0xffd23f }, // quality
-  { sky1: 0x0a1a3a, sky2: 0x12356b, mountain: 0x0e2450, accent: 0x3fa9ff }, // cloud
-  { sky1: 0x1a0a3a, sky2: 0x35126b, mountain: 0x230e50, accent: 0xb16cff }, // services (armory)
-  { sky1: 0x0a2a2a, sky2: 0x125454, mountain: 0x0e3a3a, accent: 0x39ff9d }, // infra
-  { sky1: 0x0b0e1a, sky2: 0x1a0e2a, mountain: 0x150f28, accent: 0xff3d7f }, // contact
+  {
+    skyTop: 0x0b1326,
+    skyMid: 0x1e2c4a,
+    skyHorizon: 0x7a4b4e,
+    sunCore: 0xfff1cc,
+    sunEdge: 0xe07a52,
+    seaDeep: 0x0c1e36,
+    seaLit: 0x264b6e,
+    accent: 0xd99b66,
+    wallTint: 0x141722,
+  }, // 1-1 hero — Golden Aegean dusk
+  {
+    skyTop: 0x091224,
+    skyMid: 0x182b4c,
+    skyHorizon: 0x4b5c7a,
+    sunCore: 0xf5ecd8,
+    sunEdge: 0xb88b70,
+    seaDeep: 0x0a1c33,
+    seaLit: 0x1f4569,
+    accent: 0x7aa8d6,
+    wallTint: 0x121622,
+  }, // 1-2 about — Calm Aegean blue hour
+  {
+    skyTop: 0x110f20,
+    skyMid: 0x291e38,
+    skyHorizon: 0x6e3d4c,
+    sunCore: 0xf7dfcf,
+    sunEdge: 0xc96b6b,
+    seaDeep: 0x12182b,
+    seaLit: 0x333554,
+    accent: 0xc97b84,
+    wallTint: 0x16141f,
+  }, // 2-1 career — Warm Cycladic rose dusk
+  {
+    skyTop: 0x09161d,
+    skyMid: 0x142e38,
+    skyHorizon: 0x3a6164,
+    sunCore: 0xf0f4e1,
+    sunEdge: 0x7cb89d,
+    seaDeep: 0x091f28,
+    seaLit: 0x1d4d57,
+    accent: 0x72d6b6,
+    wallTint: 0x11181e,
+  }, // 2-2 stack — Aegean sea-glass twilight
+  {
+    skyTop: 0x121117,
+    skyMid: 0x292329,
+    skyHorizon: 0x6e543f,
+    sunCore: 0xfaebd0,
+    sunEdge: 0xd19a5a,
+    seaDeep: 0x121c29,
+    seaLit: 0x2f4354,
+    accent: 0xdeb878,
+    wallTint: 0x16151c,
+  }, // 3-1 quality — Warm amber twilight
+  {
+    skyTop: 0x081124,
+    skyMid: 0x13284d,
+    skyHorizon: 0x365985,
+    sunCore: 0xeaf2fa,
+    sunEdge: 0x7fa9d9,
+    seaDeep: 0x081a33,
+    seaLit: 0x1c4673,
+    accent: 0x7aa8d6,
+    wallTint: 0x111622,
+  }, // 3-2 cloud — Clear Aegean azure
+  {
+    skyTop: 0x0c0e21,
+    skyMid: 0x1c2042,
+    skyHorizon: 0x4b4270,
+    sunCore: 0xefe8f7,
+    sunEdge: 0x9b8bc4,
+    seaDeep: 0x0d152e,
+    seaLit: 0x283361,
+    accent: 0x9d8ec7,
+    wallTint: 0x131422,
+  }, // 3-3 azure — Indigo Mediterranean evening
+  {
+    skyTop: 0x08141c,
+    skyMid: 0x122b38,
+    skyHorizon: 0x345e6b,
+    sunCore: 0xe8f5f2,
+    sunEdge: 0x6eb3b5,
+    seaDeep: 0x081d26,
+    seaLit: 0x1a4a59,
+    accent: 0x72d6b6,
+    wallTint: 0x10181f,
+  }, // 4-1 infra — Deep Aegean night sea
+  {
+    skyTop: 0x0b101d,
+    skyMid: 0x1a2238,
+    skyHorizon: 0x4d4352,
+    sunCore: 0xf7e8ce,
+    sunEdge: 0xd4a05e,
+    seaDeep: 0x0a1829,
+    seaLit: 0x243b54,
+    accent: 0xdeb878,
+    wallTint: 0x12151f,
+  }, // 4-2 watchdog & remediation — Amber watchtower twilight
+  {
+    skyTop: 0x090d1a,
+    skyMid: 0x192038,
+    skyHorizon: 0x5c3e47,
+    sunCore: 0xf7e6cf,
+    sunEdge: 0xcc8262,
+    seaDeep: 0x0b182b,
+    seaLit: 0x233b59,
+    accent: 0xd49b72,
+    wallTint: 0x13151f,
+  }, // final contact — Quiet late-evening horizon
 ]
 
-// the floor/horizon line was raised from -0.84 to -0.5 to give the
-// perspective grid enough room to read as an angled floor rather than a
-// flat sliver — every world-space anchor below was shifted by the same
-// +0.34 so relative spacing (e.g. the avatar's chair touching this line)
-// stays exactly as already tuned.
-const HORIZON_Y = -0.5
-
-// the bear logo image is 3840x2160 (1.778 aspect) — keep that ratio so it
-// doesn't get squashed into a square.
-const BEAR_H = 0.15
+// Clean architectural room layout constants (world y in [-1, 1])
+const FLOOR_Y = -0.50
+const SILL_Y = -0.44
+const WIN_TOP_Y = 0.86
+const BEAR_H = 0.105
 const BEAR_W = BEAR_H * (3840 / 2160)
 
-function lerpColor(a, b, t) {
-  const ca = new THREE.Color(a)
-  const cb = new THREE.Color(b)
-  return ca.lerp(cb, t)
-}
-
-// shared dimensions + line layout for the converging perspective grid, so
-// the fine grid and the brighter "beam" overlay line up exactly — lines fan
-// out from a vanishing point at top-center (under the sun) to the bottom
-// edge (closest to the viewer), like a road/runway receding into the horizon.
-const GRID_W = 800
-const GRID_H = 200
-
-function buildGridLines() {
-  const vanishX = GRID_W / 2
-  const count = 14
-  const lines = []
-  for (let i = -count; i <= count; i++) {
-    lines.push({
-      topX: vanishX + i * 5,
-      bottomX: vanishX + i * 34,
-      accent: i % 3 === 0,
-    })
-  }
-  return lines
-}
-
-function makeGridTexture(lines) {
-  const c = document.createElement('canvas')
-  c.width = GRID_W
-  c.height = GRID_H
-  const ctx = c.getContext('2d')
-  ctx.fillStyle = '#0a0a1c'
-  ctx.fillRect(0, 0, GRID_W, GRID_H)
-
-  ctx.strokeStyle = '#2f3df0'
-  ctx.lineWidth = 2
-  lines.forEach(({ topX, bottomX }) => {
-    ctx.beginPath()
-    ctx.moveTo(topX, 0)
-    ctx.lineTo(bottomX, GRID_H)
-    ctx.stroke()
-  })
-
-  // horizontal rows bunch up near the top (the far horizon) and spread out
-  // near the bottom (closest to the viewer) for a forced-perspective feel
-  const rows = 8
-  for (let r = 1; r <= rows; r++) {
-    const t = r / rows
-    const y = GRID_H * (1 - Math.pow(1 - t, 2.4))
-    ctx.globalAlpha = 0.4 + t * 0.55
-    ctx.beginPath()
-    ctx.moveTo(0, y)
-    ctx.lineTo(GRID_W, y)
-    ctx.stroke()
-  }
-  ctx.globalAlpha = 1
-
-  const tex = new THREE.CanvasTexture(c)
-  tex.magFilter = THREE.NearestFilter
-  tex.minFilter = THREE.NearestFilter
-  return tex
-}
-
-// the brighter "spotlight" verticals layered on top of the grid — same line
-// layout, just a subset drawn thicker on a transparent background, white so
-// it can be tinted per theme.
-function makeBeamsTexture(lines) {
-  const c = document.createElement('canvas')
-  c.width = GRID_W
-  c.height = GRID_H
-  const ctx = c.getContext('2d')
-  ctx.fillStyle = '#ffffff'
-  lines
-    .filter((l) => l.accent)
-    .forEach(({ topX, bottomX }) => {
-      ctx.beginPath()
-      ctx.moveTo(topX - 1.5, 0)
-      ctx.lineTo(topX + 1.5, 0)
-      ctx.lineTo(bottomX + 5, GRID_H)
-      ctx.lineTo(bottomX - 5, GRID_H)
-      ctx.closePath()
-      ctx.fill()
-    })
-  const tex = new THREE.CanvasTexture(c)
-  tex.magFilter = THREE.NearestFilter
-  tex.minFilter = THREE.NearestFilter
-  return tex
-}
-
-// the classic retrowave sun: a disc with horizontal "scanline" cuts through
-// its lower half. Drawn white so it can be tinted with the level's accent
-// color each frame instead of baking one fixed color in.
-function makeSunTexture() {
-  const size = 256
-  const c = document.createElement('canvas')
-  c.width = size
-  c.height = size
-  const ctx = c.getContext('2d')
-  ctx.beginPath()
-  ctx.arc(size / 2, size / 2, size * 0.46, 0, Math.PI * 2)
-  ctx.fillStyle = '#ffffff'
-  ctx.fill()
-
-  ctx.globalCompositeOperation = 'destination-out'
-  let y = size * 0.52
-  let band = 9
-  let gap = 5
-  while (y < size * 0.95) {
-    ctx.fillRect(0, y, size, gap)
-    y += gap + band
-    band = Math.max(4, band - 0.4)
-    gap = Math.min(11, gap + 0.5)
-  }
-  ctx.globalCompositeOperation = 'source-over'
-
-  const tex = new THREE.CanvasTexture(c)
-  tex.magFilter = THREE.NearestFilter
-  tex.minFilter = THREE.NearestFilter
-  return tex
-}
-
-// a soft radial glow sprite sitting behind the sun (and reused, scaled flat,
-// as the glow along the horizon where the grid meets it).
-function makeGlowTexture() {
-  const size = 128
-  const c = document.createElement('canvas')
-  c.width = size
-  c.height = size
-  const ctx = c.getContext('2d')
-  const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
-  grad.addColorStop(0, 'rgba(255,255,255,0.9)')
-  grad.addColorStop(0.5, 'rgba(255,255,255,0.3)')
-  grad.addColorStop(1, 'rgba(255,255,255,0)')
-  ctx.fillStyle = grad
-  ctx.fillRect(0, 0, size, size)
-  return new THREE.CanvasTexture(c)
-}
-
-// a small retro pixel-art ship for the ambient "space invaders" scene —
-// a simple triangular hull with a glowing cockpit.
-// the classic arcade Space Invaders player cannon, drawn from a literal
-// pixel bitmap (1 = filled) so it reads as the actual game sprite rather
-// than a generic sci-fi ship.
 const SHIP_BITMAP = [
   '0000001100000',
   '0000011110000',
@@ -183,672 +147,938 @@ const SHIP_BITMAP = [
 ]
 
 function makeShipTexture() {
-  const cell = 3
+  const cell = 4
   const w = SHIP_BITMAP[0].length * cell
   const h = SHIP_BITMAP.length * cell
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
   const ctx = c.getContext('2d')
-  ctx.fillStyle = '#39ff9d'
+  ctx.fillStyle = '#72d6b6'
   SHIP_BITMAP.forEach((row, y) => {
     row.split('').forEach((bit, x) => {
       if (bit === '1') ctx.fillRect(x * cell, y * cell, cell, cell)
     })
   })
-
   const tex = new THREE.CanvasTexture(c)
   tex.magFilter = THREE.NearestFilter
   tex.minFilter = THREE.NearestFilter
   return tex
 }
 
-// a tiny bright laser bolt, shared by every projectile instance.
 function makeBoltTexture() {
   const c = document.createElement('canvas')
-  c.width = 6
-  c.height = 16
+  c.width = 12
+  c.height = 32
   const ctx = c.getContext('2d')
-  ctx.fillStyle = '#9dfff0'
-  ctx.fillRect(1, 0, 4, 16)
-  const tex = new THREE.CanvasTexture(c)
-  tex.magFilter = THREE.NearestFilter
-  tex.minFilter = THREE.NearestFilter
-  return tex
+  const grad = ctx.createLinearGradient(6, 0, 6, 32)
+  grad.addColorStop(0, '#eefcf7')
+  grad.addColorStop(0.4, '#72d6b6')
+  grad.addColorStop(1, 'rgba(114, 214, 182, 0)')
+  ctx.fillStyle = grad
+  ctx.fillRect(4, 2, 4, 28)
+  return new THREE.CanvasTexture(c)
 }
 
-const SKYLINE_W = 1400
-const SKYLINE_H = 260
-
-// generates the building rectangles once (facade shading + window cells) so
-// the facade texture and the tintable window-glow overlay stay perfectly
-// aligned — the sun's gap is carved out here too.
-function buildSkylineLayout() {
-  const w = SKYLINE_W
-  const h = SKYLINE_H
-  const baseShades = [
-    ['#1c1530', '#0e0a18'],
-    ['#221a38', '#120e1f'],
-    ['#170f26', '#0a0712'],
-  ]
-
-  // the sun sits at world x=0, radius 0.5, on a plane the same width as this
-  // canvas (14 world units across 1400px = 100px/unit) — keep a clear gap
-  // around its center so buildings frame it instead of overlapping it.
-  const gapStart = w / 2 - 95
-  const gapEnd = w / 2 + 95
-
-  const buildings = []
-  let x = 0
-  while (x < w) {
-    const bw = 55 + Math.random() * 65
-    if (x < gapEnd && x + bw > gapStart) {
-      x = gapEnd
-      continue
-    }
-
-    const bh = 90 + Math.random() * 150
-    const top = h - bh
-    const [lightShade, darkShade] = baseShades[Math.floor(Math.random() * baseShades.length)]
-    const roofDetail = Math.random() < 0.25 ? 'antenna' : Math.random() < 0.4 ? 'ac' : null
-
-    const windowCells = []
-    const cell = 10
-    for (let wx = x + 5; wx < x + bw - 8; wx += cell) {
-      const columnLit = Math.random() < 0.55
-      for (let wy = top + 8; wy < h - 8; wy += cell) {
-        windowCells.push({ wx, wy, lit: columnLit ? Math.random() < 0.75 : Math.random() < 0.12 })
-      }
-    }
-
-    buildings.push({ x, bw, bh, top, lightShade, darkShade, roofDetail, windowCells })
-    x += bw
-  }
-
-  return buildings
-}
-
-// the building facades (gradient shading, parapet caps, panel seams, roof
-// details) — opaque and never tinted, so they stay a constant dark
-// silhouette regardless of the current level theme.
-function makeSkylineTexture(buildings) {
-  const w = SKYLINE_W
-  const h = SKYLINE_H
+function makeSoftGlowTex() {
+  const size = 128
   const c = document.createElement('canvas')
-  c.width = w
-  c.height = h
+  c.width = size
+  c.height = size
   const ctx = c.getContext('2d')
-
-  buildings.forEach(({ x, bw, bh, top, lightShade, darkShade, roofDetail }) => {
-    const grad = ctx.createLinearGradient(x, top, x, h)
-    grad.addColorStop(0, lightShade)
-    grad.addColorStop(1, darkShade)
-    ctx.fillStyle = grad
-    ctx.fillRect(x, top, bw - 3, bh)
-
-    ctx.fillStyle = 'rgba(255,255,255,0.15)'
-    ctx.fillRect(x, top, bw - 3, 2)
-
-    if (bw > 85) {
-      ctx.strokeStyle = 'rgba(0,0,0,0.4)'
-      ctx.lineWidth = 1
-      const seams = Math.floor(bw / 45)
-      for (let s = 1; s <= seams; s++) {
-        const sx = x + (bw / (seams + 1)) * s
-        ctx.beginPath()
-        ctx.moveTo(sx, top)
-        ctx.lineTo(sx, h)
-        ctx.stroke()
-      }
-    }
-
-    ctx.fillStyle = darkShade
-    if (roofDetail === 'antenna') {
-      ctx.fillRect(x + bw * 0.3, top - 18 - Math.random() * 20, 3, 18 + Math.random() * 20)
-    } else if (roofDetail === 'ac') {
-      ctx.fillRect(x + bw * 0.55, top - 8, bw * 0.2, 8)
-    }
-  })
-
-  const tex = new THREE.CanvasTexture(c)
-  tex.magFilter = THREE.NearestFilter
-  tex.minFilter = THREE.NearestFilter
-  return tex
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+  g.addColorStop(0, 'rgba(255,255,255,0.75)')
+  g.addColorStop(0.4, 'rgba(255,255,255,0.22)')
+  g.addColorStop(1, 'rgba(255,255,255,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, size, size)
+  return new THREE.CanvasTexture(c)
 }
 
-// the windows only, drawn white on a transparent background so this layer
-// can be tinted to match the sun's color each frame (lit windows brighter,
-// dim ones lower-opacity, same hue either way).
-function makeWindowsTexture(buildings) {
-  const w = SKYLINE_W
-  const h = SKYLINE_H
+function makeDropShadowTex() {
   const c = document.createElement('canvas')
-  c.width = w
-  c.height = h
+  c.width = 128
+  c.height = 128
   const ctx = c.getContext('2d')
-  ctx.fillStyle = '#ffffff'
-
-  buildings.forEach(({ windowCells }) => {
-    windowCells.forEach(({ wx, wy, lit }) => {
-      ctx.globalAlpha = lit ? 0.95 : 0.25
-      ctx.fillRect(wx, wy, 4, 5)
-    })
-  })
-  ctx.globalAlpha = 1
-
-  const tex = new THREE.CanvasTexture(c)
-  tex.magFilter = THREE.NearestFilter
-  tex.minFilter = THREE.NearestFilter
-  return tex
+  ctx.fillStyle = 'rgba(0,0,0,0)'
+  ctx.fillRect(0, 0, 128, 128)
+  ctx.filter = 'blur(10px)'
+  ctx.fillStyle = 'rgba(2, 3, 8, 0.72)'
+  ctx.fillRect(18, 18, 92, 92)
+  return new THREE.CanvasTexture(c)
 }
 
 export class PixelWorld {
-  constructor(canvas) {
+  constructor(canvas, callbacks = {}) {
     this.canvas = canvas
+    this.callbacks = callbacks
     this.clock = new THREE.Clock()
     this.progress = 0
+    this.scrollVelocity = 0
+    this.smoothVelocity = 0
     this.themeIndex = 0
     this.targetTheme = THEMES[0]
+    this.retroMode = false
+    this.overdriveTimer = 0
+    this.winHalfW = 0.92
+
+    this.pointer = { x: 0, y: 0 }
+    this.smoothPointer = { x: 0, y: 0 }
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: false,
+      antialias: true,
       alpha: false,
       powerPreference: 'high-performance',
     })
-    this.renderer.setClearColor(0x0b0e1a)
+    this.renderer.setClearColor(0x0b0e18)
 
     this.scene = new THREE.Scene()
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100)
     this.camera.position.z = 10
 
-    this.pixelRatioScale = 0.35 // chunky pixel look
-
-    this._buildSky()
-    this._buildStars()
-    this._buildSun()
-    this._buildSkyline()
-    this._buildSigns()
-    this._buildGround()
-    this._buildCharacter()
-    this._buildCat()
-    this._buildDeskProp()
+    this._buildAegeanVista()
+    this._buildWoodFloor()
+    this._buildArchitecturalWalls()
+    this._buildFramedWallArt()
+    this._buildSunbeamMotes()
     this._buildSpaceInvaders()
-    this._buildDog()
 
     this._resize()
     window.addEventListener('resize', () => this._resize())
   }
 
-  _resize() {
-    const w = window.innerWidth
-    const h = window.innerHeight
-    const pw = Math.max(160, Math.floor(w * this.pixelRatioScale))
-    const ph = Math.max(100, Math.floor(h * this.pixelRatioScale))
-    this.renderer.setSize(pw, ph, false)
-    this.canvas.style.width = '100%'
-    this.canvas.style.height = '100%'
-    this.canvas.style.imageRendering = 'pixelated'
-
-    const aspect = w / h
-    this.camera.left = -aspect
-    this.camera.right = aspect
-    this.camera.top = 1
-    this.camera.bottom = -1
-    this.camera.updateProjectionMatrix()
-    this.aspect = aspect
-
-    if (this.signs) {
-      this.signs.forEach((group) => {
-        group.position.x = group.userData.side === 'left' ? -aspect + 0.5 : aspect - 0.5
-      })
-    }
-    this._layoutSignArms()
+  setRetroMode(enabled) {
+    this.retroMode = !!enabled
+    if (this.vistaMat) this.vistaMat.uniforms.uRetro.value = this.retroMode ? 1.0 : 0.0
+    if (this.floorMat) this.floorMat.uniforms.uRetro.value = this.retroMode ? 1.0 : 0.0
+    this._resize()
   }
 
-  // recomputes every mounting arm's span (screen edge -> box edge) and the
-  // bracket plate's position. Called on resize, and again after each sign's
-  // image finishes loading — the box size is only known once that happens,
-  // and the arms need to follow it instead of staying at a placeholder size.
-  _layoutSignArms() {
-    if (!this.signArms || this.aspect == null) return
-    const aspect = this.aspect
-    this.signArms.forEach(({ arm, bracket, group, side, edge }) => {
-      const boxW = group.userData.boxW
-      const boxH = group.userData.boxH
-      const boxEdgeX = group.position.x + (side === 'left' ? -boxW / 2 : boxW / 2)
-      const screenEdgeX = side === 'left' ? -aspect : aspect
-      const armY = group.position.y + (edge === 'top' ? boxH / 2 : -boxH / 2)
-      arm.position.set((boxEdgeX + screenEdgeX) / 2, armY, arm.position.z)
-      arm.scale.x = Math.max(0.001, Math.abs(screenEdgeX - boxEdgeX))
-      bracket.position.set(screenEdgeX + (side === 'left' ? 0.03 : -0.03), armY, bracket.position.z)
-    })
+  setPointer(nx, ny) {
+    this.pointer.x = Math.max(-1, Math.min(1, nx))
+    this.pointer.y = Math.max(-1, Math.min(1, ny))
   }
 
-  _buildSky() {
-    const geo = new THREE.PlaneGeometry(2, 2)
+  setScrollVelocity(v) {
+    this.scrollVelocity = Math.max(-3.0, Math.min(3.0, v))
+  }
+
+  triggerOverdrive(duration = 5.5) {
+    this.overdriveTimer = Math.max(this.overdriveTimer, duration)
+  }
+
+  // ==========================================================================
+  // 1. PANORAMIC AEGEAN VISTA SHADER (Twilight Sky, Retro-Cut Glowing Sun,
+  //    Cycladic Island Silhouettes with Village Lights, Calm Rippling Sea)
+  // ==========================================================================
+  _buildAegeanVista() {
+    const geo = new THREE.PlaneGeometry(1, 1)
     const mat = new THREE.ShaderMaterial({
       uniforms: {
-        colorTop: { value: new THREE.Color(0x1b1035) },
-        colorBottom: { value: new THREE.Color(0x3a1656) },
+        uTime: { value: 0 },
+        uAspect: { value: 1.8 },
+        uRetro: { value: 0.0 },
+        uMouse: { value: new THREE.Vector2(0, 0) },
+        uSkyTop: { value: new THREE.Color(THEMES[0].skyTop) },
+        uSkyMid: { value: new THREE.Color(THEMES[0].skyMid) },
+        uSkyHorizon: { value: new THREE.Color(THEMES[0].skyHorizon) },
+        uSunCore: { value: new THREE.Color(THEMES[0].sunCore) },
+        uSunEdge: { value: new THREE.Color(THEMES[0].sunEdge) },
+        uSeaDeep: { value: new THREE.Color(THEMES[0].seaDeep) },
+        uSeaLit: { value: new THREE.Color(THEMES[0].seaLit) },
       },
       vertexShader: `
         varying vec2 vUv;
         void main() {
           vUv = uv;
-          gl_Position = vec4(position.xy, 0.0, 1.0);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }
       `,
       fragmentShader: `
         varying vec2 vUv;
-        uniform vec3 colorTop;
-        uniform vec3 colorBottom;
+        uniform float uTime;
+        uniform float uAspect;
+        uniform float uRetro;
+        uniform vec2 uMouse;
+        uniform vec3 uSkyTop;
+        uniform vec3 uSkyMid;
+        uniform vec3 uSkyHorizon;
+        uniform vec3 uSunCore;
+        uniform vec3 uSunEdge;
+        uniform vec3 uSeaDeep;
+        uniform vec3 uSeaLit;
+
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.5;
+          for (int i = 0; i < 4; i++) {
+            v += a * noise(p);
+            p = p * 2.05 + vec2(13.2, 7.7);
+            a *= 0.5;
+          }
+          return v;
+        }
+
+        // Layered Cycladic Aegean island ridge profile
+        float islandHeight(float x) {
+          // Left island massif (like Milos/Sifnos silhouette)
+          float left = exp(-pow((x - 0.14) / 0.17, 2.0)) * 0.085
+                     + exp(-pow((x - 0.03) / 0.10, 2.0)) * 0.065;
+          // Right gentle Cycladic island ridge
+          float right = exp(-pow((x - 0.86) / 0.18, 2.0)) * 0.095
+                      + exp(-pow((x - 0.74) / 0.09, 2.0)) * 0.042;
+          // Distant subtle low islet near left-mid
+          float far = exp(-pow((x - 0.32) / 0.07, 2.0)) * 0.022;
+          float ridge = max(max(left, right), far);
+          // Subtle natural rocky ridgeline detail
+          ridge += (noise(vec2(x * 26.0, 2.0)) - 0.5) * 0.014 * smoothstep(0.005, 0.03, ridge);
+          return max(0.0, ridge);
+        }
+
         void main() {
-          gl_FragColor = vec4(mix(colorBottom, colorTop, vUv.y), 1.0);
+          // Subtle clean 8-bit pixel quantization on the window vista (subtle by default, crisp in CRT mode)
+          vec2 res = mix(vec2(480.0, 270.0), vec2(220.0, 130.0), uRetro);
+          vec2 uv = mix(vUv, (floor(vUv * res) + 0.5) / res, mix(0.28, 0.92, uRetro));
+
+          // Parallax shift looking out the panoramic window
+          float px = uMouse.x * 0.014;
+          float py = uMouse.y * 0.008;
+          float horizon = 0.21 + py;
+
+          // Position glowing retro-cut sunset sun cleanly over the Aegean horizon so it shines clearly below the hero card!
+          vec2 sunPos = vec2(0.5 + px * 0.6, horizon + 0.105);
+          vec2 sunDelta = (uv - sunPos) * vec2(uAspect, 1.0);
+          float sunDist = length(sunDelta);
+
+          vec3 col;
+
+          if (uv.y >= horizon) {
+            // === SERENE AEGEAN TWILIGHT SKY ===
+            float h = clamp((uv.y - horizon) / (1.0 - horizon), 0.0, 1.0);
+            col = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.45, h));
+            col = mix(col, uSkyTop, smoothstep(0.40, 1.0, h));
+
+            // Warm solar atmospheric glow
+            float mie = exp(-sunDist * 2.5) * 0.42 + exp(-sunDist * 7.0) * 0.32;
+            col += mix(uSunEdge, uSunCore, 0.35) * mie;
+
+            // Gentle drifting Mediterranean dusk clouds
+            vec2 cuv = vec2(uv.x * 3.8 + uTime * 0.008 + px, uv.y * 5.2);
+            float cl = fbm(cuv);
+            float cloudBand = smoothstep(0.46, 0.78, cl) * smoothstep(0.04, 0.25, h) * smoothstep(0.92, 0.45, h);
+            vec3 cloudCol = mix(uSkyHorizon * 1.15, uSunCore, exp(-sunDist * 2.2) * 0.6);
+            col = mix(col, cloudCol, cloudBand * 0.24);
+
+            // Quiet stars emerging high in the upper twilight sky
+            vec2 starGrid = floor(uv * vec2(170.0, 100.0));
+            float starRnd = hash(starGrid);
+            if (starRnd > 0.992 && h > 0.38) {
+              float tw = 0.45 + 0.55 * sin(uTime * (1.2 + fract(starRnd * 91.0) * 2.0) + starRnd * 50.0);
+              col += vec3(0.92, 0.96, 1.0) * tw * smoothstep(0.38, 0.78, h) * 0.75;
+            }
+
+            // === GLOWING RETRO-CUT SUN ===
+            float sunR = 0.195;
+            float disc = 1.0 - smoothstep(sunR - 0.006, sunR + 0.004, sunDist);
+            if (disc > 0.001) {
+              float gradT = clamp((uv.y - (sunPos.y - sunR)) / (sunR * 2.0), 0.0, 1.0);
+              vec3 sunCol = mix(uSunEdge, uSunCore, pow(gradT, 0.7));
+              // Clean subtle retro horizontal cuts on lower half of sun
+              float cutMask = 1.0;
+              if (uv.y < sunPos.y + 0.015) {
+                float depth = clamp((sunPos.y + 0.015 - uv.y) / sunR, 0.0, 1.0);
+                float phase = fract(depth * 7.5 - uTime * 0.035);
+                float gap = mix(0.08, 0.42, pow(depth, 1.3));
+                cutMask = smoothstep(gap - 0.03, gap + 0.03, phase);
+              }
+              col = mix(col, sunCol, disc * cutMask);
+            }
+
+            // === DISTANT AEGEAN / CYCLADIC ISLANDS ===
+            float islH = islandHeight(uv.x - px * 0.8);
+            if (uv.y < horizon + islH) {
+              float islFade = clamp((uv.y - horizon) / max(0.001, islH), 0.0, 1.0);
+              vec3 islCol = mix(uSkyMid * 0.42, uSkyHorizon * 0.36, 1.0 - islFade);
+              // Subtle sunlit rim along island ridge facing the sun
+              float rim = smoothstep(islH - 0.006, islH, uv.y - horizon) * exp(-abs(uv.x - 0.5) * 2.2);
+              islCol += uSunEdge * rim * 0.35;
+
+              // Tiny warm whitewashed Aegean village lights dotted near lower slopes
+              vec2 vCell = floor(vec2((uv.x - px * 0.8) * 180.0, (uv.y - horizon) * 240.0));
+              float vRnd = hash(vCell);
+              if (vRnd > 0.968 && islFade < 0.42 && islFade > 0.06) {
+                float twinkle = 0.7 + 0.3 * sin(uTime * 1.8 + vRnd * 40.0);
+                islCol += vec3(1.0, 0.86, 0.58) * twinkle * 0.7;
+              }
+              col = islCol;
+            }
+          } else {
+            // === CLEAN SHIMMERING AEGEAN SEA ===
+            float seaDepth = clamp((horizon - uv.y) / horizon, 0.0, 1.0);
+            float z = 1.0 / max(0.035, seaDepth);
+
+            // Base Mediterranean sea gradient (deep azure near foreground, twilight mist at horizon)
+            vec3 water = mix(uSeaLit, uSeaDeep, smoothstep(0.0, 0.85, seaDepth));
+            water = mix(water, uSkyHorizon * 0.58, exp(-seaDepth * 9.0) * 0.65);
+
+            // Calm, unhurried horizontal Aegean wave bands (clean & classy, slight 8-bit shimmer)
+            float wave1 = sin(z * 1.45 - uTime * 1.35 + sin(uv.x * 16.0 + uTime * 0.4) * 0.6);
+            float wave2 = sin(z * 2.9 - uTime * 0.9 - uv.x * 22.0);
+            float ripple = wave1 * 0.6 + wave2 * 0.4;
+
+            // Gentle moonlight/skyline highlight on wave crests
+            water += uSeaLit * smoothstep(0.35, 0.95, ripple) * 0.16 * (1.0 - seaDepth * 0.4);
+
+            // Shimmering golden sunset path across the calm Aegean water!
+            float spread = mix(0.055, 0.24, pow(seaDepth, 0.75));
+            float reflCenter = 0.5 + px * 0.6 + ripple * 0.012 * seaDepth;
+            float sunPath = exp(-pow((uv.x - reflCenter) / spread, 2.0));
+            float sparkle = smoothstep(-0.1, 0.72, ripple + 0.18 * (1.0 - seaDepth));
+            vec3 reflCol = mix(uSunEdge, uSunCore, 0.45 + 0.35 * (1.0 - seaDepth));
+            water += reflCol * sunPath * (0.28 + sparkle * 0.68) * smoothstep(0.0, 0.04, seaDepth);
+
+            // Subtle island reflection darkening near left/right edges
+            float islH = islandHeight(uv.x - px * 0.8);
+            if (seaDepth < islH * 0.85) {
+              water *= 0.76;
+            }
+
+            // Soft crisp Aegean horizon seam
+            float seam = exp(-seaDepth * 48.0);
+            water = mix(water, mix(uSkyHorizon, uSunEdge, 0.4), seam * 0.55);
+
+            col = water;
+          }
+
+          // Subtle window glass micro-reflection diagonal sheen
+          float glassSheen = smoothstep(0.55, 0.95, uv.x * 0.45 + uv.y * 0.55) * 0.032;
+          col += vec3(0.85, 0.92, 1.0) * glassSheen;
+
+          gl_FragColor = vec4(col, 1.0);
         }
       `,
       depthWrite: false,
-      depthTest: false,
     })
-    this.skyMat = mat
-    const mesh = new THREE.Mesh(geo, mat)
-    mesh.renderOrder = -10
-    mesh.frustumCulled = false
-    this.scene.add(mesh)
+
+    this.vistaMat = mat
+    this.vistaMesh = new THREE.Mesh(geo, mat)
+    this.vistaMesh.position.set(0, (SILL_Y + WIN_TOP_Y) / 2, -4.5)
+    this.scene.add(this.vistaMesh)
   }
 
-  _buildStars() {
-    const count = 140
-    const positions = new Float32Array(count * 3)
-    for (let i = 0; i < count; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 8
-      positions[i * 3 + 1] = Math.random() * 0.9 + 0.05
-      positions[i * 3 + 2] = -5 - Math.random() * 3
-    }
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-    const mat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.02, sizeAttenuation: false })
-    this.stars = new THREE.Points(geo, mat)
-    this.scene.add(this.stars)
+  // ==========================================================================
+  // 2. CLEAN WARM HARDWOOD STUDIO FLOOR (with Sunset Window Light Pool)
+  // ==========================================================================
+  _buildWoodFloor() {
+    const floorH = FLOOR_Y + 1.0
+    const geo = new THREE.PlaneGeometry(16, floorH)
+    geo.translate(0, -floorH / 2, 0)
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uRetro: { value: 0.0 },
+        uAccent: { value: new THREE.Color(THEMES[0].accent) },
+        uSunEdge: { value: new THREE.Color(THEMES[0].sunEdge) },
+        uWinHalfRatio: { value: 0.56 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        uniform float uTime;
+        uniform float uRetro;
+        uniform vec3 uAccent;
+        uniform vec3 uSunEdge;
+        uniform float uWinHalfRatio;
+
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+
+        void main() {
+          // Subtle optional 8-bit wood texture snap when CRT mode is enabled
+          vec2 res = mix(vec2(800.0, 240.0), vec2(260.0, 88.0), uRetro);
+          vec2 uv = mix(vUv, (floor(vUv * res) + 0.5) / res, mix(0.15, 0.85, uRetro));
+
+          // Perspective coordinates receding gently toward the studio baseboard
+          float depth = max(0.06, 1.0 - uv.y * 0.72);
+          float px = (uv.x - 0.5) * 14.0 / depth;
+          float pz = 1.0 / depth;
+
+          // Architectural smoked-walnut / oak hardwood planks
+          float plankIdx = floor(px * 1.15);
+          float plankEdge = abs(fract(px * 1.15) - 0.5);
+          float seamX = 1.0 - smoothstep(0.465, 0.495, plankEdge);
+
+          float stagger = fract(sin(plankIdx * 17.3) * 437.5);
+          float rowCoord = pz * 1.4 + stagger * 2.0;
+          float seamZ = 1.0 - smoothstep(0.475, 0.498, abs(fract(rowCoord) - 0.5));
+
+          // Subtle natural plank-to-plank warmth variation + fine wood grain
+          float toneVar = 0.88 + 0.24 * hash(vec2(plankIdx, floor(rowCoord)));
+          float grain = sin(px * 38.0 + sin(pz * 9.0 + plankIdx) * 1.6) * 0.035;
+
+          vec3 woodDark = vec3(0.062, 0.046, 0.044);
+          vec3 woodMid  = vec3(0.115, 0.082, 0.068);
+          vec3 col = mix(woodDark, woodMid, toneVar * 0.65 + grain);
+
+          // Crisp architectural plank bevel seams
+          col *= (0.76 + 0.24 * seamX * seamZ);
+
+          // Soft warm sunset light streaming through the panoramic Aegean window onto the hardwood!
+          float distFromCenter = abs(uv.x - 0.5) * 2.0;
+          float beamSpread = mix(uWinHalfRatio * 0.72, uWinHalfRatio * 1.08, 1.0 - uv.y);
+          float windowPool = smoothstep(beamSpread + 0.16, beamSpread - 0.14, distFromCenter)
+                           * smoothstep(0.0, 0.82, uv.y);
+          // Subtle satin specular sheen on the oiled wood planks
+          float satin = (0.7 + 0.3 * sin(px * 2.5)) * smoothstep(0.12, 0.95, uv.y);
+          col += mix(uSunEdge, uAccent, 0.5) * windowPool * satin * 0.24;
+
+          // Subtle soft mullion shadow lines cast gently across the floor
+          float m1 = exp(-pow((abs(uv.x - 0.5) - uWinHalfRatio * 0.17) * 55.0, 2.0));
+          col *= (1.0 - m1 * windowPool * 0.14);
+
+          // Gentle ambient occlusion darkening right under the baseboard wall seam
+          float wallAO = smoothstep(1.0, 0.86, uv.y);
+          col *= (0.55 + 0.45 * wallAO);
+
+          // Subtle edge vignette toward room corners
+          col *= smoothstep(1.35, 0.38, distFromCenter);
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+      depthWrite: false,
+    })
+
+    this.floorMat = mat
+    this.floorMesh = new THREE.Mesh(geo, mat)
+    this.floorMesh.position.set(0, FLOOR_Y, -2.5)
+    this.scene.add(this.floorMesh)
   }
 
-  // the retrowave sun: a tintable disc + a softer glow behind it, sitting
-  // sits closer to vertical center (rather than tucked at the horizon) so
-  // its upper dome reads clearly above the skyline, like the reference.
-  _buildSun() {
-    const sunTex = makeSunTexture()
-    const glowTex = makeGlowTexture()
-    const sunRadius = 0.5
-    const sunY = 0.05
+  // ==========================================================================
+  // 3. CLEAN ARCHITECTURAL STUDIO WALLS, WINDOW MULLIONS & WOOD WINDOWSILL
+  // ==========================================================================
+  _buildArchitecturalWalls() {
+    this.wallGroup = new THREE.Group()
+    this.wallGroup.position.z = -2.2
+    this.scene.add(this.wallGroup)
 
-    const glowMat = new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false })
-    const glow = new THREE.Sprite(glowMat)
-    glow.scale.set(sunRadius * 3.6, sunRadius * 3.6, 1)
-    glow.position.set(0, sunY, -4.6)
-    this.scene.add(glow)
+    this.wallMat = new THREE.MeshBasicMaterial({ color: THEMES[0].wallTint })
+    const trimMat = new THREE.MeshBasicMaterial({ color: 0x0b0d14 })
+    const sillWoodMat = new THREE.MeshBasicMaterial({ color: 0x3b271c })
+    const sillHiMat = new THREE.MeshBasicMaterial({ color: 0x6b4b38, transparent: true, opacity: 0.65 })
+    const baseboardMat = new THREE.MeshBasicMaterial({ color: 0x0d1018 })
+    const revealGlowMat = new THREE.MeshBasicMaterial({
+      color: THEMES[0].accent,
+      transparent: true,
+      opacity: 0.14,
+    })
+    this.revealGlowMat = revealGlowMat
 
-    const sunMat = new THREE.SpriteMaterial({ map: sunTex, transparent: true, depthWrite: false })
-    const sun = new THREE.Sprite(sunMat)
-    sun.scale.set(sunRadius * 2, sunRadius * 2, 1)
-    sun.position.set(0, sunY, -4.5)
-    this.scene.add(sun)
+    // Wall segments around the panoramic window aperture
+    this.wallLeft = new THREE.Mesh(new THREE.PlaneGeometry(1, 2), this.wallMat)
+    this.wallRight = new THREE.Mesh(new THREE.PlaneGeometry(1, 2), this.wallMat)
+    this.wallTop = new THREE.Mesh(new THREE.PlaneGeometry(4, 1), this.wallMat)
+    this.wallLower = new THREE.Mesh(new THREE.PlaneGeometry(4, 1), this.wallMat)
 
-    this.sun = sun
-    this.sunGlow = glow
+    // Sleek dark architectural window frame + 2 slim vertical mullions (clean 3-pane villa window)
+    this.frameTop = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.022), trimMat)
+    this.frameBottom = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.024), trimMat)
+    this.frameLeft = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 1), trimMat)
+    this.frameRight = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 1), trimMat)
+    this.mullionL = new THREE.Mesh(new THREE.PlaneGeometry(0.014, 1), trimMat)
+    this.mullionR = new THREE.Mesh(new THREE.PlaneGeometry(0.014, 1), trimMat)
+
+    // Warm sunset light catching the inner vertical window jambs
+    this.jambGlowL = new THREE.Mesh(new THREE.PlaneGeometry(0.028, 1), revealGlowMat)
+    this.jambGlowR = new THREE.Mesh(new THREE.PlaneGeometry(0.028, 1), revealGlowMat)
+
+    // Warm walnut windowsill ledge + subtle sunlit top highlight + architectural baseboard
+    this.windowSill = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.036), sillWoodMat)
+    this.windowSillHi = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.008), sillHiMat)
+    this.baseboard = new THREE.Mesh(new THREE.PlaneGeometry(10, 0.032), baseboardMat)
+
+    ;[
+      this.wallLeft,
+      this.wallRight,
+      this.wallTop,
+      this.wallLower,
+      this.jambGlowL,
+      this.jambGlowR,
+      this.frameTop,
+      this.frameBottom,
+      this.frameLeft,
+      this.frameRight,
+      this.mullionL,
+      this.mullionR,
+      this.windowSill,
+      this.windowSillHi,
+      this.baseboard,
+    ].forEach((m) => this.wallGroup.add(m))
+
+    // Depth layering inside wallGroup
+    this.jambGlowL.position.z = 0.01
+    this.jambGlowR.position.z = 0.01
+    ;[this.frameTop, this.frameBottom, this.frameLeft, this.frameRight, this.mullionL, this.mullionR].forEach(
+      (m) => (m.position.z = 0.02)
+    )
+    this.windowSill.position.z = 0.03
+    this.windowSillHi.position.z = 0.035
+    this.baseboard.position.z = 0.025
   }
 
-  // a single skyline layer of flat-roofed buildings sitting in front of the
-  // sun but behind the grid floor, plus a tintable window-glow layer right
-  // on top of it (same building layout, so windows line up with facades).
-  // Static — no scroll — so the gap left around the sun stays put.
-  _buildSkyline() {
-    const layout = buildSkylineLayout()
-    const planeH = 0.95
-    const planeW = 14
-
-    const facadeGeo = new THREE.PlaneGeometry(planeW, planeH)
-    facadeGeo.translate(0, planeH / 2, 0)
-    const facadeMat = new THREE.MeshBasicMaterial({ map: makeSkylineTexture(layout), transparent: true })
-    const facade = new THREE.Mesh(facadeGeo, facadeMat)
-    facade.position.set(0, HORIZON_Y, -2)
-    this.scene.add(facade)
-    this.skyline = facade
-
-    const winGeo = new THREE.PlaneGeometry(planeW, planeH)
-    winGeo.translate(0, planeH / 2, 0)
-    const winMat = new THREE.MeshBasicMaterial({ map: makeWindowsTexture(layout), transparent: true })
-    const windows = new THREE.Mesh(winGeo, winMat)
-    windows.position.set(0, HORIZON_Y, -1.99)
-    this.scene.add(windows)
-    this.skylineWindows = windows
-  }
-
-  // two cyberpunk signs hanging just under the HUD header near the left and
-  // right edges — each is a neon border sized to exactly match its image's
-  // own aspect ratio (no stretching, no empty letterbox gaps), bolted to the
-  // screen edge by two horizontal mounting arms (top + bottom) with bracket
-  // plates, rather than hanging from a cable above. Border/arms are repositioned
-  // in _resize() since the screen edges move with the camera's aspect.
-  _buildSigns() {
-    this.signs = []
-    this.signArms = []
+  // ==========================================================================
+  // 4. MUSEUM-FRAMED GALLERY ART PRINTS MOUNTED ON LEFT & RIGHT STUDIO WALLS
+  //    (Replaces clunky floating banners with classy architectural gallery frames!)
+  // ==========================================================================
+  _buildFramedWallArt() {
+    this.artFrames = []
     const loader = new THREE.TextureLoader()
+    const shadowTex = makeDropShadowTex()
+    const lampTex = makeSoftGlowTex()
+
     const configs = [
-      { side: 'left', color: 0xff2db3, imgSrc: signImgLeftSrc },
-      { side: 'right', color: 0x39ffe0, imgSrc: signImgRightSrc },
+      { side: 'left', imgSrc: signImgLeftSrc },
+      { side: 'right', imgSrc: signImgRightSrc },
     ]
-    const signCenterY = 0.58 // sits well clear of the fixed HUD header
-    const refArea = 0.16 // keeps both signs a comparable visual size regardless of aspect
-    const margin = 0.018
-    const borderThick = 0.014
 
-    configs.forEach(({ side, color, imgSrc }) => {
+    configs.forEach(({ side, imgSrc }) => {
       const group = new THREE.Group()
-      group.position.set(0, signCenterY, -1.9)
-      group.userData = { side, boxW: 0.32, boxH: 0.32 }
+      group.position.set(0, 0.34, -2.05)
+      group.userData = { side, artAspect: 1 }
       this.scene.add(group)
-      this.signs.push(group)
+      this.artFrames.push(group)
 
+      // Soft warm picture-light spot wash on the studio wall above each frame
+      const wallWash = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: lampTex,
+          color: 0xf0cfa0,
+          transparent: true,
+          opacity: 0.14,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      )
+      wallWash.position.set(0, 0.14, -0.04)
+      group.add(wallWash)
+      group.userData.wallWash = wallWash
+
+      // Soft architectural wall drop shadow
+      const shadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.4, 0.4),
+        new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.82, depthWrite: false })
+      )
+      shadow.position.set(side === 'left' ? -0.01 : 0.01, -0.014, -0.03)
+      group.add(shadow)
+      group.userData.shadow = shadow
+
+      // Dark matte walnut / espresso gallery frame
+      const outerFrame = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.36, 0.36),
+        new THREE.MeshBasicMaterial({ color: 0x1b1614 })
+      )
+      outerFrame.position.z = -0.015
+      group.add(outerFrame)
+      group.userData.outerFrame = outerFrame
+
+      // Fine warm-bronze inner bevel hairline
+      const innerBevel = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.34, 0.34),
+        new THREE.MeshBasicMaterial({ color: 0x3b312a })
+      )
+      innerBevel.position.z = -0.01
+      group.add(innerBevel)
+      group.userData.innerBevel = innerBevel
+
+      // Subtle museum off-white / warm-linen matboard
+      const matBoard = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.33, 0.33),
+        new THREE.MeshBasicMaterial({ color: 0xe7e1d5 })
+      )
+      matBoard.position.z = -0.005
+      group.add(matBoard)
+      group.userData.matBoard = matBoard
+
+      // Artwork print
       const imgMat = new THREE.MeshBasicMaterial({ transparent: true })
-      const imgPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), imgMat)
+      const imgPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.28), imgMat)
+      imgPlane.position.z = 0
       group.add(imgPlane)
+      group.userData.imgPlane = imgPlane
 
-      const borderTop = new THREE.Mesh(new THREE.PlaneGeometry(0.1, borderThick), new THREE.MeshBasicMaterial({ color }))
-      const borderBottom = new THREE.Mesh(new THREE.PlaneGeometry(0.1, borderThick), new THREE.MeshBasicMaterial({ color }))
-      const borderLeft = new THREE.Mesh(new THREE.PlaneGeometry(borderThick, 0.1), new THREE.MeshBasicMaterial({ color }))
-      const borderRight = new THREE.Mesh(new THREE.PlaneGeometry(borderThick, 0.1), new THREE.MeshBasicMaterial({ color }))
-      ;[borderTop, borderBottom, borderLeft, borderRight].forEach((b) => {
-        b.position.z = 0.001
-        group.add(b)
-      })
-
-      const layout = (boxW, boxH) => {
-        group.userData.boxW = boxW
-        group.userData.boxH = boxH
-        imgPlane.geometry.dispose()
-        imgPlane.geometry = new THREE.PlaneGeometry(boxW, boxH)
-        const outerW = boxW + margin * 2
-        const outerH = boxH + margin * 2
-        borderTop.geometry.dispose()
-        borderTop.geometry = new THREE.PlaneGeometry(outerW, borderThick)
-        borderTop.position.set(0, boxH / 2 + margin / 2, 0)
-        borderBottom.geometry.dispose()
-        borderBottom.geometry = new THREE.PlaneGeometry(outerW, borderThick)
-        borderBottom.position.set(0, -boxH / 2 - margin / 2, 0)
-        borderLeft.geometry.dispose()
-        borderLeft.geometry = new THREE.PlaneGeometry(borderThick, outerH)
-        borderLeft.position.set(-boxW / 2 - margin / 2, 0, 0)
-        borderRight.geometry.dispose()
-        borderRight.geometry = new THREE.PlaneGeometry(borderThick, outerH)
-        borderRight.position.set(boxW / 2 + margin / 2, 0, 0)
-      }
-      layout(0.32, 0.32)
+      // Subtle sleek brass picture light bar mounted just above the frame
+      const lightBar = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.14, 0.009),
+        new THREE.MeshBasicMaterial({ color: 0x8f7454 })
+      )
+      lightBar.position.z = 0.01
+      group.add(lightBar)
+      group.userData.lightBar = lightBar
 
       loader.load(imgSrc, (tex) => {
         tex.colorSpace = THREE.SRGBColorSpace
         imgMat.map = tex
         imgMat.needsUpdate = true
-        const aspect = tex.image.width / tex.image.height
-        layout(Math.sqrt(refArea * aspect), Math.sqrt(refArea / aspect))
-        this._layoutSignArms()
-      })
-
-      // two horizontal mounting arms, attached exactly at the box's top and
-      // bottom edges (not a guessed offset) — each running from there to the
-      // screen edge with a bracket plate at the wall end. Exact span/edge
-      // position is computed in _layoutSignArms() once box size is known.
-      ;['top', 'bottom'].forEach((edge) => {
-        const arm = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.02), new THREE.MeshBasicMaterial({ color: 0x2a2a36 }))
-        arm.position.set(0, signCenterY, -1.85)
-        this.scene.add(arm)
-
-        const bracket = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.14), new THREE.MeshBasicMaterial({ color: 0x14141c }))
-        bracket.position.set(0, signCenterY, -1.84)
-        this.scene.add(bracket)
-
-        this.signArms.push({ arm, bracket, group, side, edge })
+        group.userData.artAspect = tex.image.width / tex.image.height
+        this._layoutRoomAndArt()
       })
     })
   }
 
-  // a synthwave neon grid floor: converging lines fanning out from a
-  // vanishing point under the sun, plus a sparser layer of brighter "beam"
-  // lines on top (tinted per level theme). Static, like a single photo of
-  // the floor, with the horizon raised well above the bottom of the screen
-  // so the perspective actually has room to read.
-  _buildGround() {
-    const lines = buildGridLines()
-    const groundH = HORIZON_Y + 1 // fills from the horizon down to the bottom of the viewport
+  _layoutRoomAndArt() {
+    const aspect = this.aspect || window.innerWidth / Math.max(1, window.innerHeight)
 
-    const gridTex = makeGridTexture(lines)
-    const gridGeo = new THREE.PlaneGeometry(14, groundH)
-    gridGeo.translate(0, -groundH / 2, 0)
-    const gridMat = new THREE.MeshBasicMaterial({ map: gridTex })
-    const grid = new THREE.Mesh(gridGeo, gridMat)
-    grid.position.set(0, HORIZON_Y, -1)
-    this.scene.add(grid)
+    // Wide panoramic Aegean window leaving clean architectural wall pillars on left & right
+    const wallWidth = Math.max(0.28, Math.min(0.46, aspect * 0.255))
+    this.winHalfW = Math.max(0.55, aspect - wallWidth)
+    const winW = this.winHalfW * 2
+    const winH = WIN_TOP_Y - SILL_Y
+    const winCenterY = (SILL_Y + WIN_TOP_Y) / 2
 
-    const beamTex = makeBeamsTexture(lines)
-    const beamGeo = new THREE.PlaneGeometry(14, groundH)
-    beamGeo.translate(0, -groundH / 2, 0)
-    const beamMat = new THREE.MeshBasicMaterial({ map: beamTex, transparent: true })
-    const beams = new THREE.Mesh(beamGeo, beamMat)
-    beams.position.set(0, HORIZON_Y, -0.99)
-    this.scene.add(beams)
-    this.beams = beams
+    // Scale Aegean vista cleanly behind window aperture (slight bleed for parallax)
+    this.vistaMesh.scale.set(winW + 0.08, winH + 0.06, 1)
+    this.vistaMesh.position.set(0, winCenterY, -4.5)
+    this.vistaMat.uniforms.uAspect.value = winW / winH
 
-    // soft glow behind the horizon line, then the bright line itself —
-    // both tinted to match the sun/beams each frame
-    const glowGeo = new THREE.PlaneGeometry(14, 0.14)
-    const glowMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.3 })
-    const glow = new THREE.Mesh(glowGeo, glowMat)
-    glow.position.set(0, HORIZON_Y, -0.96)
-    this.scene.add(glow)
-    this.horizonGlow = glow
+    // Floor window sunlight pool ratio
+    if (this.floorMat) {
+      this.floorMat.uniforms.uWinHalfRatio.value = this.winHalfW / aspect
+    }
 
-    const stripGeo = new THREE.PlaneGeometry(14, 0.025)
-    const stripMat = new THREE.MeshBasicMaterial({ color: 0xfdf6ff })
-    const strip = new THREE.Mesh(stripGeo, stripMat)
-    strip.position.set(0, HORIZON_Y, -0.95)
-    this.scene.add(strip)
+    // Left & right studio walls
+    const sideWallW = aspect - this.winHalfW + 0.2
+    const sideWallH = 1.0 - FLOOR_Y
+    const sideWallCenterY = (1.0 + FLOOR_Y) / 2
+    this.wallLeft.scale.set(sideWallW, sideWallH / 2, 1)
+    this.wallLeft.position.set(-this.winHalfW - sideWallW / 2, sideWallCenterY, 0)
+    this.wallRight.scale.set(sideWallW, sideWallH / 2, 1)
+    this.wallRight.position.set(this.winHalfW + sideWallW / 2, sideWallCenterY, 0)
 
-    this.ground = grid
+    // Top soffit wall above window
+    const topH = Math.max(0.05, 1.0 - WIN_TOP_Y + 0.05)
+    this.wallTop.scale.set(aspect * 2.2, topH, 1)
+    this.wallTop.position.set(0, WIN_TOP_Y + topH / 2, 0)
+
+    // Lower knee wall between floor and windowsill
+    const lowH = Math.max(0.02, SILL_Y - FLOOR_Y)
+    this.wallLower.scale.set(winW + 0.04, lowH, 1)
+    this.wallLower.position.set(0, FLOOR_Y + lowH / 2, 0)
+
+    // Window trim + 2 slender mullions (classic 3-bay Aegean panorama)
+    this.frameTop.scale.set(winW + 0.04, 1, 1)
+    this.frameTop.position.set(0, WIN_TOP_Y, 0.02)
+    this.frameBottom.scale.set(winW + 0.04, 1, 1)
+    this.frameBottom.position.set(0, SILL_Y, 0.02)
+    this.frameLeft.scale.set(1, winH + 0.02, 1)
+    this.frameLeft.position.set(-this.winHalfW, winCenterY, 0.02)
+    this.frameRight.scale.set(1, winH + 0.02, 1)
+    this.frameRight.position.set(this.winHalfW, winCenterY, 0.02)
+
+    this.mullionL.scale.set(1, winH, 1)
+    this.mullionL.position.set(-this.winHalfW * 0.36, winCenterY, 0.02)
+    this.mullionR.scale.set(1, winH, 1)
+    this.mullionR.position.set(this.winHalfW * 0.36, winCenterY, 0.02)
+
+    this.jambGlowL.scale.set(1, winH, 1)
+    this.jambGlowL.position.set(-this.winHalfW - 0.016, winCenterY, 0.01)
+    this.jambGlowR.scale.set(1, winH, 1)
+    this.jambGlowR.position.set(this.winHalfW + 0.016, winCenterY, 0.01)
+
+    // Warm walnut windowsill + highlight + floor baseboard
+    this.windowSill.scale.set(winW + 0.09, 1, 1)
+    this.windowSill.position.set(0, SILL_Y - 0.012, 0.03)
+    this.windowSillHi.scale.set(winW + 0.08, 1, 1)
+    this.windowSillHi.position.set(0, SILL_Y + 0.004, 0.035)
+    this.baseboard.scale.set(aspect * 2.2, 1, 1)
+    this.baseboard.position.set(0, FLOOR_Y + 0.015, 0.025)
+
+    // Center each framed gallery print cleanly on the left & right studio walls!
+    const maxFrameW = Math.max(0.14, wallWidth * 0.68)
+    const maxFrameH = 0.44
+    this.artFrames.forEach((group) => {
+      const { side, artAspect, imgPlane, matBoard, innerBevel, outerFrame, shadow, wallWash, lightBar } =
+        group.userData
+      const wallCenterX = side === 'left' ? -(this.winHalfW + wallWidth / 2) : this.winHalfW + wallWidth / 2
+      group.position.set(wallCenterX, 0.33, -2.05)
+
+      let artW = maxFrameW - 0.06
+      let artH = artW / Math.max(0.4, artAspect)
+      if (artH > maxFrameH - 0.06) {
+        artH = maxFrameH - 0.06
+        artW = artH * artAspect
+      }
+
+      const matPad = 0.022
+      const framePad = 0.016
+      const matW = artW + matPad * 2
+      const matH = artH + matPad * 2
+      const outW = matW + framePad * 2
+      const outH = matH + framePad * 2
+
+      imgPlane.scale.set(artW / 0.28, artH / 0.28, 1)
+      matBoard.scale.set(matW / 0.33, matH / 0.33, 1)
+      innerBevel.scale.set((matW + 0.007) / 0.34, (matH + 0.007) / 0.34, 1)
+      outerFrame.scale.set(outW / 0.36, outH / 0.36, 1)
+      shadow.scale.set((outW * 1.18) / 0.4, (outH * 1.18) / 0.4, 1)
+      wallWash.scale.set(outW * 2.2, outH * 1.9, 1)
+      wallWash.position.set(0, outH * 0.42, -0.04)
+      lightBar.position.set(0, outH / 2 + 0.026, 0.01)
+      lightBar.scale.set(Math.min(1.2, outW / 0.26), 1, 1)
+
+      // Hide gracefully on ultra-narrow mobile screens where wall pillars shrink
+      group.visible = wallWidth > 0.24
+    })
   }
 
-  // Like the dog and cat, the avatar is a smooth SVG DOM overlay (see
-  // #avatar-illustration in index.html / main.js) rather than a pixel-art
-  // sprite. This keeps a plain position object the bob/gesture logic below
-  // drives; getCharacterAnchor()/getCharacterHeadAnchor() project it to
-  // screen space for the DOM overlay and its speech bubble to follow.
-  _buildCharacter() {
-    this.character = { position: { x: -0.55, y: -0.38 } }
-    this.characterGesture = false
+  // ==========================================================================
+  // 5. PEACEFUL FLOATING SUNBEAM DUST MOTES INSIDE THE STUDIO
+  // ==========================================================================
+  _buildSunbeamMotes() {
+    const count = 26
+    const positions = new Float32Array(count * 3)
+    const sizes = new Float32Array(count)
+    this.motesVel = []
+
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 2.2
+      positions[i * 3 + 1] = -0.65 + Math.random() * 1.35
+      positions[i * 3 + 2] = -1.5
+      sizes[i] = 5 + Math.random() * 9
+      this.motesVel.push({
+        vx: (Math.random() - 0.5) * 0.014,
+        vy: 0.006 + Math.random() * 0.012,
+        phase: Math.random() * Math.PI * 2,
+      })
+    }
+
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1))
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        map: { value: makeSoftGlowTex() },
+        color: { value: new THREE.Color(0xf6dec0) },
+        pixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+      },
+      vertexShader: `
+        attribute float aSize;
+        uniform float pixelRatio;
+        varying float vAlpha;
+        void main() {
+          vAlpha = 0.28 * smoothstep(-0.8, 0.2, position.y);
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = aSize * pixelRatio;
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D map;
+        uniform vec3 color;
+        varying float vAlpha;
+        void main() {
+          vec4 tex = texture2D(map, gl_PointCoord);
+          gl_FragColor = vec4(color, tex.a * vAlpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+
+    this.motesMat = mat
+    this.motes = new THREE.Points(geo, mat)
+    this.scene.add(this.motes)
   }
 
-  setGesture(active) {
-    this.characterGesture = !!active
-  }
-
-  getCharacterAnchor() {
-    return this._projectToScreen(this.character.position.x, this.character.position.y)
-  }
-
-  setDogPaused(paused) {
-    this.dogPaused = !!paused
-  }
-
-  // shared world-space -> screen-pixel projection used by every DOM overlay
-  // (speech bubbles, the dog/cat illustrations) so they all track the same
-  // camera math the pixel-art world itself is rendered with.
-  _projectToScreen(x, y) {
-    const w = window.innerWidth
-    const h = window.innerHeight
-    const fracX = (x - this.camera.left) / (this.camera.right - this.camera.left)
-    const fracY = 1 - (y - this.camera.bottom) / (this.camera.top - this.camera.bottom)
-    return { x: fracX * w, y: fracY * h }
-  }
-
-  // projects the dog's current world position to screen pixel coordinates,
-  // so DOM overlays (like its speech bubble) can track it while it roams.
-  getDogAnchor() {
-    return this._projectToScreen(this.dog.position.x, this.dog.position.y)
-  }
-
-  // same, but offset up to roughly head height — for things that should
-  // float above the dog (e.g. its speech bubble) rather than at its feet.
-  getDogHeadAnchor() {
-    return this._projectToScreen(this.dog.position.x, this.dog.position.y + 0.16)
-  }
-
-  // Like the cat, the dog is rendered as a smooth SVG DOM overlay (see
-  // #dog-illustration in index.html / main.js) rather than a pixel-art sprite.
-  // This keeps a plain position object that the state machine below drives;
-  // getDogAnchor() projects it to screen space for the DOM overlay to follow.
-  _buildDog() {
-    this.dog = { position: { x: -1.4, y: -0.44 } }
-
-    this.dogState = 'walk'
-    this.dogStateTimer = 0
-    this.dogSpeed = 0.18 + Math.random() * 0.08
-    this.dogWalkDistance = 0
-    this.dogNextStop = 1.4 + Math.random() * 1.6
-    this.dogBaseY = this.dog.position.y
-    this.dogJumpedThisLap = false
-    this.dogJumpTimer = 0
-    this.dogJumpDuration = 0.55
-    this.dogPaused = false
-  }
-
-  // The cat herself is rendered as a smooth (non-pixelated) SVG DOM overlay —
-  // see #cat-illustration in index.html / main.js — so she doesn't get chunked
-  // by the low-res pixel-art render target. This anchor is the invisible
-  // world-space point the DOM overlay tracks, and what the dog's jump logic
-  // measures against to know when to hop over her.
-  _buildCat() {
-    this.catAnchor = { x: 0.5, y: -0.45 }
-  }
-
-  // projects the (invisible) cat anchor to screen pixel coordinates for the DOM overlay.
-  getCatAnchor() {
-    return this._projectToScreen(this.catAnchor.x, this.catAnchor.y)
-  }
-
-  // offset up to roughly head height, for the cat's speech bubble.
-  getCatHeadAnchor() {
-    return this._projectToScreen(this.catAnchor.x, this.catAnchor.y + 0.18)
-  }
-
-  // a small side table (with a vinyl player gif on top) sitting just to the
-  // right of the avatar's desk — like the cat, it's a static DOM overlay
-  // anchored to a fixed world point rather than a pixel-art sprite.
-  _buildDeskProp() {
-    this.deskPropAnchor = { x: -0.15, y: -0.38 }
-  }
-
-  getDeskPropAnchor() {
-    return this._projectToScreen(this.deskPropAnchor.x, this.deskPropAnchor.y)
-  }
-
-  // offset above the table, for the "NOW PLAYING" label.
-  // an ambient (non-interactive) "space invaders" scene: a ship drifts back
-  // and forth across the sky, periodically firing at one of several bear
-  // targets scattered above the skyline. A hit bear flashes, fades out, and
-  // respawns elsewhere a couple seconds later.
-  //
-  // The bears themselves are NOT rendered in the WebGL scene — this canvas
-  // is intentionally rendered at a fraction of screen resolution and then
-  // scaled up with `image-rendering: pixelated` for the chunky retro look,
-  // which would make the bear logo's fine linework look broken/blocky no
-  // matter how its texture is filtered. So the bears are tracked here as
-  // plain data (like the dog/cat) and rendered as smooth DOM <img> overlays
-  // (see #bear-swarm in index.html/main.js) that read getBearAnchors() each
-  // frame, the same pattern already used for the dog/cat/avatar.
+  // ==========================================================================
+  // 6. UNDERSTATED RETRO 8-BIT SPACE INVADERS & RADIOHEAD BEARS
+  //    (Confined cleanly inside the calm upper sky of the panoramic window!)
+  // ==========================================================================
   _buildSpaceInvaders() {
-    const shipMat = new THREE.SpriteMaterial({ map: makeShipTexture(), transparent: true, depthWrite: false })
+    const shipMat = new THREE.SpriteMaterial({
+      map: makeShipTexture(),
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+    })
     this.ship = new THREE.Sprite(shipMat)
-    this.ship.scale.set(0.09 * (13 / 8), 0.09, 1)
-    this.ship.position.set(-1, 0.02, -1.7) // flies below the bears' spawn baseline (y: 0.12), shooting up at them
+    this.ship.scale.set(0.068 * (13 / 8), 0.068, 1)
+    this.ship.position.set(-0.5, SILL_Y + 0.09, -3.4)
     this.scene.add(this.ship)
     this.shipDir = 1
-    this.shipFireTimer = 1.5
+    this.shipFireTimer = 2.4
+    this.shipRecoil = 0
 
-    this.boltMat = new THREE.SpriteMaterial({ map: makeBoltTexture(), transparent: true, depthWrite: false })
+    this.boltMat = new THREE.SpriteMaterial({
+      map: makeBoltTexture(),
+      transparent: true,
+      opacity: 0.82,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
     this.projectiles = []
+    this.sparks = []
 
+    // 3 sparse Radiohead bears gliding quietly in the upper twilight window sky
     this.bears = []
     for (let i = 0; i < 4; i++) {
-      const bear = { x: 0, y: 0, alive: true, opacity: 1, scale: 1, hitFlash: 0, respawnTimer: 0 }
-      this._respawnBear(bear, true)
+      const bear = {
+        id: i,
+        x: 0,
+        y: 0,
+        alive: i < 3,
+        opacity: i < 3 ? 0.75 : 0,
+        scale: 1,
+        hitFlash: 0,
+        respawnTimer: i < 3 ? 0 : 999999,
+        bobPhase: i * 1.9,
+      }
+      if (i < 3) this._respawnBear(bear, true)
       this.bears.push(bear)
     }
   }
 
-  // screen-space position + opacity/scale for every bear, for the DOM
-  // overlay to render (mirrors getDogAnchor()'s world->screen projection).
-  getBearAnchors() {
-    return this.bears.map((bear) => ({
-      ...this._projectToScreen(bear.x, bear.y),
-      opacity: bear.opacity,
-      scale: bear.scale,
-    }))
-  }
-
-  // the play area for the ship/bears is the gap between the two hanging
-  // neon signs (their inner edges), not the full screen width.
   _getPlayAreaX() {
-    const breathingRoom = 0.18
-    if (this.signs && this.signs.length === 2) {
-      const left = this.signs.find((s) => s.userData.side === 'left')
-      const right = this.signs.find((s) => s.userData.side === 'right')
-      const leftInner = left.position.x + (left.userData.boxW || 0.3) / 2 + breathingRoom
-      const rightInner = right.position.x - (right.userData.boxW || 0.3) / 2 - breathingRoom
-      if (rightInner > leftInner) return { min: leftInner, max: rightInner }
-    }
-    const edge = (this.aspect || 1.6) - 0.5 - breathingRoom
-    return { min: -edge, max: edge }
+    const bound = Math.max(0.35, (this.winHalfW || 0.9) - 0.16)
+    return { min: -bound, max: bound }
   }
 
   _respawnBear(bear, immediate) {
     const { min, max } = this._getPlayAreaX()
-    // mostly hug the top of the sky, just under the HUD header, and keep
-    // some spacing from other live bears so they read as sparse, not clumped
-    let x
-    for (let attempt = 0; attempt < 6; attempt++) {
-      x = min + Math.random() * (max - min)
+    // Keep bears gracefully in the outer left/right window panes so they never overlap the center LEVEL pill!
+    let x = 0
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const pickRight = Math.random() < 0.5
+      const innerClear = Math.min(max * 0.55, 0.46)
+      x = pickRight
+        ? innerClear + Math.random() * Math.max(0.08, max - innerClear)
+        : -innerClear - Math.random() * Math.max(0.08, max - innerClear)
       const tooClose = this.bears.some(
-        (other) => other !== bear && other.alive && Math.abs(other.x - x) < (max - min) / (this.bears.length + 1)
+        (other) => other !== bear && other.alive && Math.abs(other.x - x) < 0.24
       )
       if (!tooClose) break
     }
     bear.x = x
-    bear.y = 0.58 + Math.random() * 0.24
-    bear.opacity = 1
+    bear.y = 0.68 + Math.random() * 0.11
+    bear.opacity = 0.76
     bear.scale = 1
     bear.alive = true
     bear.hitFlash = 0
     if (!immediate) bear.respawnTimer = 0
   }
 
-  // fires straight up from the ship's current position — classic Space
-  // Invaders aiming, not an angled shot toward a target.
-  _spawnProjectile() {
-    const bolt = new THREE.Sprite(this.boltMat)
-    bolt.scale.set(0.025, 0.09, 1)
-    bolt.position.set(this.ship.position.x, this.ship.position.y + 0.08, -1.69)
-    this.scene.add(bolt)
-    this.projectiles.push({ sprite: bolt, speed: 1.3 })
+  getBearAnchors() {
+    const t = this.clock.elapsedTime
+    return this.bears.map((bear) => {
+      const bobY = bear.alive ? Math.sin(t * 1.5 + bear.bobPhase) * 0.012 : 0
+      return {
+        ...this._projectToScreen(bear.x, bear.y + bobY),
+        opacity: bear.opacity,
+        scale: bear.scale,
+        alive: bear.alive,
+      }
+    })
   }
 
-  _hitBear(bear) {
+  _projectToScreen(x, y) {
+    const w = window.innerWidth
+    const h = window.innerHeight
+    const fx = (x - this.camera.left) / (this.camera.right - this.camera.left)
+    const fy = 1 - (y - this.camera.bottom) / (this.camera.top - this.camera.bottom)
+    return { x: fx * w, y: fy * h }
+  }
+
+  _spawnProjectile(originX = this.ship.position.x, isManual = false) {
+    const bolt = new THREE.Sprite(this.boltMat)
+    bolt.scale.set(isManual ? 0.024 : 0.018, isManual ? 0.085 : 0.07, 1)
+    bolt.position.set(originX, this.ship.position.y + 0.06, -3.35)
+    this.scene.add(bolt)
+    this.projectiles.push({ sprite: bolt, speed: isManual ? 1.7 : 1.15, isManual })
+    this.shipRecoil = 0.016
+  }
+
+  fireManualLaser(targetBearIndex = null) {
+    if (targetBearIndex !== null && this.bears[targetBearIndex] && this.bears[targetBearIndex].alive) {
+      const target = this.bears[targetBearIndex]
+      const { min, max } = this._getPlayAreaX()
+      this.ship.position.x = Math.max(min + 0.04, Math.min(max - 0.04, target.x))
+      this._spawnProjectile(target.x, true)
+    } else {
+      this._spawnProjectile(this.ship.position.x, true)
+    }
+  }
+
+  _spawnPixelBurst(x, y, colorHex) {
+    const count = 10
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.SpriteMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+      const sp = new THREE.Sprite(mat)
+      const size = 0.011 + Math.random() * 0.012
+      sp.scale.set(size, size, 1)
+      sp.position.set(x, y, -3.3)
+      this.scene.add(sp)
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35
+      const speed = 0.25 + Math.random() * 0.35
+      this.sparks.push({
+        sprite: sp,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0,
+        maxLife: 0.42 + Math.random() * 0.2,
+      })
+    }
+  }
+
+  _hitBear(bear, isManual = false) {
     bear.alive = false
-    bear.hitFlash = 0.25
-    bear.respawnTimer = 1.8 + Math.random() * 1.6
+    bear.hitFlash = 0.28
+    bear.respawnTimer = 2.6 + Math.random() * 1.8
+    const color = this._curAccent ? this._curAccent.getHex() : 0x72d6b6
+    this._spawnPixelBurst(bear.x, bear.y, color)
+    if (this.callbacks.onBearHit) {
+      const screenPos = this._projectToScreen(bear.x, bear.y)
+      this.callbacks.onBearHit({ ...screenPos, isManual })
+    }
   }
 
   _updateSpaceInvaders(dt) {
     const { min, max } = this._getPlayAreaX()
-    const margin = 0.04
-    this.ship.position.x += this.shipDir * dt * 0.35
+    const margin = 0.05
+    this.ship.position.x += this.shipDir * dt * 0.24
+    this.shipRecoil *= Math.pow(0.002, dt)
+    this.ship.position.y = SILL_Y + 0.09 - this.shipRecoil
     if (this.ship.position.x > max - margin || this.ship.position.x < min + margin) {
       this.shipDir *= -1
       this.ship.position.x = Math.max(min + margin, Math.min(max - margin, this.ship.position.x))
@@ -856,37 +1086,51 @@ export class PixelWorld {
 
     this.shipFireTimer -= dt
     if (this.shipFireTimer <= 0) {
-      if (this.bears.some((b) => b.alive)) this._spawnProjectile()
-      this.shipFireTimer = 1.0 + Math.random() * 1.4
+      if (this.bears.some((b) => b.alive)) this._spawnProjectile(this.ship.position.x, false)
+      this.shipFireTimer = 2.2 + Math.random() * 2.0
     }
 
     this.projectiles = this.projectiles.filter((p) => {
       p.sprite.position.y += p.speed * dt
-      if (p.sprite.position.y > 0.85) {
+      if (p.sprite.position.y > WIN_TOP_Y - 0.02) {
         this.scene.remove(p.sprite)
         return false
       }
       const hit = this.bears.find(
         (b) =>
           b.alive &&
-          Math.abs(b.x - p.sprite.position.x) < BEAR_W * 0.45 &&
-          Math.abs(b.y - p.sprite.position.y) < BEAR_H * 0.5
+          Math.abs(b.x - p.sprite.position.x) < BEAR_W * 0.48 &&
+          Math.abs(b.y - p.sprite.position.y) < BEAR_H * 0.55
       )
       if (hit) {
-        this._hitBear(hit)
+        this._hitBear(hit, p.isManual)
         this.scene.remove(p.sprite)
         return false
       }
       return true
     })
 
-    this.bears.forEach((bear) => {
-      if (bear.alive) return
+    this.sparks = this.sparks.filter((s) => {
+      s.life += dt
+      if (s.life >= s.maxLife) {
+        this.scene.remove(s.sprite)
+        s.sprite.material.dispose()
+        return false
+      }
+      s.sprite.position.x += s.vx * dt
+      s.sprite.position.y += s.vy * dt
+      s.vy -= 0.5 * dt
+      s.sprite.material.opacity = 1 - s.life / s.maxLife
+      return true
+    })
+
+    this.bears.forEach((bear, i) => {
+      if (i >= 3 || bear.alive) return
       if (bear.hitFlash > 0) {
         bear.hitFlash -= dt
-        const t = Math.max(0, bear.hitFlash / 0.25)
-        bear.scale = 1 + (1 - t) * 0.6
-        bear.opacity = t
+        const t = Math.max(0, bear.hitFlash / 0.28)
+        bear.scale = 1 + (1 - t) * 0.5
+        bear.opacity = t * 0.76
       } else {
         bear.opacity = 0
       }
@@ -895,73 +1139,36 @@ export class PixelWorld {
     })
   }
 
-  // the character sprite is centered on its own position (THREE.Sprite default
-  // anchor), so for a speech bubble we want a point above its head, not its waist.
-  getCharacterHeadAnchor() {
-    return this._projectToScreen(this.character.position.x, this.character.position.y + 0.34)
-  }
+  _resize() {
+    const w = window.innerWidth
+    const h = window.innerHeight
 
-  _updateDog(dt) {
-    const dog = this.dog
-    const edge = this.aspect + 0.4
-    const jumpTriggerDist = 0.22
-
-    if (this.dogState === 'walk') {
-      dog.position.x += this.dogSpeed * dt
-      this.dogWalkDistance += this.dogSpeed * dt
-
-      // hop over the cat when approaching her from the left
-      if (
-        !this.dogJumpedThisLap &&
-        dog.position.x < this.catAnchor.x &&
-        this.catAnchor.x - dog.position.x <= jumpTriggerDist
-      ) {
-        this.dogState = 'jump'
-        this.dogJumpedThisLap = true
-        this.dogJumpTimer = 0
-        this.dogJumpStartX = dog.position.x
-        this.dogJumpEndX = this.catAnchor.x + jumpTriggerDist + 0.18
-      }
-
-      if (dog.position.x > edge) {
-        dog.position.x = -edge
-        this.dogJumpedThisLap = false
-      }
-
-      if (this.dogState === 'walk' && this.dogWalkDistance >= this.dogNextStop) {
-        this.dogState = 'stop'
-        this.dogStateTimer = 0
-      }
-    } else if (this.dogState === 'jump') {
-      this.dogJumpTimer += dt
-      const jt = Math.min(1, this.dogJumpTimer / this.dogJumpDuration)
-      dog.position.x = this.dogJumpStartX + (this.dogJumpEndX - this.dogJumpStartX) * jt
-      dog.position.y = this.dogBaseY + Math.sin(jt * Math.PI) * 0.22
-      if (jt >= 1) {
-        dog.position.y = this.dogBaseY
-        this.dogState = 'walk'
-      }
-    } else if (this.dogState === 'stop') {
-      this.dogStateTimer += dt
-      if (this.dogStateTimer > 1.0) {
-        this.dogState = 'lick'
-        this.dogStateTimer = 0
-      }
-    } else if (this.dogState === 'lick') {
-      this.dogStateTimer += dt
-      if (this.dogStateTimer > 1.8) {
-        this.dogState = 'walk'
-        this.dogWalkDistance = 0
-        this.dogNextStop = 1.4 + Math.random() * 1.8
-        this.dogSpeed = 0.18 + Math.random() * 0.08
-      }
+    if (this.retroMode) {
+      const scale = 0.44
+      const pw = Math.max(240, Math.floor(w * scale))
+      const ph = Math.max(150, Math.floor(h * scale))
+      this.renderer.setPixelRatio(1)
+      this.renderer.setSize(pw, ph, false)
+      this.canvas.style.imageRendering = 'pixelated'
+    } else {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      this.renderer.setPixelRatio(dpr)
+      this.renderer.setSize(w, h, false)
+      this.canvas.style.imageRendering = 'auto'
     }
-  }
 
-  // maps the internal state machine to the pose name the DOM overlay draws.
-  getDogPose() {
-    if (this.dogState === 'stop') return 'sit'
-    return this.dogState
+    this.canvas.style.width = '100%'
+    this.canvas.style.height = '100%'
+
+    const aspect = w / Math.max(1, h)
+    this.aspect = aspect
+    this.camera.left = -aspect
+    this.camera.right = aspect
+    this.camera.top = 1
+    this.camera.bottom = -1
+    this.camera.updateProjectionMatrix()
+
+    this._layoutRoomAndArt()
   }
 
   setProgress(progress, themeIndex) {
@@ -970,47 +1177,85 @@ export class PixelWorld {
     this.targetTheme = THEMES[idx]
   }
 
+  getCurrentAccentHex() {
+    return this._curAccent ? `#${this._curAccent.getHexString()}` : '#d99b66'
+  }
+
   update() {
-    const dt = this.clock.getDelta()
+    const dt = Math.min(0.05, this.clock.getDelta())
     const t = this.clock.elapsedTime
 
-    // theme color easing: sky gradient, plus the sun/beams/horizon accent
-    if (!this._curSky1) {
-      this._curSky1 = new THREE.Color(this.targetTheme.sky1)
-      this._curSky2 = new THREE.Color(this.targetTheme.sky2)
+    this.smoothPointer.x += (this.pointer.x - this.smoothPointer.x) * Math.min(1, dt * 3.8)
+    this.smoothPointer.y += (this.pointer.y - this.smoothPointer.y) * Math.min(1, dt * 3.8)
+
+    if (!this._curSkyTop) {
+      this._curSkyTop = new THREE.Color(this.targetTheme.skyTop)
+      this._curSkyMid = new THREE.Color(this.targetTheme.skyMid)
+      this._curSkyHor = new THREE.Color(this.targetTheme.skyHorizon)
+      this._curSunCore = new THREE.Color(this.targetTheme.sunCore)
+      this._curSunEdge = new THREE.Color(this.targetTheme.sunEdge)
+      this._curSeaDeep = new THREE.Color(this.targetTheme.seaDeep)
+      this._curSeaLit = new THREE.Color(this.targetTheme.seaLit)
       this._curAccent = new THREE.Color(this.targetTheme.accent)
+      this._curWall = new THREE.Color(this.targetTheme.wallTint)
     }
-    this._curSky1.lerp(new THREE.Color(this.targetTheme.sky1), Math.min(1, dt * 1.5))
-    this._curSky2.lerp(new THREE.Color(this.targetTheme.sky2), Math.min(1, dt * 1.5))
-    this._curAccent.lerp(new THREE.Color(this.targetTheme.accent), Math.min(1, dt * 1.5))
 
-    this.skyMat.uniforms.colorTop.value.copy(this._curSky1)
-    this.skyMat.uniforms.colorBottom.value.copy(this._curSky2)
-
-    this.sun.material.color.copy(this._curAccent)
-    this.sunGlow.material.color.copy(this._curAccent)
-    this.beams.material.color.copy(this._curAccent)
-    this.horizonGlow.material.color.copy(this._curAccent)
-    this.skylineWindows.material.color.copy(this._curAccent)
-
-    // stars twinkle + slow drift
-    this.stars.material.opacity = 0.6 + Math.sin(t * 2) * 0.2
-    this.stars.rotation.z = t * 0.002
-
-    // character position: holds still to gesture at a hovered skill, otherwise
-    // bobs gently and sways with scroll progress (the DOM overlay's own CSS
-    // animation handles the idle bob/point-wave visuals).
-    if (this.characterGesture) {
-      this.character.position.y = -0.38
-      this.character.position.x = -0.55
+    const lerpAmt = Math.min(1, dt * 1.8)
+    if (this.overdriveTimer > 0) {
+      this.overdriveTimer -= dt
+      const hue = (t * 0.22) % 1
+      const glow = new THREE.Color().setHSL(hue, 0.65, 0.62)
+      this._curAccent.lerp(glow, Math.min(1, dt * 6))
+      this._curSunEdge.lerp(glow, Math.min(1, dt * 6))
     } else {
-      this.character.position.y = -0.38
-      this.character.position.x = -0.55 + Math.sin(this.progress * Math.PI * 2) * 0.08
+      this._curSkyTop.lerp(new THREE.Color(this.targetTheme.skyTop), lerpAmt)
+      this._curSkyMid.lerp(new THREE.Color(this.targetTheme.skyMid), lerpAmt)
+      this._curSkyHor.lerp(new THREE.Color(this.targetTheme.skyHorizon), lerpAmt)
+      this._curSunCore.lerp(new THREE.Color(this.targetTheme.sunCore), lerpAmt)
+      this._curSunEdge.lerp(new THREE.Color(this.targetTheme.sunEdge), lerpAmt)
+      this._curSeaDeep.lerp(new THREE.Color(this.targetTheme.seaDeep), lerpAmt)
+      this._curSeaLit.lerp(new THREE.Color(this.targetTheme.seaLit), lerpAmt)
+      this._curAccent.lerp(new THREE.Color(this.targetTheme.accent), lerpAmt)
+      this._curWall.lerp(new THREE.Color(this.targetTheme.wallTint), lerpAmt)
     }
 
-    if (!this.dogPaused) this._updateDog(dt)
-    this._updateSpaceInvaders(dt)
+    // Update Aegean panoramic window shader
+    const vu = this.vistaMat.uniforms
+    vu.uTime.value = t
+    vu.uMouse.value.set(this.smoothPointer.x, this.smoothPointer.y)
+    vu.uSkyTop.value.copy(this._curSkyTop)
+    vu.uSkyMid.value.copy(this._curSkyMid)
+    vu.uSkyHorizon.value.copy(this._curSkyHor)
+    vu.uSunCore.value.copy(this._curSunCore)
+    vu.uSunEdge.value.copy(this._curSunEdge)
+    vu.uSeaDeep.value.copy(this._curSeaDeep)
+    vu.uSeaLit.value.copy(this._curSeaLit)
 
+    // Update hardwood studio floor sunlight pool
+    this.floorMat.uniforms.uTime.value = t
+    this.floorMat.uniforms.uAccent.value.copy(this._curAccent)
+    this.floorMat.uniforms.uSunEdge.value.copy(this._curSunEdge)
+
+    // Subtle ambient wall color & window reveal bounce
+    this.wallMat.color.copy(this._curWall)
+    this.revealGlowMat.color.copy(this._curSunEdge)
+
+    // Peaceful drifting sunbeam dust motes
+    this.motesMat.uniforms.color.value.copy(this._curSunCore)
+    const mPos = this.motes.geometry.attributes.position
+    for (let i = 0; i < this.motesVel.length; i++) {
+      const v = this.motesVel[i]
+      let x = mPos.getX(i) + (v.vx + Math.sin(t * 0.45 + v.phase) * 0.005) * dt
+      let y = mPos.getY(i) + v.vy * dt
+      if (y > 0.78) {
+        y = -0.68
+        x = (Math.random() - 0.5) * this.winHalfW * 1.8
+      }
+      mPos.setXY(i, x, y)
+    }
+    mPos.needsUpdate = true
+
+    this._updateSpaceInvaders(dt)
     this.renderer.render(this.scene, this.camera)
   }
 }

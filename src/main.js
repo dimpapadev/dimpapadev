@@ -1,33 +1,313 @@
 import './style.css'
 import { PixelWorld } from './scene.js'
-import avatarImgSrc from './assets/avatar.png'
-import vinylGifSrc from './assets/916863c919165c049a254acdf2e4753e.gif'
+import { ForegroundStage } from './stage3d.js'
+import { RetroAudio } from './audio.js'
+import {
+  RADAR_ATTRIBUTES,
+  LIFECYCLE_STAGES,
+  SKILL_DOSSIERS,
+  CLOUD_CODE_SNIPPETS,
+  AZURE_TOPOLOGY,
+  REMEDIATION_SCENARIOS,
+  SPEECH_LINES,
+} from './data.js'
+
 import bearImgSrc from './assets/Radiohead-Logo-2000.png'
 
-const canvas = document.getElementById('bg')
-const world = new PixelWorld(canvas)
+// ---------------- Session Telemetry / Gamification ----------------
+const stats = {
+  bonusXp: 0,
+  scrollXp: 0,
+  inspectedSkills: new Set(),
+  bearsZapped: 0,
+  dogPets: 0,
+}
 
-const avatarImg = document.getElementById('avatar-img')
-avatarImg.src = avatarImgSrc
+const audio = new RetroAudio()
 
-const vinylGif = document.getElementById('vinyl-gif')
-vinylGif.src = vinylGifSrc
+const fxLayer = document.getElementById('fx-layer')
+const toastContainer = document.getElementById('toast-container')
+const scoreEl = document.getElementById('hud-score')
+const hudLevelEl = document.getElementById('hud-level')
+const recapXpEl = document.getElementById('recap-xp')
+const recapSkillsEl = document.getElementById('recap-skills')
+const recapBearsEl = document.getElementById('recap-bears')
+const recapPetsEl = document.getElementById('recap-pets')
 
+function updateScoreDisplay() {
+  const total = stats.scrollXp + stats.bonusXp
+  const formatted = String(Math.min(999999, total)).padStart(6, '0')
+  if (scoreEl) scoreEl.textContent = `XP ${formatted}`
+  if (recapXpEl) recapXpEl.textContent = formatted
+  if (recapSkillsEl) recapSkillsEl.textContent = String(stats.inspectedSkills.size)
+  if (recapBearsEl) recapBearsEl.textContent = String(stats.bearsZapped)
+  if (recapPetsEl) recapPetsEl.textContent = String(stats.dogPets)
+}
+
+function addBonusXp(amount, screenX = null, screenY = null, label = null) {
+  stats.bonusXp += amount
+  updateScoreDisplay()
+  if (screenX !== null && screenY !== null) {
+    spawnFloatPop(screenX, screenY, label || `+${amount} XP`)
+  }
+}
+
+function spawnFloatPop(x, y, text, extraClass = '') {
+  if (!fxLayer) return
+  const el = document.createElement('div')
+  el.className = `float-pop ${extraClass}`.trim()
+  el.textContent = text
+  el.style.left = `${x}px`
+  el.style.top = `${y}px`
+  fxLayer.appendChild(el)
+  setTimeout(() => el.remove(), 1200)
+}
+
+function showToast(message) {
+  if (!toastContainer) return
+  const el = document.createElement('div')
+  el.className = 'toast'
+  el.textContent = message
+  toastContainer.appendChild(el)
+  setTimeout(() => {
+    el.style.opacity = '0'
+    el.style.transform = 'translateY(8px)'
+    el.style.transition = 'opacity 0.25s ease, transform 0.25s ease'
+    setTimeout(() => el.remove(), 260)
+  }, 2600)
+}
+
+// ---------------- Speech Bubbles & 3D Prop Tooltips ----------------
+const speechBubble = document.getElementById('avatar-speech')
+const dogSpeechBubble = document.getElementById('dog-speech')
+const catSpeechBubble = document.getElementById('cat-speech')
+const catZzzFloat = document.getElementById('cat-zzz-float')
+const stageTooltip = document.getElementById('stage-tooltip')
+
+let propSpeechLockUntil = 0
+let lastHoverCount = 0
+let avatarQuoteIdx = 0
+
+const PROP_TOOLTIPS = {
+  dev: '☕ Click Dimitrios for dev wisdom',
+  vinyl: '♪ Click vinyl turntable to toggle ambient audio',
+  dog: '♥ Click Yorkie for actions (Pet · Jump · Turn · Treat)',
+  cat: '◉ Click cat for actions (Wake · Scratches · Hop · Nap)',
+}
+
+// ---------------- Background Atmospheric WebGL World ----------------
+const bgCanvas = document.getElementById('bg')
+const world = new PixelWorld(bgCanvas, {
+  onBearHit: ({ x, y, isManual }) => {
+    if (isManual) {
+      stats.bearsZapped++
+      addBonusXp(500, x, y, '+500 ZAP!')
+      audio.playZap()
+    }
+  },
+})
+
+// ---------------- Foreground High-DPI Photorealistic Cinemagraph Stage ----------------
+const stageCanvas = document.getElementById('stage3d')
+const dogDock = document.getElementById('dog-action-dock')
+const catDock = document.getElementById('cat-action-dock')
+
+let activePetDock = null // 'dog' | 'cat' | null
+
+function closePetDocks() {
+  if (!activePetDock) return
+  activePetDock = null
+  dogDock?.classList.remove('visible')
+  catDock?.classList.remove('visible')
+  stage3d.setDogMenuOpen(false)
+  stage3d.setCatMenuOpen(false)
+}
+
+function togglePetDock(which) {
+  if (activePetDock === which) {
+    closePetDocks()
+    return
+  }
+  closePetDocks()
+  activePetDock = which
+  stageTooltip?.classList.remove('visible')
+  if (which === 'dog') {
+    stage3d.setDogMenuOpen(true)
+    dogDock?.classList.add('visible')
+  } else if (which === 'cat') {
+    stage3d.setCatMenuOpen(true)
+    catDock?.classList.add('visible')
+  }
+}
+
+const DOG_ACTION_QUOTES = {
+  pet: 'BEST DAY EVER! HIRE HIM SO WE BUY MORE TENNIS BALLS!',
+  jump: 'PARKOUR! ZERO LATENCY ON THAT LEAP!',
+  turn: 'SPINNING UP A NEW DIRECTION — 100% ZOOMIE UPTIME!',
+  treat: 'CRUNCHY! WORTH EVERY MISSED WALK FOR SPRING BOOT!',
+}
+
+const CAT_ACTION_QUOTES = {
+  wake: 'EXCUSE ME. I WAS ARCHITECTING A 14-HOUR NAP.',
+  stretch: 'ACCEPTABLE CHIN SCRATCHES. YOU MAY CONTINUE.',
+  hop: 'STILL MORE GRACEFUL THAN A COLD START.',
+  sleep: 'INITIATING SLEEP MODE... DO NOT PING ME.',
+}
+
+function runDogAction(action, e) {
+  const pos = stage3d.getDogHeadScreen()
+  const cx = e?.clientX || pos.x
+  const cy = e?.clientY || pos.y
+  closePetDocks()
+  stage3d.triggerDogAction(action)
+
+  propSpeechLockUntil = performance.now() + 2600
+  dogSpeechBubble.textContent = DOG_ACTION_QUOTES[action] || DOG_ACTION_QUOTES.pet
+  dogSpeechBubble.classList.add('visible')
+  setTimeout(() => dogSpeechBubble.classList.remove('visible'), 2500)
+
+  if (action === 'pet') {
+    audio.playPet()
+    stats.dogPets++
+    spawnFloatPop(cx - 12, cy - 16, '♥', 'heart')
+    spawnFloatPop(cx + 14, cy - 32, '♥', 'heart')
+    addBonusXp(100, cx, cy - 46, '+100 GOOD BOY')
+  } else if (action === 'jump') {
+    audio.playPowerUp()
+    addBonusXp(100, cx, cy - 34, '+100 LEAP!')
+  } else if (action === 'turn') {
+    audio.playClick()
+    addBonusXp(60, cx, cy - 28, '+60 SPIN')
+  } else if (action === 'treat') {
+    audio.playPowerUp()
+    stats.dogPets++
+    spawnFloatPop(cx, cy - 22, '★ TREAT!', '')
+    addBonusXp(150, cx, cy - 44, '+150 YUM')
+  }
+}
+
+function runCatAction(action, e) {
+  const pos = stage3d.getCatHeadScreen()
+  const cx = e?.clientX || pos.x
+  const cy = e?.clientY || pos.y
+  closePetDocks()
+  stage3d.triggerCatAction(action)
+
+  propSpeechLockUntil = performance.now() + 2600
+  catSpeechBubble.textContent = CAT_ACTION_QUOTES[action] || CAT_ACTION_QUOTES.wake
+  catSpeechBubble.classList.add('visible')
+  setTimeout(() => catSpeechBubble.classList.remove('visible'), 2500)
+
+  if (action === 'wake') {
+    audio.playClick()
+    addBonusXp(80, cx, cy - 24, 'AWAKE +80')
+  } else if (action === 'stretch') {
+    audio.playPurr()
+    spawnFloatPop(cx - 10, cy - 16, '♥', 'heart')
+    addBonusXp(90, cx, cy - 34, 'PURR +90')
+  } else if (action === 'hop') {
+    audio.playPowerUp()
+    addBonusXp(90, cx, cy - 34, '+90 HOP!')
+  } else if (action === 'sleep') {
+    audio.playPurr()
+    spawnFloatPop(cx, cy - 24, 'Zz...')
+  }
+}
+
+function handlePropClick(propId, e) {
+  const cx = e?.clientX || window.innerWidth * 0.5
+  const cy = e?.clientY || window.innerHeight * 0.8
+  if (propId === 'dev') {
+    closePetDocks()
+    audio.playClick()
+    stage3d.triggerDevWave()
+    propSpeechLockUntil = performance.now() + 2800
+    speechBubble.textContent = SPEECH_LINES.avatarClick[avatarQuoteIdx % SPEECH_LINES.avatarClick.length]
+    avatarQuoteIdx++
+    speechBubble.classList.add('visible')
+    addBonusXp(75, cx, cy - 30, '+75 WISDOM')
+    setTimeout(() => speechBubble.classList.remove('visible'), 2700)
+  } else if (propId === 'vinyl') {
+    closePetDocks()
+    toggleAudio()
+    spawnFloatPop(cx, cy - 26, audio.enabled ? '♪ NOW SPINNING' : '♪ PAUSED')
+  } else if (propId === 'dog') {
+    audio.playClick()
+    togglePetDock('dog')
+  } else if (propId === 'cat') {
+    audio.playClick()
+    togglePetDock('cat')
+  }
+}
+
+const stage3d = new ForegroundStage(stageCanvas, {
+  onHoverChange: (propId) => {
+    if (!stageTooltip || activePetDock) return
+    if (propId && PROP_TOOLTIPS[propId]) {
+      stageTooltip.textContent = PROP_TOOLTIPS[propId]
+      stageTooltip.classList.add('visible')
+    } else {
+      stageTooltip.classList.remove('visible')
+    }
+  },
+})
+
+// Wire Pet Action Dock buttons
+document.querySelectorAll('[data-dog-action]').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    runDogAction(btn.dataset.dogAction, e)
+  })
+})
+document.querySelectorAll('[data-cat-action]').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    runCatAction(btn.dataset.catAction, e)
+  })
+})
+
+// Dismiss open pet docks cleanly on outside click or scroll
+window.addEventListener('click', (e) => {
+  if (!activePetDock) return
+  if (e.target.closest('.pet-dock, .stage-hotspot')) return
+  closePetDocks()
+})
+window.addEventListener('scroll', () => {
+  if (activePetDock) closePetDocks()
+}, { passive: true })
+
+// Accessible DOM hotspots synced directly over each studio subject
+const stageHotspots = Array.from(document.querySelectorAll('.stage-hotspot'))
+stageHotspots.forEach((btn) => {
+  const id = btn.dataset.prop
+  btn.addEventListener('mouseenter', () => {
+    stage3d.hoveredProp = id
+    if (!activePetDock && stageTooltip && PROP_TOOLTIPS[id]) {
+      stageTooltip.textContent = PROP_TOOLTIPS[id]
+      stageTooltip.classList.add('visible')
+    }
+  })
+  btn.addEventListener('mouseleave', () => {
+    if (stage3d.hoveredProp === id) stage3d.hoveredProp = null
+    stageTooltip?.classList.remove('visible')
+  })
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    handlePropClick(id, e)
+  })
+})
+
+// ---------------- Assets ----------------
 const bearSprites = Array.from(document.querySelectorAll('.bear-sprite'))
 bearSprites.forEach((img) => {
   img.src = bearImgSrc
 })
 
-const sections = Array.from(document.querySelectorAll('.stage'))
-const navButtons = Array.from(document.querySelectorAll('#hud-nav button'))
-const progressFill = document.getElementById('progress-fill')
-const scoreEl = document.getElementById('hud-score')
-const bootScreen = document.getElementById('boot-screen')
 const yearEl = document.getElementById('year')
-
 if (yearEl) yearEl.textContent = new Date().getFullYear()
 
-// ---------------- Boot screen dismissal ----------------
+// ---------------- Snappy Boot Screen ----------------
+const bootScreen = document.getElementById('boot-screen')
 let booted = false
 function dismissBoot() {
   if (booted) return
@@ -37,21 +317,152 @@ function dismissBoot() {
   window.removeEventListener('keydown', dismissBoot)
   window.removeEventListener('click', dismissBoot)
 }
-setTimeout(dismissBoot, 4500)
+setTimeout(dismissBoot, 1550)
 window.addEventListener('scroll', dismissBoot, { passive: true })
 window.addEventListener('keydown', dismissBoot)
 window.addEventListener('click', dismissBoot)
 
-// ---------------- Smooth nav ----------------
+// ---------------- Hero Role Cycler ----------------
+const roleEl = document.getElementById('role-cycler')
+const ROLES = [
+  'SENIOR SOFTWARE ENGINEER // SOFTWARE ARCHITECT',
+  'JAVA & C# BACKEND // ANGULAR & REACT FRONTEND',
+  'AZURE CLOUD DESIGN // BICEP IaC & DEVOPS',
+  'AI AGENTS, n8n & AGENTIC DEV // VERIFIED & SAFE',
+  'eGOVERNMENT SYSTEMS // SECURITY-BY-DESIGN',
+]
+let roleIdx = 0
+let roleCharIdx = ROLES[0].length
+let roleDeleting = false
+
+function stepRoleCycler() {
+  if (!roleEl) return
+  const target = ROLES[roleIdx]
+  if (!roleDeleting) {
+    roleCharIdx++
+    roleEl.textContent = target.slice(0, roleCharIdx)
+    if (roleCharIdx >= target.length) {
+      roleDeleting = true
+      setTimeout(stepRoleCycler, 2800)
+      return
+    }
+    setTimeout(stepRoleCycler, 34)
+  } else {
+    roleCharIdx--
+    roleEl.textContent = target.slice(0, roleCharIdx)
+    if (roleCharIdx <= 0) {
+      roleDeleting = false
+      roleIdx = (roleIdx + 1) % ROLES.length
+      setTimeout(stepRoleCycler, 280)
+      return
+    }
+    setTimeout(stepRoleCycler, 18)
+  }
+}
+setTimeout(() => {
+  roleDeleting = true
+  stepRoleCycler()
+}, 3200)
+
+// ---------------- HUD Controls & Animated Sliding Nav Pill ----------------
+const sections = Array.from(document.querySelectorAll('.stage'))
+const navButtons = Array.from(document.querySelectorAll('#hud-nav button'))
+const navSlider = document.getElementById('hud-nav-slider')
+const progressFill = document.getElementById('progress-fill')
+
+function positionNavSlider(activeBtn) {
+  if (!navSlider || !activeBtn) return
+  navSlider.style.width = `${activeBtn.offsetWidth}px`
+  navSlider.style.transform = `translateX(${activeBtn.offsetLeft}px)`
+}
+
 navButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
+    audio.playClick()
     const target = document.getElementById(btn.dataset.target)
     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' })
   })
 })
+window.addEventListener('resize', () => {
+  const active = navButtons.find((b) => b.classList.contains('active')) || navButtons[0]
+  positionNavSlider(active)
+})
+requestAnimationFrame(() => positionNavSlider(navButtons[0]))
 
-// ---------------- Reveal-on-scroll + active nav tracking ----------------
-const observer = new IntersectionObserver(
+const toggleAudioBtn = document.getElementById('toggle-audio')
+function toggleAudio() {
+  const isOn = audio.toggle()
+  document.body.classList.toggle('audio-on', isOn)
+  stage3d.setAudioPlaying(isOn)
+  toggleAudioBtn.classList.toggle('active', isOn)
+  toggleAudioBtn.setAttribute('aria-pressed', String(isOn))
+  showToast(isOn ? '♪ Synthwave Vinyl Audio ON' : '♪ Synthwave Audio OFF')
+}
+toggleAudioBtn.addEventListener('click', toggleAudio)
+
+const toggleCrtBtn = document.getElementById('toggle-crt')
+let crtEnabled = false
+function toggleCrt() {
+  crtEnabled = !crtEnabled
+  document.body.classList.toggle('crt-mode', crtEnabled)
+  world.setRetroMode(crtEnabled)
+  toggleCrtBtn.classList.toggle('active', crtEnabled)
+  toggleCrtBtn.setAttribute('aria-pressed', String(crtEnabled))
+  audio.playClick()
+  showToast(crtEnabled ? 'CRT 8-Bit Pixel Mode ON' : 'Photorealistic Atmospheric Mode ON')
+}
+toggleCrtBtn.addEventListener('click', toggleCrt)
+
+const hudHearts = document.getElementById('hud-hearts')
+if (hudHearts) {
+  hudHearts.addEventListener('click', (e) => {
+    audio.playPowerUp()
+    addBonusXp(100, e.clientX, e.clientY + 26, '1-UP! +100')
+    showToast('Full Health — Ready for Senior Engineering & Architecture!')
+  })
+}
+
+// ---------------- Executive Printable CV Modal ----------------
+const cvModal = document.getElementById('cv-modal')
+const openCvBtns = [
+  document.getElementById('open-cv-btn'),
+  document.getElementById('hero-cv-btn'),
+  document.getElementById('footer-cv-btn'),
+].filter(Boolean)
+const cvCloseBtn = document.getElementById('cv-modal-close')
+const cvPrintBtn = document.getElementById('cv-print-btn')
+
+function openCvModal() {
+  audio.playClick()
+  cvModal.classList.add('visible')
+}
+function closeCvModal() {
+  cvModal.classList.remove('visible')
+}
+openCvBtns.forEach((b) => b.addEventListener('click', openCvModal))
+cvCloseBtn.addEventListener('click', closeCvModal)
+cvModal.addEventListener('click', (e) => {
+  if (e.target === cvModal) closeCvModal()
+})
+cvPrintBtn.addEventListener('click', () => window.print())
+
+// Copy Email helper
+const EMAIL_ADDRESS = 'papajim1990@gmail.com'
+function copyEmail(e) {
+  navigator.clipboard?.writeText(EMAIL_ADDRESS).then(
+    () => {
+      audio.playPowerUp()
+      showToast(`Copied ${EMAIL_ADDRESS} to clipboard!`)
+      if (e) addBonusXp(150, e.clientX, e.clientY - 16, 'COPIED!')
+    },
+    () => showToast(`Email: ${EMAIL_ADDRESS}`)
+  )
+}
+document.getElementById('copy-email-btn')?.addEventListener('click', copyEmail)
+document.getElementById('cv-copy-email-btn')?.addEventListener('click', copyEmail)
+
+// ---------------- Scroll Reveal, Active Nav & Velocity ----------------
+const revealObserver = new IntersectionObserver(
   (entries) => {
     entries.forEach((entry) => {
       if (entry.isIntersecting) {
@@ -59,149 +470,948 @@ const observer = new IntersectionObserver(
       }
     })
   },
-  { threshold: 0.25 }
+  { threshold: 0.14 }
 )
-sections.forEach((s) => observer.observe(s))
+sections.forEach((s) => revealObserver.observe(s))
 
 let currentSectionIndex = 0
 const sectionObserver = new IntersectionObserver(
   (entries) => {
     entries.forEach((entry) => {
-      if (entry.isIntersecting && entry.intersectionRatio > 0.5) {
+      if (entry.isIntersecting && entry.intersectionRatio > 0.35) {
         const id = entry.target.id
         currentSectionIndex = sections.findIndex((s) => s.id === id)
-        navButtons.forEach((b) => b.classList.toggle('active', b.dataset.target === id))
+        navButtons.forEach((b) => {
+          const isAct = b.dataset.target === id
+          b.classList.toggle('active', isAct)
+          if (isAct) positionNavSlider(b)
+        })
+        const lvl = entry.target.dataset.level || '1-1'
+        if (hudLevelEl) hudLevelEl.textContent = lvl === 'boss' ? 'FINAL' : `LVL ${lvl}`
       }
     })
   },
-  { threshold: [0.5] }
+  { threshold: [0.35, 0.55] }
 )
 sections.forEach((s) => sectionObserver.observe(s))
 
-// ---------------- Skill hover -> avatar gesture + speech bubbles + dog pause ----------------
-const speechBubble = document.getElementById('avatar-speech')
-const dogSpeechBubble = document.getElementById('dog-speech')
-const catSpeechBubble = document.getElementById('cat-speech')
-const skillEls = document.querySelectorAll(
-  '.tag, .inv-list li, .armory-item, .badge, .pipe-node'
-)
-skillEls.forEach((el) => {
-  el.addEventListener('mouseenter', () => {
-    world.setGesture(true)
-    world.setDogPaused(true)
-    avatarImg.classList.add('nudge')
-    speechBubble.classList.add('visible')
-    dogSpeechBubble.classList.add('visible')
-    catSpeechBubble.classList.add('visible')
-  })
-  el.addEventListener('mouseleave', () => {
-    world.setGesture(false)
-    world.setDogPaused(false)
-    avatarImg.classList.remove('nudge')
-    speechBubble.classList.remove('visible')
-    dogSpeechBubble.classList.remove('visible')
-    catSpeechBubble.classList.remove('visible')
-  })
-})
+let lastScrollY = window.scrollY
+let lastScrollTime = performance.now()
 
-// ---------------- Click a skill -> show its description in a modal ----------------
-const skillModal = document.getElementById('skill-modal')
-const skillModalTitle = document.getElementById('skill-modal-title')
-const skillModalDesc = document.getElementById('skill-modal-desc')
-const skillModalClose = document.getElementById('skill-modal-close')
-
-function openSkillModal(el) {
-  const title = el.dataset.title || el.textContent.trim()
-  const desc = el.dataset.desc || ''
-  if (!desc) return
-  skillModalTitle.textContent = title
-  skillModalDesc.textContent = desc
-  skillModal.classList.add('visible')
-}
-function closeSkillModal() {
-  skillModal.classList.remove('visible')
-}
-
-skillEls.forEach((el) => {
-  el.addEventListener('click', () => openSkillModal(el))
-})
-skillModalClose.addEventListener('click', closeSkillModal)
-skillModal.addEventListener('click', (e) => {
-  if (e.target === skillModal) closeSkillModal()
-})
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeSkillModal()
-})
-
-// ---------------- Cat overlay position (smooth SVG, tracks the world anchor) ----------------
-const catIllustration = document.getElementById('cat-illustration')
-function updateCatPosition() {
-  const anchor = world.getCatAnchor()
-  catIllustration.style.left = `${anchor.x}px`
-  catIllustration.style.top = `${anchor.y}px`
-  const headAnchor = world.getCatHeadAnchor()
-  catSpeechBubble.style.left = `${headAnchor.x}px`
-  catSpeechBubble.style.top = `${headAnchor.y}px`
-}
-window.addEventListener('resize', updateCatPosition)
-
-// ---------------- Desk prop overlay position (static, tracks the world anchor) ----------------
-const deskProp = document.getElementById('desk-prop')
-function updateDeskPropPosition() {
-  const anchor = world.getDeskPropAnchor()
-  deskProp.style.left = `${anchor.x}px`
-  deskProp.style.top = `${anchor.y}px`
-}
-window.addEventListener('resize', updateDeskPropPosition)
-
-// ---------------- Scroll progress -> scene + HUD ----------------
 function onScroll() {
+  const now = performance.now()
   const scrollTop = window.scrollY
+  const dt = Math.max(16, now - lastScrollTime)
+  const vel = (scrollTop - lastScrollY) / dt
+  lastScrollY = scrollTop
+  lastScrollTime = now
+
+  world.setScrollVelocity(vel * 1.4)
+
   const max = document.documentElement.scrollHeight - window.innerHeight
   const progress = max > 0 ? Math.min(1, Math.max(0, scrollTop / max)) : 0
 
   progressFill.style.width = `${progress * 100}%`
-  scoreEl.textContent = `SCORE ${String(Math.floor(progress * 999999)).padStart(6, '0')}`
+  stats.scrollXp = Math.floor(progress * 25000)
+  updateScoreDisplay()
 
   world.setProgress(progress, currentSectionIndex)
 }
 window.addEventListener('scroll', onScroll, { passive: true })
 onScroll()
 
-// ---------------- Animation loop ----------------
-const dogIllustration = document.getElementById('dog-illustration')
-const avatarIllustration = document.getElementById('avatar-illustration')
+// ---------------- Pointer Parallax, Cursor Glow & Subtle 3D Card Tilt ----------------
+const cursorGlow = document.getElementById('cursor-glow')
+let ptrNormX = 0
+let ptrNormY = 0
+
+window.addEventListener(
+  'mousemove',
+  (e) => {
+    ptrNormX = (e.clientX / window.innerWidth) * 2 - 1
+    ptrNormY = -((e.clientY / window.innerHeight) * 2 - 1)
+    world.setPointer(ptrNormX, ptrNormY)
+
+    if (cursorGlow) {
+      cursorGlow.style.opacity = '1'
+      cursorGlow.style.left = `${e.clientX}px`
+      cursorGlow.style.top = `${e.clientY}px`
+    }
+    if (stageTooltip && stageTooltip.classList.contains('visible')) {
+      stageTooltip.style.left = `${e.clientX}px`
+      stageTooltip.style.top = `${e.clientY}px`
+    }
+  },
+  { passive: true }
+)
+
+// Glass card cursor spotlight
+const glassPanels = Array.from(document.querySelectorAll('.glass-panel'))
+glassPanels.forEach((panel) => {
+  panel.addEventListener('mousemove', (e) => {
+    const rect = panel.getBoundingClientRect()
+    panel.style.setProperty('--mx', `${e.clientX - rect.left}px`)
+    panel.style.setProperty('--my', `${e.clientY - rect.top}px`)
+  })
+})
+
+// Subtle tactile 3D tilt on interactive cards (capped cleanly at ±2.4deg)
+const tiltCards = Array.from(document.querySelectorAll('.quest-card, .stat-box, .telemetry-card'))
+tiltCards.forEach((card) => {
+  card.addEventListener('mousemove', (e) => {
+    const rect = card.getBoundingClientRect()
+    const x = (e.clientX - rect.left) / rect.width - 0.5
+    const y = (e.clientY - rect.top) / rect.height - 0.5
+    card.style.transform = `perspective(700px) rotateX(${(-y * 4.5).toFixed(2)}deg) rotateY(${(x * 4.5).toFixed(2)}deg) translateY(-2px)`
+  })
+  card.addEventListener('mouseleave', () => {
+    card.style.transform = ''
+  })
+})
+
+// ---------------- Interactive Tech Stack Power Bars, Filters & Synergies ----------------
+const invPowerItems = Array.from(document.querySelectorAll('.inv-list li[data-power]'))
+invPowerItems.forEach((li) => {
+  const power = li.dataset.power
+  const nameSpan = li.querySelector('.inv-name')
+  const labelText = nameSpan ? nameSpan.textContent : li.textContent.trim()
+  li.style.setProperty('--power', `${power}%`)
+  li.innerHTML = `
+    <div class="inv-row-top">
+      <span class="inv-name">${labelText}</span>
+      <span class="inv-pct">${power}%</span>
+    </div>
+    <div class="power-bar-track"><div class="power-bar-fill"></div></div>
+  `
+})
+
+const stackFilterBtns = Array.from(document.querySelectorAll('#stack-filters .filter-pill'))
+const invContainer = document.querySelector('#stack .inventory')
+const invColumns = Array.from(document.querySelectorAll('#stack .inv-column'))
+
+stackFilterBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    audio.playClick()
+    const filter = btn.dataset.filter
+    stackFilterBtns.forEach((b) => b.classList.toggle('active', b === btn))
+    invContainer.classList.toggle('filtered-single', filter !== 'all')
+    invColumns.forEach((col) => {
+      col.classList.toggle('hidden-col', filter !== 'all' && col.dataset.group !== filter)
+    })
+  })
+})
+
+const allInvItems = Array.from(document.querySelectorAll('#stack .inv-list li'))
+function highlightSynergies(title) {
+  const dossier = SKILL_DOSSIERS[title]
+  if (!dossier || !dossier.related) return
+  const relatedSet = new Set([title, ...dossier.related])
+  allInvItems.forEach((item) => {
+    const t = item.dataset.title
+    if (relatedSet.has(t)) {
+      item.classList.toggle('synergy-match', t !== title)
+      item.classList.remove('synergy-dim')
+    } else {
+      item.classList.add('synergy-dim')
+      item.classList.remove('synergy-match')
+    }
+  })
+}
+function clearSynergies() {
+  allInvItems.forEach((item) => item.classList.remove('synergy-match', 'synergy-dim'))
+}
+
+allInvItems.forEach((item) => {
+  item.addEventListener('mouseenter', () => highlightSynergies(item.dataset.title))
+  item.addEventListener('mouseleave', clearSynergies)
+})
+
+// ---------------- Skill Hover -> 3D Dev Wave + Speech Bubbles + Dog Pause ----------------
+function setSpeechSet(cat = 'default') {
+  const lines = SPEECH_LINES[cat] || SPEECH_LINES.default
+  const useDefault = lastHoverCount % 3 === 0 || !SPEECH_LINES[cat]
+  const pick = useDefault ? SPEECH_LINES.default : lines
+  speechBubble.textContent = pick.avatar
+  dogSpeechBubble.textContent = pick.dog
+  catSpeechBubble.textContent = pick.cat
+  lastHoverCount++
+}
+
+const skillEls = Array.from(
+  document.querySelectorAll('.tag, .inv-list li, .armory-item, .badge, .pipe-node')
+)
+
+skillEls.forEach((el) => {
+  el.addEventListener('mouseenter', () => {
+    if (performance.now() < propSpeechLockUntil) return
+    setSpeechSet(el.dataset.cat || 'default')
+    stage3d.setGesture(true)
+    stage3d.setDogPaused(true)
+    speechBubble.classList.add('visible')
+    dogSpeechBubble.classList.add('visible')
+    catSpeechBubble.classList.add('visible')
+  })
+  el.addEventListener('mouseleave', () => {
+    if (performance.now() < propSpeechLockUntil) return
+    stage3d.setGesture(false)
+    stage3d.setDogPaused(false)
+    speechBubble.classList.remove('visible')
+    dogSpeechBubble.classList.remove('visible')
+    catSpeechBubble.classList.remove('visible')
+  })
+})
+
+// Deep Skill Dossier Modal
+const skillModal = document.getElementById('skill-modal')
+const skillModalTitle = document.getElementById('skill-modal-title')
+const skillModalDesc = document.getElementById('skill-modal-desc')
+const skillModalTier = document.getElementById('skill-modal-tier')
+const skillModalContext = document.getElementById('skill-modal-context')
+const skillModalRelatedWrap = document.getElementById('skill-modal-related-wrap')
+const skillModalRelated = document.getElementById('skill-modal-related')
+const skillModalClose = document.getElementById('skill-modal-close')
+
+const skillRegistry = new Map()
+skillEls.forEach((el) => {
+  const title = el.dataset.title
+  const desc = el.dataset.desc
+  if (title && desc) skillRegistry.set(title, { title, desc, cat: el.dataset.cat })
+})
+
+function openSkillByTitle(title, fallbackDesc = '') {
+  const reg = skillRegistry.get(title)
+  const desc = reg ? reg.desc : fallbackDesc
+  if (!desc) return
+
+  const dossier = SKILL_DOSSIERS[title] || {
+    tier: 'PRODUCTION',
+    context: 'Hands-On Engineering',
+    related: [],
+  }
+
+  skillModalTitle.textContent = title
+  skillModalDesc.textContent = desc
+  skillModalTier.textContent = dossier.tier
+  skillModalContext.textContent = dossier.context
+
+  skillModalRelated.innerHTML = ''
+  const validRelated = (dossier.related || []).filter((r) => skillRegistry.has(r))
+  if (validRelated.length > 0) {
+    skillModalRelatedWrap.classList.remove('hidden')
+    validRelated.forEach((relTitle) => {
+      const chip = document.createElement('button')
+      chip.type = 'button'
+      chip.className = 'related-chip'
+      chip.textContent = relTitle
+      chip.addEventListener('click', () => {
+        audio.playClick()
+        openSkillByTitle(relTitle)
+      })
+      skillModalRelated.appendChild(chip)
+    })
+  } else {
+    skillModalRelatedWrap.classList.add('hidden')
+  }
+
+  if (!stats.inspectedSkills.has(title)) {
+    stats.inspectedSkills.add(title)
+    addBonusXp(120)
+  }
+  skillModal.classList.add('visible')
+}
+
+function closeSkillModal() {
+  skillModal.classList.remove('visible')
+}
+
+skillEls.forEach((el) => {
+  el.addEventListener('click', (e) => {
+    audio.playClick()
+    const title = el.dataset.title || el.textContent.trim()
+    const desc = el.dataset.desc || ''
+    openSkillByTitle(title, desc)
+    if (e.clientX) spawnFloatPop(e.clientX, e.clientY - 12, '+120 XP')
+  })
+})
+
+skillModalClose.addEventListener('click', closeSkillModal)
+skillModal.addEventListener('click', (e) => {
+  if (e.target === skillModal) closeSkillModal()
+})
+
+// Clickable Radiohead bears
+bearSprites.forEach((img) => {
+  img.addEventListener('click', () => {
+    const idx = Number(img.dataset.bearIndex)
+    audio.playLaser()
+    world.fireManualLaser(idx)
+  })
+})
+
+// ---------------- Interactive Capability Radar Chart (Section 1-2) ----------------
+const radarCanvas = document.getElementById('radar-canvas')
+const radarReadoutTitle = document.querySelector('.radar-readout-title')
+const radarReadoutDesc = document.querySelector('.radar-readout-desc')
+let radarHoveredIdx = -1
+let radarAnimProgress = 0
+
+function drawRadar() {
+  if (!radarCanvas) return
+  const ctx = radarCanvas.getContext('2d')
+  const dpr = Math.min(window.devicePixelRatio || 1, 2)
+  const cssW = 340
+  const cssH = 272
+  if (radarCanvas.width !== cssW * dpr) {
+    radarCanvas.width = cssW * dpr
+    radarCanvas.height = cssH * dpr
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.clearRect(0, 0, cssW, cssH)
+
+  const cx = cssW / 2
+  const cy = cssH / 2 + 4
+  const maxR = 74
+  const n = RADAR_ATTRIBUTES.length
+  const step = (Math.PI * 2) / n
+
+  for (let ring = 1; ring <= 4; ring++) {
+    const r = (maxR * ring) / 4
+    ctx.beginPath()
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + i * step
+      const x = cx + Math.cos(a) * r
+      const y = cy + Math.sin(a) * r
+      if (i === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    }
+    ctx.closePath()
+    ctx.strokeStyle = ring === 4 ? 'rgba(148, 179, 255, 0.28)' : 'rgba(148, 179, 255, 0.12)'
+    ctx.lineWidth = 1
+    ctx.stroke()
+  }
+
+  const points = []
+  for (let i = 0; i < n; i++) {
+    const attr = RADAR_ATTRIBUTES[i]
+    const a = -Math.PI / 2 + i * step
+    const ex = cx + Math.cos(a) * maxR
+    const ey = cy + Math.sin(a) * maxR
+
+    ctx.beginPath()
+    ctx.moveTo(cx, cy)
+    ctx.lineTo(ex, ey)
+    ctx.strokeStyle = i === radarHoveredIdx ? 'rgba(57, 255, 157, 0.7)' : 'rgba(148, 179, 255, 0.16)'
+    ctx.lineWidth = i === radarHoveredIdx ? 1.6 : 1
+    ctx.stroke()
+
+    const valR = maxR * (attr.value / 100) * radarAnimProgress
+    const cosA = Math.cos(a)
+    const sinA = Math.sin(a)
+    const isVertical = Math.abs(cosA) < 0.2
+    points.push({
+      x: cx + cosA * valR,
+      y: cy + sinA * valR,
+      lx: cx + cosA * (isVertical ? maxR : maxR + 14),
+      ly: cy + sinA * (isVertical ? maxR + 18 : maxR + 14),
+      align: isVertical ? 'center' : cosA > 0 ? 'left' : 'right',
+      attr,
+    })
+  }
+
+  ctx.beginPath()
+  points.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(p.x, p.y)
+    else ctx.lineTo(p.x, p.y)
+  })
+  ctx.closePath()
+  const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, maxR)
+  grad.addColorStop(0, 'rgba(122, 168, 214, 0.34)')
+  grad.addColorStop(0.7, 'rgba(114, 214, 182, 0.2)')
+  grad.addColorStop(1, 'rgba(201, 136, 107, 0.16)')
+  ctx.fillStyle = grad
+  ctx.fill()
+
+  ctx.strokeStyle = '#72d6b6'
+  ctx.lineWidth = 1.8
+  ctx.shadowColor = '#72d6b6'
+  ctx.shadowBlur = 9
+  ctx.stroke()
+  ctx.shadowBlur = 0
+
+  ctx.font = '600 9px "JetBrains Mono", monospace'
+  ctx.textBaseline = 'middle'
+
+  points.forEach((p, i) => {
+    const isHot = i === radarHoveredIdx
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, isHot ? 5.2 : 3.2, 0, Math.PI * 2)
+    ctx.fillStyle = isHot ? '#deb878' : '#72d6b6'
+    ctx.shadowColor = isHot ? '#deb878' : '#72d6b6'
+    ctx.shadowBlur = isHot ? 11 : 5
+    ctx.fill()
+    ctx.shadowBlur = 0
+
+    ctx.textAlign = p.align
+    ctx.fillStyle = isHot ? '#deb878' : '#aeb7cc'
+    ctx.fillText(p.attr.label, p.lx, p.ly)
+  })
+}
+
+if (radarCanvas) {
+  radarCanvas.addEventListener('mousemove', (e) => {
+    const rect = radarCanvas.getBoundingClientRect()
+    const x = ((e.clientX - rect.left) / rect.width) * 340
+    const y = ((e.clientY - rect.top) / rect.height) * 272
+    const cx = 170
+    const cy = 140
+    const angle = Math.atan2(y - cy, x - cx) + Math.PI / 2
+    const norm = (angle + Math.PI * 2) % (Math.PI * 2)
+    const idx = Math.round(norm / ((Math.PI * 2) / RADAR_ATTRIBUTES.length)) % RADAR_ATTRIBUTES.length
+    if (idx !== radarHoveredIdx) {
+      radarHoveredIdx = idx
+      const attr = RADAR_ATTRIBUTES[idx]
+      radarReadoutTitle.textContent = `${attr.label} // ${attr.value}%`
+      radarReadoutDesc.textContent = attr.detail
+    }
+  })
+  radarCanvas.addEventListener('mouseleave', () => {
+    radarHoveredIdx = -1
+    radarReadoutTitle.textContent = 'FULL-LIFECYCLE PROFILE'
+    radarReadoutDesc.textContent =
+      'Hover any vertex to inspect depth across backend, cloud, frontend, DevOps, security & architecture.'
+  })
+}
+
+// ---------------- System Lifecycle Ownership Stepper (Section 2-1) ----------------
+const lifecycleTabsEl = document.getElementById('lifecycle-tabs')
+const lifecycleDetailEl = document.getElementById('lifecycle-detail')
+
+function renderLifecycle(activeId) {
+  if (!lifecycleTabsEl || !lifecycleDetailEl) return
+  const stage = LIFECYCLE_STAGES.find((s) => s.id === activeId) || LIFECYCLE_STAGES[0]
+
+  lifecycleTabsEl.innerHTML = ''
+  LIFECYCLE_STAGES.forEach((s) => {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = `lifecycle-tab ${s.id === stage.id ? 'active' : ''}`
+    btn.innerHTML = `<span>PHASE ${s.step}</span><strong>${s.title.split(' ')[0]}</strong>`
+    btn.addEventListener('click', () => {
+      audio.playClick()
+      renderLifecycle(s.id)
+    })
+    lifecycleTabsEl.appendChild(btn)
+  })
+
+  lifecycleDetailEl.innerHTML = `
+    <p><strong>${stage.step} // ${stage.title}</strong> &mdash; ${stage.summary}</p>
+    <ul>${stage.highlights.map((h) => `<li>${h}</li>`).join('')}</ul>
+  `
+}
+renderLifecycle(LIFECYCLE_STAGES[0].id)
+
+// ---------------- Quality Gate Simulator (Section 3-1) ----------------
+const runQaBtn = document.getElementById('run-qa-sim')
+const qaSteps = Array.from(document.querySelectorAll('#qa-sim-strip .qa-step'))
+let qaRunning = false
+
+const QA_TIMINGS = ['1.4s · 184 PASS', '2.1s · 0 ISSUES', '3.8s · 42 PASS', '4.2s · ALL GREEN', '0.9s · DEPLOYED']
+
+if (runQaBtn) {
+  runQaBtn.addEventListener('click', () => {
+    if (qaRunning) return
+    qaRunning = true
+    audio.playClick()
+    runQaBtn.textContent = '⟳ RUNNING PIPELINE...'
+    qaSteps.forEach((st) => {
+      st.classList.remove('running', 'passed')
+      st.querySelector('.qa-metric').textContent = 'QUEUED'
+    })
+
+    qaSteps.forEach((st, idx) => {
+      setTimeout(() => {
+        st.classList.add('running')
+        st.querySelector('.qa-metric').textContent = 'RUNNING...'
+      }, idx * 420)
+
+      setTimeout(() => {
+        st.classList.remove('running')
+        st.classList.add('passed')
+        st.querySelector('.qa-metric').textContent = QA_TIMINGS[idx]
+        if (idx === qaSteps.length - 1) {
+          qaRunning = false
+          runQaBtn.textContent = '✓ QUALITY GATE PASSED — RE-RUN'
+          audio.playPowerUp()
+          addBonusXp(250)
+          showToast('All 5 Quality Gates Passed — Ready for Production!')
+        }
+      }, idx * 420 + 380)
+    })
+  })
+}
+
+// ---------------- Cloud Code Blueprint Switcher (Section 3-2) ----------------
+const codeTabs = Array.from(document.querySelectorAll('.code-tab'))
+const codeFilenameEl = document.getElementById('code-filename')
+const codeCaptionEl = document.getElementById('code-caption')
+const codeContentEl = document.getElementById('code-content')
+const copyCodeBtn = document.getElementById('copy-code-btn')
+let activeSnippetKey = 'bicep'
+
+function highlightCode(raw) {
+  const esc = raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  return esc
+    .replace(/(^|\s)(\/\/.*|#.*)$/gm, '$1<span class="tok-com">$2</span>')
+    .replace(/('[^']*')/g, '<span class="tok-str">$1</span>')
+    .replace(
+      /\b(resource|var|param|stages|stage|jobs|job|steps|task|script|inputs|dependsOn|condition|properties|scope|parent|name|location)\b/g,
+      '<span class="tok-kw">$1</span>'
+    )
+    .replace(/(@description)/g, '<span class="tok-type">$1</span>')
+}
+
+function renderSnippet(key) {
+  const snip = CLOUD_CODE_SNIPPETS[key] || CLOUD_CODE_SNIPPETS.bicep
+  activeSnippetKey = key
+  codeFilenameEl.textContent = snip.filename
+  codeCaptionEl.textContent = snip.caption
+  codeContentEl.innerHTML = highlightCode(snip.code)
+  codeTabs.forEach((t) => t.classList.toggle('active', t.dataset.snippet === key))
+}
+
+codeTabs.forEach((tab) => {
+  tab.addEventListener('click', () => {
+    audio.playClick()
+    renderSnippet(tab.dataset.snippet)
+  })
+})
+
+copyCodeBtn?.addEventListener('click', () => {
+  const snip = CLOUD_CODE_SNIPPETS[activeSnippetKey]
+  navigator.clipboard?.writeText(snip.code).then(() => {
+    audio.playClick()
+    copyCodeBtn.textContent = 'COPIED ✓'
+    showToast(`Copied ${snip.filename}`)
+    setTimeout(() => (copyCodeBtn.textContent = 'COPY'), 1600)
+  })
+})
+renderSnippet('bicep')
+
+// ---------------- Azure Armory Grid <-> Live Interactive Architecture Map (Section 3-3) ----------------
+const azureToggleBtns = Array.from(document.querySelectorAll('[data-azure-view]'))
+const azureGridView = document.getElementById('azure-grid-view')
+const azureMapView = document.getElementById('azure-map-view')
+const topologySvg = document.getElementById('azure-topology-svg')
+
+function buildAzureTopologySvg() {
+  if (!topologySvg) return
+  const ns = 'http://www.w3.org/2000/svg'
+  topologySvg.innerHTML = ''
+
+  const vnetRect = document.createElementNS(ns, 'rect')
+  vnetRect.setAttribute('x', '215')
+  vnetRect.setAttribute('y', '20')
+  vnetRect.setAttribute('width', '540')
+  vnetRect.setAttribute('height', '350')
+  vnetRect.setAttribute('rx', '14')
+  vnetRect.setAttribute('fill', 'rgba(63, 169, 255, 0.04)')
+  vnetRect.setAttribute('stroke', 'rgba(63, 169, 255, 0.32)')
+  vnetRect.setAttribute('stroke-dasharray', '6 6')
+  topologySvg.appendChild(vnetRect)
+
+  const vnetLabel = document.createElementNS(ns, 'text')
+  vnetLabel.setAttribute('x', '232')
+  vnetLabel.setAttribute('y', '40')
+  vnetLabel.setAttribute('fill', '#3fa9ff')
+  vnetLabel.setAttribute('font-family', '"JetBrains Mono", monospace')
+  vnetLabel.setAttribute('font-size', '10')
+  vnetLabel.textContent = 'AZURE VNET // PRIVATE ENDPOINTS & NSG PERIMETER'
+  topologySvg.appendChild(vnetLabel)
+
+  const nodeMap = new Map(AZURE_TOPOLOGY.nodes.map((n) => [n.id, n]))
+
+  AZURE_TOPOLOGY.edges.forEach(([fromId, toId]) => {
+    const a = nodeMap.get(fromId)
+    const b = nodeMap.get(toId)
+    if (!a || !b) return
+    const mx = (a.x + b.x) / 2
+    const d = `M ${a.x} ${a.y} C ${mx} ${a.y}, ${mx} ${b.y}, ${b.x} ${b.y}`
+
+    const basePath = document.createElementNS(ns, 'path')
+    basePath.setAttribute('d', d)
+    basePath.setAttribute('class', 'topo-edge')
+    topologySvg.appendChild(basePath)
+
+    const flowPath = document.createElementNS(ns, 'path')
+    flowPath.setAttribute('d', d)
+    flowPath.setAttribute('class', 'topo-edge-flow')
+    flowPath.style.stroke = a.color
+    topologySvg.appendChild(flowPath)
+  })
+
+  AZURE_TOPOLOGY.nodes.forEach((n) => {
+    const g = document.createElementNS(ns, 'g')
+    g.setAttribute('class', 'topo-node')
+    g.setAttribute('transform', `translate(${n.x - 73}, ${n.y - 24})`)
+
+    const rect = document.createElementNS(ns, 'rect')
+    rect.setAttribute('width', '146')
+    rect.setAttribute('height', '48')
+    rect.setAttribute('rx', '8')
+    rect.setAttribute('fill', 'rgba(10, 14, 28, 0.92)')
+    rect.setAttribute('stroke', n.color)
+    rect.setAttribute('stroke-width', '1.6')
+
+    const kicker = document.createElementNS(ns, 'text')
+    kicker.setAttribute('x', '10')
+    kicker.setAttribute('y', '16')
+    kicker.setAttribute('fill', n.color)
+    kicker.setAttribute('font-family', '"JetBrains Mono", monospace')
+    kicker.setAttribute('font-size', '8.5')
+    kicker.textContent = n.layer
+
+    const label = document.createElementNS(ns, 'text')
+    label.setAttribute('x', '10')
+    label.setAttribute('y', '34')
+    label.setAttribute('fill', '#f3f4f8')
+    label.setAttribute('font-family', '"Space Grotesk", sans-serif')
+    label.setAttribute('font-size', '11.5')
+    label.setAttribute('font-weight', '600')
+    label.textContent = n.short
+
+    g.append(rect, kicker, label)
+    g.addEventListener('click', () => {
+      audio.playClick()
+      openSkillByTitle(n.title)
+    })
+    topologySvg.appendChild(g)
+  })
+}
+buildAzureTopologySvg()
+
+azureToggleBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    audio.playClick()
+    const view = btn.dataset.azureView
+    azureToggleBtns.forEach((b) => b.classList.toggle('active', b === btn))
+    azureGridView.classList.toggle('hidden', view !== 'grid')
+    azureMapView.classList.toggle('hidden', view !== 'map')
+  })
+})
+
+// ---------------- Engine Room Telemetry & Traffic Spike Simulator (Section 4-1) ----------------
+const sparkCanvas = document.getElementById('spark-latency')
+const telLatencyEl = document.getElementById('tel-latency')
+const telPodsEl = document.getElementById('tel-pods')
+const telCbEl = document.getElementById('tel-cb')
+const telCbSubEl = document.getElementById('tel-cb-sub')
+const podBarsEl = document.getElementById('pod-bars')
+const spikeBtn = document.getElementById('spike-sim-btn')
+
+const sparkData = Array.from({ length: 32 }, () => 24 + Math.random() * 10)
+let spikeRemaining = 0
+let currentPods = 4
+
+if (podBarsEl) {
+  for (let i = 0; i < 12; i++) {
+    const bar = document.createElement('span')
+    bar.className = 'pod-bar'
+    podBarsEl.appendChild(bar)
+  }
+}
+
+function updateTelemetry() {
+  if (!sparkCanvas) return
+  let targetLat = 26 + Math.sin(performance.now() * 0.002) * 5 + Math.random() * 5
+  let targetPods = 4
+
+  if (spikeRemaining > 0) {
+    spikeRemaining--
+    if (spikeRemaining > 16) {
+      targetLat = 88 + Math.random() * 28
+      targetPods = 10
+      telCbEl.textContent = 'HALF-OPEN'
+      telCbEl.className = 'telemetry-val warn'
+      telCbSubEl.textContent = 'HPA scaling out pods · rate-limiting burst'
+    } else {
+      targetLat = 34 + Math.random() * 10
+      targetPods = 8
+      telCbEl.textContent = 'RECOVERING'
+      telCbEl.className = 'telemetry-val'
+      telCbSubEl.textContent = 'New AKS replicas absorbing load cleanly'
+    }
+  } else {
+    telCbEl.textContent = 'CLOSED'
+    telCbEl.className = 'telemetry-val good'
+    telCbSubEl.textContent = 'Retry + exponential backoff nominal'
+  }
+
+  currentPods += Math.sign(targetPods - currentPods)
+  sparkData.push(targetLat)
+  if (sparkData.length > 32) sparkData.shift()
+
+  telLatencyEl.textContent = `${Math.round(targetLat)} ms`
+  telLatencyEl.className = `telemetry-val ${targetLat > 70 ? 'warn' : 'good'}`
+  telPodsEl.textContent = `${currentPods} / 12`
+
+  if (podBarsEl) {
+    const bars = podBarsEl.children
+    for (let i = 0; i < bars.length; i++) {
+      bars[i].classList.toggle('active', i < currentPods && spikeRemaining <= 16)
+      bars[i].classList.toggle('hot', i < currentPods && spikeRemaining > 16)
+    }
+  }
+
+  const ctx = sparkCanvas.getContext('2d')
+  const w = sparkCanvas.width
+  const h = sparkCanvas.height
+  ctx.clearRect(0, 0, w, h)
+
+  const maxV = 130
+  ctx.beginPath()
+  sparkData.forEach((v, i) => {
+    const x = (i / (sparkData.length - 1)) * w
+    const y = h - (v / maxV) * (h - 6) - 3
+    if (i === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  })
+  const strokeCol = spikeRemaining > 16 ? '#c97387' : '#72d6b6'
+  ctx.strokeStyle = strokeCol
+  ctx.lineWidth = 1.8
+  ctx.stroke()
+
+  ctx.lineTo(w, h)
+  ctx.lineTo(0, h)
+  ctx.closePath()
+  const fillGrad = ctx.createLinearGradient(0, 0, 0, h)
+  fillGrad.addColorStop(0, spikeRemaining > 16 ? 'rgba(201,115,135,0.28)' : 'rgba(114,214,182,0.24)')
+  fillGrad.addColorStop(1, 'rgba(114,214,182,0)')
+  ctx.fillStyle = fillGrad
+  ctx.fill()
+}
+setInterval(updateTelemetry, 240)
+
+spikeBtn?.addEventListener('click', (e) => {
+  audio.playPowerUp()
+  spikeRemaining = 26
+  addBonusXp(200, e.clientX, e.clientY - 20, 'AUTOSCALE +200')
+  showToast('⚡ Traffic Spike Simulated — Watching AKS Autoscale & Resilience!')
+})
+
+// ---------------- Watchdog & Auto-Remediation Simulator (Section 4-2) ----------------
+const healScenarioBtns = Array.from(document.querySelectorAll('#heal-scenarios .filter-pill'))
+const healKqlEl = document.getElementById('heal-kql')
+const healLogListEl = document.getElementById('heal-log-list')
+const healStatusEl = document.getElementById('heal-status-label')
+const healSteps = Array.from(document.querySelectorAll('#heal-flow .heal-step'))
+const runHealBtn = document.getElementById('run-heal-sim')
+
+let activeHealKey = 'http5xx'
+let healRunning = false
+
+function selectHealScenario(key) {
+  if (healRunning) return
+  const sc = REMEDIATION_SCENARIOS[key] || REMEDIATION_SCENARIOS.http5xx
+  activeHealKey = key
+  healScenarioBtns.forEach((b) => b.classList.toggle('active', b.dataset.scenario === key))
+  if (healKqlEl) healKqlEl.textContent = sc.kql
+  if (healStatusEl) healStatusEl.textContent = `WATCHDOG ARMED · ${sc.label.toUpperCase()}`
+  healSteps.forEach((s) => s.classList.remove('active', 'healed'))
+  if (healLogListEl) {
+    healLogListEl.innerHTML = `<li><span class="log-tag">ARMED</span> Monitoring rule ready for <strong>${sc.label}</strong>. Click <strong>SIMULATE AUTO-HEAL</strong> to run closed-loop remediation.</li>`
+  }
+}
+
+healScenarioBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    audio.playClick()
+    selectHealScenario(btn.dataset.scenario)
+  })
+})
+selectHealScenario('http5xx')
+
+runHealBtn?.addEventListener('click', () => {
+  if (healRunning) return
+  healRunning = true
+  audio.playClick()
+  const sc = REMEDIATION_SCENARIOS[activeHealKey]
+  runHealBtn.textContent = '⟳ MITIGATING INCIDENT...'
+  if (healStatusEl) healStatusEl.textContent = 'ALERT ACTIVE · AUTO-REMEDIATION RUNNING'
+  healSteps.forEach((s) => s.classList.remove('active', 'healed'))
+  if (healLogListEl) healLogListEl.innerHTML = ''
+
+  sc.steps.forEach((entry, idx) => {
+    setTimeout(() => {
+      healSteps.forEach((s, j) => {
+        s.classList.toggle('active', j === idx)
+        if (j < idx) s.classList.add('healed')
+      })
+
+      if (healLogListEl) {
+        const li = document.createElement('li')
+        const tagCls = idx === 4 ? 'ok' : idx <= 1 ? 'warn' : ''
+        li.innerHTML = `<span class="log-tag ${tagCls}">${entry.stage}</span><span>${entry.detail}</span>`
+        healLogListEl.appendChild(li)
+      }
+
+      if (idx === sc.steps.length - 1) {
+        setTimeout(() => {
+          healSteps.forEach((s) => {
+            s.classList.remove('active')
+            s.classList.add('healed')
+          })
+          healRunning = false
+          runHealBtn.textContent = '✓ INCIDENT AUTO-HEALED — RE-RUN'
+          if (healStatusEl) healStatusEl.textContent = 'RECOVERED · SLA INTACT'
+          audio.playPowerUp()
+          addBonusXp(250)
+          showToast(`Auto-Remediation Verified (${sc.label}) — Zero Manual Intervention!`)
+        }, 380)
+      }
+    }, idx * 520)
+  })
+})
+
+// ---------------- Keyboard Shortcuts & Konami Code Overdrive ----------------
+const KONAMI = [
+  'ArrowUp',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowLeft',
+  'ArrowRight',
+  'b',
+  'a',
+]
+let konamiPos = 0
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeSkillModal()
+    closeCvModal()
+    closePetDocks()
+    return
+  }
+
+  const expected = KONAMI[konamiPos]
+  if (e.key === expected || e.key.toLowerCase() === expected) {
+    konamiPos++
+    if (konamiPos === KONAMI.length) {
+      konamiPos = 0
+      world.triggerOverdrive(6.0)
+      audio.playPowerUp()
+      addBonusXp(9999, window.innerWidth / 2, window.innerHeight * 0.35, 'HYPER-SYNTH +9999!')
+      showToast('★ KONAMI OVERDRIVE UNLOCKED! ★')
+    }
+  } else {
+    konamiPos = 0
+  }
+
+  if (skillModal.classList.contains('visible') || cvModal.classList.contains('visible')) return
+  if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return
+
+  if (e.key.toLowerCase() === 'm') {
+    toggleAudio()
+  } else if (e.key.toLowerCase() === 'c') {
+    toggleCrt()
+  } else if (e.code === 'Space') {
+    e.preventDefault()
+    audio.playLaser()
+    world.fireManualLaser()
+  }
+})
+
+// ---------------- Clamp helper so speech bubbles stay gracefully on-screen ----------------
+function clampX(x) {
+  const pad = 138
+  return Math.max(pad, Math.min(window.innerWidth - pad, x))
+}
+
+// ---------------- Main Animation Loop ----------------
+const aboutSection = document.getElementById('about')
+
 function tick() {
   world.update()
 
-  const charAnchor = world.getCharacterAnchor()
-  avatarIllustration.style.left = `${charAnchor.x}px`
-  avatarIllustration.style.top = `${charAnchor.y}px`
+  const accentHex = world.getCurrentAccentHex()
+  document.documentElement.style.setProperty('--level-accent', accentHex)
+  stage3d.setAccentColor(accentHex)
+  stage3d.update(ptrNormX, ptrNormY)
 
-  const dogAnchor = world.getDogAnchor()
-  dogIllustration.style.left = `${dogAnchor.x}px`
-  dogIllustration.style.top = `${dogAnchor.y}px`
-  dogIllustration.dataset.pose = world.getDogPose()
+  // Animate capability radar smoothly once About is in view
+  if (aboutSection && aboutSection.classList.contains('in-view') && radarAnimProgress < 1) {
+    radarAnimProgress = Math.min(1, radarAnimProgress + 0.045)
+  }
+  drawRadar()
 
-  const dogHeadAnchor = world.getDogHeadAnchor()
-  dogSpeechBubble.style.left = `${dogHeadAnchor.x}px`
-  dogSpeechBubble.style.top = `${dogHeadAnchor.y}px`
+  // Sync speech bubbles & cat Zzz to exact projected head positions (with smart anti-overlap!)
+  const devHead = stage3d.getDevHeadScreen()
+  const dogHead = stage3d.getDogHeadScreen()
+  const catHead = stage3d.getCatHeadScreen()
 
-  const charHeadAnchor = world.getCharacterHeadAnchor()
-  speechBubble.style.left = `${charHeadAnchor.x}px`
-  speechBubble.style.top = `${charHeadAnchor.y}px`
+  const devX = clampX(devHead.x)
+  const dogX = clampX(dogHead.x)
+  const catX = clampX(catHead.x)
 
+  let dogY = dogHead.y - 10
+  if (Math.abs(dogX - catX) < 240) {
+    dogY -= 72
+  } else if (Math.abs(dogX - devX) < 240) {
+    dogY -= 72
+  }
+
+  speechBubble.style.left = `${devX}px`
+  speechBubble.style.top = `${devHead.y - 10}px`
+
+  dogSpeechBubble.style.left = `${dogX}px`
+  dogSpeechBubble.style.top = `${dogY}px`
+
+  catSpeechBubble.style.left = `${catX}px`
+  catSpeechBubble.style.top = `${catHead.y - 10}px`
+
+  if (catZzzFloat) {
+    catZzzFloat.style.left = `${catHead.x + 20}px`
+    catZzzFloat.style.top = `${catHead.y + 18}px`
+    catZzzFloat.classList.toggle('awake', !stage3d.isCatSleeping())
+  }
+
+  // Keep open pet action docks docked cleanly right above each pet!
+  if (dogDock) {
+    const dockX = Math.max(165, Math.min(window.innerWidth - 165, dogHead.x))
+    dogDock.style.left = `${dockX}px`
+    dogDock.style.top = `${dogHead.y}px`
+  }
+  if (catDock) {
+    const dockX = Math.max(175, Math.min(window.innerWidth - 175, catHead.x))
+    catDock.style.left = `${dockX}px`
+    catDock.style.top = `${catHead.y}px`
+  }
+
+  // Sync accessible interactive hotspots directly over each studio subject
+  stageHotspots.forEach((btn) => {
+    const rect = stage3d.getPropScreenRect(btn.dataset.prop)
+    if (!rect) return
+    btn.style.left = `${rect.left}px`
+    btn.style.top = `${rect.top}px`
+    btn.style.width = `${rect.width}px`
+    btn.style.height = `${rect.height}px`
+  })
+
+  // Sync Radiohead bears
   const bearAnchors = world.getBearAnchors()
   bearSprites.forEach((img, i) => {
     const anchor = bearAnchors[i]
     img.style.left = `${anchor.x}px`
     img.style.top = `${anchor.y}px`
     img.style.opacity = anchor.opacity
+    img.style.pointerEvents = anchor.alive ? 'auto' : 'none'
     img.style.transform = `translate(-50%, -50%) scale(${anchor.scale})`
   })
 
   requestAnimationFrame(tick)
 }
-updateCatPosition()
-updateDeskPropPosition()
+
+updateScoreDisplay()
 tick()
