@@ -352,17 +352,17 @@ export class PixelWorld {
         }
 
         void main() {
-          // Subtle clean 8-bit pixel quantization on the window vista (subtle by default, crisp in CRT mode)
-          vec2 res = mix(vec2(480.0, 270.0), vec2(220.0, 130.0), uRetro);
-          vec2 uv = mix(vUv, (floor(vUv * res) + 0.5) / res, mix(0.28, 0.92, uRetro));
+          // Smooth high-DPI vista by default; clean 8-bit pixel grid only when CRT mode is enabled
+          vec2 res = vec2(220.0, 130.0);
+          vec2 uv = uRetro > 0.5 ? (floor(vUv * res) + 0.5) / res : vUv;
 
-          // Parallax shift looking out the panoramic window
-          float px = uMouse.x * 0.014;
-          float py = uMouse.y * 0.008;
-          float horizon = 0.21 + py;
+          // Subtle calm vista horizon (no jittery discrete grid shifting on mouse move)
+          float px = uMouse.x * 0.008;
+          float py = uMouse.y * 0.004;
+          float horizon = 0.21;
 
           // Position glowing retro-cut sunset sun cleanly over the Aegean horizon so it shines clearly below the hero card!
-          vec2 sunPos = vec2(0.5 + px * 0.6, horizon + 0.105);
+          vec2 sunPos = vec2(0.5 + px * 0.5, horizon + 0.105 + py * 0.4);
           vec2 sunDelta = (uv - sunPos) * vec2(uAspect, 1.0);
           float sunDist = length(sunDelta);
 
@@ -411,7 +411,7 @@ export class PixelWorld {
             }
 
             // === DISTANT AEGEAN / CYCLADIC ISLANDS ===
-            float islH = islandHeight(uv.x - px * 0.8);
+            float islH = islandHeight(uv.x);
             if (uv.y < horizon + islH) {
               float islFade = clamp((uv.y - horizon) / max(0.001, islH), 0.0, 1.0);
               vec3 islCol = mix(uSkyMid * 0.42, uSkyHorizon * 0.36, 1.0 - islFade);
@@ -419,11 +419,11 @@ export class PixelWorld {
               float rim = smoothstep(islH - 0.006, islH, uv.y - horizon) * exp(-abs(uv.x - 0.5) * 2.2);
               islCol += uSunEdge * rim * 0.35;
 
-              // Tiny warm whitewashed Aegean village lights dotted near lower slopes
-              vec2 vCell = floor(vec2((uv.x - px * 0.8) * 180.0, (uv.y - horizon) * 240.0));
+              // Tiny warm whitewashed Aegean village lights (rock-steady, never buzzes on mouse move!)
+              vec2 vCell = floor(vec2(uv.x * 180.0, (uv.y - horizon) * 240.0));
               float vRnd = hash(vCell);
               if (vRnd > 0.968 && islFade < 0.42 && islFade > 0.06) {
-                float twinkle = 0.7 + 0.3 * sin(uTime * 1.8 + vRnd * 40.0);
+                float twinkle = 0.75 + 0.25 * sin(uTime * 1.4 + vRnd * 40.0);
                 islCol += vec3(1.0, 0.86, 0.58) * twinkle * 0.7;
               }
               col = islCol;
@@ -454,7 +454,7 @@ export class PixelWorld {
             water += reflCol * sunPath * (0.28 + sparkle * 0.68) * smoothstep(0.0, 0.04, seaDepth);
 
             // Subtle island reflection darkening near left/right edges
-            float islH = islandHeight(uv.x - px * 0.8);
+            float islH = islandHeight(uv.x);
             if (seaDepth < islH * 0.85) {
               water *= 0.76;
             }
@@ -518,9 +518,9 @@ export class PixelWorld {
         }
 
         void main() {
-          // Subtle optional 8-bit wood texture snap when CRT mode is enabled
-          vec2 res = mix(vec2(800.0, 240.0), vec2(260.0, 88.0), uRetro);
-          vec2 uv = mix(vUv, (floor(vUv * res) + 0.5) / res, mix(0.15, 0.85, uRetro));
+          // Smooth hardwood by default; subtle 8-bit wood snap only when CRT mode is enabled
+          vec2 res = vec2(260.0, 88.0);
+          vec2 uv = uRetro > 0.5 ? (floor(vUv * res) + 0.5) / res : vUv;
 
           // Perspective coordinates receding gently toward the studio baseboard
           float depth = max(0.06, 1.0 - uv.y * 0.72);

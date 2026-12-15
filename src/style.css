@@ -233,7 +233,6 @@ h1.glitch,
   color: var(--ink);
   border-color: var(--accent-yellow);
   background: rgba(222, 184, 120, 0.16);
-  transform: translateY(-1px);
 }
 
 .pet-action-btn:active {
@@ -832,7 +831,6 @@ body.audio-on .vinyl-eq {
   color: var(--ink);
   border-color: var(--level-accent);
   background: rgba(255, 255, 255, 0.08);
-  transform: translateY(-1px);
 }
 
 #hud-nav button.active {
@@ -1181,10 +1179,9 @@ body.audio-on .vinyl-eq {
 }
 
 .tag:hover {
-  transform: translateY(-2px);
   border-color: var(--tag-dot, var(--accent-cyan));
   background: rgba(24, 32, 54, 0.96);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 10px rgba(114, 214, 182, 0.16);
 }
 
 .tag-java { --tag-dot: #d4827a; }
@@ -1243,8 +1240,7 @@ body.audio-on .vinyl-eq {
 }
 
 .btn-8bit:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.9), 0 0 22px rgba(177, 108, 255, 0.35);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.9), 0 0 20px rgba(157, 142, 199, 0.3);
   background: var(--accent-purple);
   border-color: var(--accent-purple);
   color: #fff;
@@ -1359,7 +1355,7 @@ body.audio-on .vinyl-eq {
 
 .stat-box:hover {
   border-color: var(--accent-blue);
-  transform: translateY(-2px);
+  background: rgba(14, 20, 38, 0.78);
 }
 
 .stat-label {
@@ -1450,9 +1446,9 @@ body.audio-on .vinyl-eq {
 }
 
 .quest-card:hover {
-  transform: translateY(-3px);
   border-color: var(--accent-pink);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4), 0 0 18px rgba(255, 61, 127, 0.14);
+  background: rgba(14, 18, 34, 0.78);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4), 0 0 16px rgba(201, 115, 135, 0.14);
 }
 
 .quest-card-top {
@@ -1676,10 +1672,9 @@ body.audio-on .vinyl-eq {
 }
 
 .inv-list li:hover {
-  transform: translateY(-2px);
   border-color: var(--accent-cyan);
-  background: rgba(57, 255, 157, 0.08);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  background: rgba(114, 214, 182, 0.09);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.32);
 }
 
 .inv-list li.synergy-match {
@@ -1873,10 +1868,9 @@ body.audio-on .vinyl-eq {
 }
 
 .badge:hover {
-  transform: translateY(-2px);
   background: var(--accent-cyan);
   color: #05070e;
-  box-shadow: 0 0 18px rgba(57, 255, 157, 0.4), 3px 3px 0 #000;
+  box-shadow: 0 0 14px rgba(114, 214, 182, 0.32), 2px 2px 0 #000;
 }
 
 /* ---------------- Cloud Pipeline + Code Blueprint ---------------- */
@@ -1915,10 +1909,9 @@ body.audio-on .vinyl-eq {
 }
 
 .pipe-node:hover {
-  transform: translateY(-3px);
   background: var(--accent-purple);
   color: #fff;
-  box-shadow: 0 0 22px rgba(177, 108, 255, 0.5), 4px 4px 0 #000;
+  box-shadow: 0 0 18px rgba(157, 142, 199, 0.38), 3px 3px 0 #000;
 }
 
 .pipe-connector {
@@ -2079,10 +2072,9 @@ body.audio-on .vinyl-eq {
 }
 
 .armory-item:hover {
-  background: rgba(255, 61, 127, 0.16);
+  background: rgba(201, 115, 135, 0.16);
   border-color: var(--accent-pink);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35), 0 0 14px rgba(255, 61, 127, 0.25);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 12px rgba(201, 115, 135, 0.2);
 }
 
 .armory-icon { font-size: 16px; flex-shrink: 0; }

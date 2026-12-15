@@ -545,27 +545,13 @@ window.addEventListener(
   { passive: true }
 )
 
-// Glass card cursor spotlight
+// Glass card cursor spotlight (smooth, zero jitter)
 const glassPanels = Array.from(document.querySelectorAll('.glass-panel'))
 glassPanels.forEach((panel) => {
   panel.addEventListener('mousemove', (e) => {
     const rect = panel.getBoundingClientRect()
     panel.style.setProperty('--mx', `${e.clientX - rect.left}px`)
     panel.style.setProperty('--my', `${e.clientY - rect.top}px`)
-  })
-})
-
-// Subtle tactile 3D tilt on interactive cards (capped cleanly at ±2.4deg)
-const tiltCards = Array.from(document.querySelectorAll('.quest-card, .stat-box, .telemetry-card'))
-tiltCards.forEach((card) => {
-  card.addEventListener('mousemove', (e) => {
-    const rect = card.getBoundingClientRect()
-    const x = (e.clientX - rect.left) / rect.width - 0.5
-    const y = (e.clientY - rect.top) / rect.height - 0.5
-    card.style.transform = `perspective(700px) rotateX(${(-y * 4.5).toFixed(2)}deg) rotateY(${(x * 4.5).toFixed(2)}deg) translateY(-2px)`
-  })
-  card.addEventListener('mouseleave', () => {
-    card.style.transform = ''
   })
 })
 
@@ -626,7 +612,7 @@ allInvItems.forEach((item) => {
   item.addEventListener('mouseleave', clearSynergies)
 })
 
-// ---------------- Skill Hover -> 3D Dev Wave + Speech Bubbles + Dog Pause ----------------
+// ---------------- Skill Hover -> Debounced Speech Bubbles (zero hover-spam buzz) ----------------
 function setSpeechSet(cat = 'default') {
   const lines = SPEECH_LINES[cat] || SPEECH_LINES.default
   const useDefault = lastHoverCount % 3 === 0 || !SPEECH_LINES[cat]
@@ -641,23 +627,36 @@ const skillEls = Array.from(
   document.querySelectorAll('.tag, .inv-list li, .armory-item, .badge, .pipe-node')
 )
 
+let skillHoverShowTimer = null
+let skillHoverHideTimer = null
+
 skillEls.forEach((el) => {
   el.addEventListener('mouseenter', () => {
     if (performance.now() < propSpeechLockUntil) return
-    setSpeechSet(el.dataset.cat || 'default')
-    stage3d.setGesture(true)
-    stage3d.setDogPaused(true)
-    speechBubble.classList.add('visible')
-    dogSpeechBubble.classList.add('visible')
-    catSpeechBubble.classList.add('visible')
+    clearTimeout(skillHoverHideTimer)
+    clearTimeout(skillHoverShowTimer)
+    skillHoverShowTimer = setTimeout(() => {
+      if (performance.now() < propSpeechLockUntil) return
+      setSpeechSet(el.dataset.cat || 'default')
+      stage3d.setGesture(true)
+      stage3d.setDogPaused(true)
+      speechBubble.classList.add('visible')
+      dogSpeechBubble.classList.add('visible')
+      catSpeechBubble.classList.add('visible')
+    }, 180)
   })
   el.addEventListener('mouseleave', () => {
+    clearTimeout(skillHoverShowTimer)
     if (performance.now() < propSpeechLockUntil) return
-    stage3d.setGesture(false)
-    stage3d.setDogPaused(false)
-    speechBubble.classList.remove('visible')
-    dogSpeechBubble.classList.remove('visible')
-    catSpeechBubble.classList.remove('visible')
+    clearTimeout(skillHoverHideTimer)
+    skillHoverHideTimer = setTimeout(() => {
+      if (performance.now() < propSpeechLockUntil) return
+      stage3d.setGesture(false)
+      stage3d.setDogPaused(false)
+      speechBubble.classList.remove('visible')
+      dogSpeechBubble.classList.remove('visible')
+      catSpeechBubble.classList.remove('visible')
+    }, 110)
   })
 })
 

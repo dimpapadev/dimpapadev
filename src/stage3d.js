@@ -375,7 +375,7 @@ export class ForegroundStage {
     this._createCinemagraphProp('dev', devImgSrc, 0, 0.2, 769 / 790)
     this._createCinemagraphProp('vinyl', vinylImgSrc, 1, 0.25, 449 / 640)
     this._createCinemagraphProp('cat', catSleepSrc, 3, 0.3, 640 / 540)
-    this._createCinemagraphProp('dog', dogWalk1Src, 2, 0.55, 640 / 501)
+    this._createCinemagraphProp('dog', dogWalk1Src, 2, 0.55, 640 / 448)
 
     this.devMonitorHalo = new THREE.Sprite(
       new THREE.SpriteMaterial({
@@ -770,8 +770,9 @@ export class ForegroundStage {
     if (!this.dogPaused) this._updateDog(dt)
     this._updateCat(dt)
 
-    const px = -pointerParallaxX * 0.035
-    const py = -pointerParallaxY * 0.012
+    // Keep foreground subjects rock-steady on the wood floor (no mouse-wobble shift!)
+    const px = 0
+    const py = 0
 
     Object.values(this.props).forEach((p) => {
       const isHovered = this.hoveredProp === p.id ? 1 : 0
@@ -783,14 +784,11 @@ export class ForegroundStage {
       p.refUniforms.uAccent.value.copy(this.accentColor)
     })
 
-    // --- Update Dev & Vinyl positions ---
+    // --- Update Dev & Vinyl positions (rock-steady, no scale jump on skill hover) ---
     const dev = this.props.dev
     dev.group.position.set(dev.baseX + px, dev.baseY + py, dev.group.position.z)
     const devAct = this.gesture || this.devWaveTimer > 0 ? 1 : this.audioPlaying ? 0.55 : 0
     dev.uniforms.uActivity.value += (devAct - dev.uniforms.uActivity.value) * Math.min(1, dt * 5)
-    const targetScale = this.gesture || this.devWaveTimer > 0 ? 1.028 : 1.0
-    dev.mainMesh.scale.x += (dev.w * targetScale - dev.mainMesh.scale.x) * Math.min(1, dt * 7)
-    dev.mainMesh.scale.y += (dev.h * targetScale - dev.mainMesh.scale.y) * Math.min(1, dt * 7)
 
     if (this.devMonitorHalo) {
       this.devMonitorHalo.material.color.copy(this.accentColor).lerp(new THREE.Color(0x7aa8d6), 0.55)
@@ -830,7 +828,12 @@ export class ForegroundStage {
     const sitTex = this.textures.dog_sit || walk1Tex
     const jumpTex = this.textures.dog_jump || walk1Tex
 
-    let activeAspect = 640 / 501
+    const getTexAspect = (tex, fallback) =>
+      tex && tex.image && tex.image.width && tex.image.height
+        ? tex.image.width / tex.image.height
+        : fallback
+
+    let activeAspect = getTexAspect(walk1Tex, 640 / 448)
     let activeH = dog.h
     let trotBob = 0
 
@@ -841,7 +844,8 @@ export class ForegroundStage {
       dog.refUniforms.uMap.value = jumpTex
       dog.refUniforms.uMap2.value = jumpTex
       dog.refUniforms.uBlend.value = 0
-      activeAspect = 640 / 464
+      activeAspect = getTexAspect(jumpTex, 640 / 409)
+      activeH = dog.h * 0.96
     } else if (isSitting && sitTex) {
       dog.uniforms.uMap.value = sitTex
       dog.uniforms.uMap2.value = sitTex
@@ -849,7 +853,7 @@ export class ForegroundStage {
       dog.refUniforms.uMap.value = sitTex
       dog.refUniforms.uMap2.value = sitTex
       dog.refUniforms.uBlend.value = 0
-      activeAspect = 575 / 640
+      activeAspect = getTexAspect(sitTex, 583 / 640)
       activeH = dog.h * 1.08
     } else if (walk1Tex && walk2Tex) {
       // Smooth 2-phase real photographic stride cycle locked to floor distance!
