@@ -221,6 +221,8 @@ export class PixelWorld {
     this.retroMode = false
     this.overdriveTimer = 0
     this.winHalfW = 0.92
+    this.curtainOpen = 0
+    this.curtainSway = 0
 
     this.pointer = { x: 0, y: 0 }
     this.smoothPointer = { x: 0, y: 0 }
@@ -240,6 +242,7 @@ export class PixelWorld {
     this._buildAegeanVista()
     this._buildWoodFloor()
     this._buildArchitecturalWalls()
+    this._buildWindowCurtains()
     this._buildFramedWallArt()
     this._buildSunbeamMotes()
     this._buildSpaceInvaders()
@@ -252,6 +255,7 @@ export class PixelWorld {
     this.retroMode = !!enabled
     if (this.vistaMat) this.vistaMat.uniforms.uRetro.value = this.retroMode ? 1.0 : 0.0
     if (this.floorMat) this.floorMat.uniforms.uRetro.value = this.retroMode ? 1.0 : 0.0
+    if (this.curtainMat) this.curtainMat.uniforms.uRetro.value = this.retroMode ? 1.0 : 0.0
     this._resize()
   }
 
@@ -497,6 +501,7 @@ export class PixelWorld {
         uAccent: { value: new THREE.Color(THEMES[0].accent) },
         uSunEdge: { value: new THREE.Color(THEMES[0].sunEdge) },
         uWinHalfRatio: { value: 0.56 },
+        uCurtainOpen: { value: 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -512,6 +517,7 @@ export class PixelWorld {
         uniform vec3 uAccent;
         uniform vec3 uSunEdge;
         uniform float uWinHalfRatio;
+        uniform float uCurtainOpen;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -547,14 +553,16 @@ export class PixelWorld {
           // Crisp architectural plank bevel seams
           col *= (0.76 + 0.24 * seamX * seamZ);
 
-          // Soft warm sunset light streaming through the panoramic Aegean window onto the hardwood!
+          // Soft warm sunset light streaming through the parted curtains onto the hardwood!
           float distFromCenter = abs(uv.x - 0.5) * 2.0;
-          float beamSpread = mix(uWinHalfRatio * 0.72, uWinHalfRatio * 1.08, 1.0 - uv.y);
+          float apertureFactor = mix(0.28, 1.0, uCurtainOpen);
+          float effectiveWin = uWinHalfRatio * apertureFactor;
+          float beamSpread = mix(effectiveWin * 0.72, effectiveWin * 1.12, 1.0 - uv.y);
           float windowPool = smoothstep(beamSpread + 0.16, beamSpread - 0.14, distFromCenter)
                            * smoothstep(0.0, 0.82, uv.y);
           // Subtle satin specular sheen on the oiled wood planks
           float satin = (0.7 + 0.3 * sin(px * 2.5)) * smoothstep(0.12, 0.95, uv.y);
-          col += mix(uSunEdge, uAccent, 0.5) * windowPool * satin * 0.24;
+          col += mix(uSunEdge, uAccent, 0.5) * windowPool * satin * mix(0.18, 0.25, uCurtainOpen);
 
           // Subtle soft mullion shadow lines cast gently across the floor
           float m1 = exp(-pow((abs(uv.x - 0.5) - uWinHalfRatio * 0.17) * 55.0, 2.0));
@@ -649,6 +657,157 @@ export class PixelWorld {
     this.windowSill.position.z = 0.03
     this.windowSillHi.position.z = 0.035
     this.baseboard.position.z = 0.025
+  }
+
+  // ==========================================================================
+  // 3B. TAILORED MATTE-BLACK ARCHITECTURAL WINDOW CURTAINS
+  //     Slightly parted at the top of the page, gliding smoothly open as you
+  //     scroll down to reveal the full panoramic Aegean view & sunset light!
+  // ==========================================================================
+  _buildWindowCurtains() {
+    this.curtainGroup = new THREE.Group()
+    this.curtainGroup.position.z = -1.92
+    this.scene.add(this.curtainGroup)
+
+    // Sleek architectural matte-black ceiling/wall curtain track + subtle brushed highlight + end caps
+    const rodMat = new THREE.MeshBasicMaterial({ color: 0x090b10 })
+    const rodHiMat = new THREE.MeshBasicMaterial({ color: 0x2a3040, transparent: true, opacity: 0.75 })
+    const capMat = new THREE.MeshBasicMaterial({ color: 0x171b24 })
+
+    this.curtainRod = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.015), rodMat)
+    this.curtainRodHi = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.003), rodHiMat)
+    this.curtainCapL = new THREE.Mesh(new THREE.PlaneGeometry(0.018, 0.022), capMat)
+    this.curtainCapR = new THREE.Mesh(new THREE.PlaneGeometry(0.018, 0.022), capMat)
+    this.curtainRod.position.z = 0.02
+    this.curtainRodHi.position.z = 0.025
+    this.curtainCapL.position.z = 0.026
+    this.curtainCapR.position.z = 0.026
+    this.curtainGroup.add(this.curtainRod, this.curtainRodHi, this.curtainCapL, this.curtainCapR)
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uOpen: { value: 0.0 },
+        uSway: { value: 0.0 },
+        uRetro: { value: 0.0 },
+        uSunEdge: { value: new THREE.Color(THEMES[0].sunEdge) },
+        uSunCore: { value: new THREE.Color(THEMES[0].sunCore) },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        uniform float uTime;
+        uniform float uOpen;
+        uniform float uSway;
+        uniform float uRetro;
+        uniform vec3 uSunEdge;
+        uniform vec3 uSunCore;
+
+        vec4 renderPanel(vec2 uv, float edge, float sideSign) {
+          // sideSign: +1.0 for left panel (fabric covers uv.x <= edge), -1.0 for right panel (uv.x >= edge)
+          float y = uv.y;
+          float drop = 1.0 - y;
+
+          // Subtle natural linen hang curve + soft Aegean breeze + smooth scroll inertia
+          float breeze = sin(uTime * 0.85 + y * 2.4 + sideSign * 1.1) * 0.0028 * drop;
+          float inertia = uSway * 0.036 * sideSign * pow(drop, 1.45);
+          float drapeCurve = -sin(y * 3.14159) * 0.0065 * sideSign * (1.0 - uOpen * 0.45);
+          float dynEdge = edge + breeze + inertia + drapeCurve;
+
+          // Positive inside the curtain panel, negative outside (open window gap)
+          float signedDist = (dynEdge - uv.x) * sideSign;
+          float panelWidth = max(0.035, sideSign > 0.0 ? dynEdge : (1.0 - dynEdge));
+
+          // Soft cast shadow falling onto the glass & sill just outside the curtain edge
+          if (signedDist < 0.0) {
+            float outside = -signedDist;
+            float sh = exp(-outside * 68.0) * 0.46;
+            // Subtle shadow feather near top rod
+            sh *= smoothstep(1.0, 0.96, y);
+            return vec4(vec3(0.015, 0.018, 0.028), sh);
+          }
+
+          // Smooth anti-aliased inner fabric hem
+          float edgeAlpha = smoothstep(0.0, 0.0022, signedDist);
+
+          // Normalized fabric coordinate p in [0, 1] from outer edge (0) to inner edge (1):
+          // Keeps the same tailored pleats attached to the cloth and compresses them naturally as it opens!
+          float p = clamp((panelWidth - signedDist) / panelWidth, 0.0, 1.0);
+
+          // Tailored ripple-fold vertical pleats (7.5 primary deep folds per panel)
+          float pleatPhase = p * 7.5 * 6.283185 + 0.85 + sin(y * 2.1 + uTime * 0.45) * 0.14 * drop;
+          float fold = sin(pleatPhase);
+          float foldNormal = cos(pleatPhase); // +1 facing center window, -1 facing outer wall
+          float subFold = sin(p * 15.0 * 6.283185 + y * 1.8) * 0.16;
+
+          // Deep matte-black tailored linen / heavy blackout velvet palette
+          vec3 blackDeep  = vec3(0.016, 0.018, 0.024);
+          vec3 blackMid   = vec3(0.044, 0.048, 0.060);
+          vec3 blackCrest = vec3(0.088, 0.094, 0.112);
+
+          float crest = clamp(0.5 + 0.5 * (fold * 0.86 + subFold), 0.0, 1.0);
+          vec3 col = mix(blackDeep, blackMid, smoothstep(0.08, 0.68, crest));
+          col = mix(col, blackCrest, smoothstep(0.62, 1.0, crest) * 0.62);
+
+          // Directional Aegean dusk light grazing the center-facing side of each fold (symmetrical on L & R)
+          float facingSun = clamp(-foldNormal, 0.0, 1.0);
+          float nearWindowGap = smoothstep(0.15, 1.0, p);
+          float sunHeightBand = exp(-pow((y - 0.34) / 0.42, 2.0));
+          col += mix(uSunEdge, vec3(0.75, 0.72, 0.78), 0.45) * facingSun * nearWindowGap * (0.045 + 0.065 * sunHeightBand);
+
+          // Crisp warm Aegean sunset rim-light kissing the inner vertical drape edge
+          float innerRim = exp(-signedDist * 85.0);
+          col += mix(uSunEdge, uSunCore, 0.35) * innerRim * (0.14 + 0.22 * sunHeightBand);
+
+          // Subtle fine matte woven textile micro-grain
+          float weave = sin(uv.x * 780.0) * sin(uv.y * 520.0) * 0.0055;
+          col += weave * (0.5 + 0.5 * crest);
+
+          // Subtle pinch-pleat heading folds & top track shadow
+          float topShade = 0.58 + 0.42 * smoothstep(1.0, 0.92, y);
+          float topPinch = 1.0 + sin(pleatPhase) * 0.14 * smoothstep(0.88, 0.99, y);
+          col *= topShade * topPinch;
+
+          // Soft ambient occlusion at the bottom hem kissing the walnut floor/baseboard
+          col *= (0.72 + 0.28 * smoothstep(0.0, 0.075, y));
+
+          return vec4(col, edgeAlpha);
+        }
+
+        void main() {
+          vec2 res = vec2(260.0, 160.0);
+          vec2 uv = uRetro > 0.5 ? (floor(vUv * res) + 0.5) / res : vUv;
+
+          // Slightly parted at top (37% each side => 26% center sunset gap);
+          // smoothly glides open as you scroll down (6.8% slim tailored side stacks => 86.4% full panorama!)
+          float leftEdge = mix(0.37, 0.068, uOpen);
+          float rightEdge = 1.0 - leftEdge;
+
+          vec4 L = renderPanel(uv, leftEdge, 1.0);
+          vec4 R = renderPanel(uv, rightEdge, -1.0);
+
+          // Composite left and right panels (they never overlap, only shadows can softly meet)
+          float outA = max(L.a, R.a);
+          if (outA < 0.004) discard;
+          vec3 outCol = L.a >= R.a ? L.rgb : R.rgb;
+
+          gl_FragColor = vec4(outCol, outA);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+    })
+
+    this.curtainMat = mat
+    this.curtainMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat)
+    this.curtainMesh.position.z = 0.0
+    this.curtainGroup.add(this.curtainMesh)
   }
 
   // ==========================================================================
@@ -816,6 +975,26 @@ export class PixelWorld {
     this.windowSillHi.position.set(0, SILL_Y + 0.004, 0.035)
     this.baseboard.scale.set(aspect * 2.2, 1, 1)
     this.baseboard.position.set(0, FLOOR_Y + 0.015, 0.025)
+
+    // Floor-to-ceiling matte-black architectural curtains framed cleanly over the window aperture
+    if (this.curtainMesh) {
+      const curtainW = winW + 0.10
+      const curtainTopY = WIN_TOP_Y + 0.028
+      const curtainBottomY = FLOOR_Y + 0.004
+      const curtainH = curtainTopY - curtainBottomY
+      const curtainCenterY = (curtainTopY + curtainBottomY) / 2
+
+      this.curtainMesh.scale.set(curtainW, curtainH, 1)
+      this.curtainMesh.position.set(0, curtainCenterY, 0)
+
+      const rodW = curtainW + 0.04
+      this.curtainRod.scale.set(rodW, 1, 1)
+      this.curtainRod.position.set(0, curtainTopY + 0.004, 0.02)
+      this.curtainRodHi.scale.set(rodW, 1, 1)
+      this.curtainRodHi.position.set(0, curtainTopY + 0.008, 0.025)
+      this.curtainCapL.position.set(-rodW / 2 - 0.006, curtainTopY + 0.004, 0.026)
+      this.curtainCapR.position.set(rodW / 2 + 0.006, curtainTopY + 0.004, 0.026)
+    }
 
     // Center each framed gallery print cleanly on the left & right studio walls!
     const maxFrameW = Math.max(0.14, wallWidth * 0.68)
@@ -995,13 +1174,18 @@ export class PixelWorld {
 
   getBearAnchors() {
     const t = this.clock.elapsedTime
+    const curtainSpanHalf = (this.winHalfW || 0.92) + 0.05
+    const leftEdgeFrac = 0.37 + (0.068 - 0.37) * this.curtainOpen
+    const visibleHalfW = curtainSpanHalf * Math.max(0, 1 - 2 * leftEdgeFrac)
     return this.bears.map((bear) => {
       const bobY = bear.alive ? Math.sin(t * 1.5 + bear.bobPhase) * 0.012 : 0
+      // Keep Radiohead bears gracefully occluded behind the black curtains until you scroll them open
+      const reveal = Math.max(0, Math.min(1, (visibleHalfW - Math.abs(bear.x) + 0.05) / 0.14))
       return {
         ...this._projectToScreen(bear.x, bear.y + bobY),
-        opacity: bear.opacity,
+        opacity: bear.opacity * reveal,
         scale: bear.scale,
-        alive: bear.alive,
+        alive: bear.alive && reveal > 0.35,
       }
     })
   }
@@ -1231,10 +1415,27 @@ export class PixelWorld {
     vu.uSeaDeep.value.copy(this._curSeaDeep)
     vu.uSeaLit.value.copy(this._curSeaLit)
 
-    // Update hardwood studio floor sunlight pool
+    // Smoothly open matte-black window curtains as user scrolls down (slightly open at Hero -> fully open by Career/Stack)
+    const rawOpen = Math.min(1, Math.max(0, this.progress / 0.28))
+    const targetOpen = rawOpen * rawOpen * (3 - 2 * rawOpen)
+    const prevOpen = this.curtainOpen
+    this.curtainOpen += (targetOpen - this.curtainOpen) * Math.min(1, dt * 4.5)
+    const openVel = (this.curtainOpen - prevOpen) / Math.max(0.008, dt)
+    this.curtainSway += (Math.max(-1, Math.min(1, openVel * 0.45)) - this.curtainSway) * Math.min(1, dt * 6.0)
+
+    if (this.curtainMat) {
+      this.curtainMat.uniforms.uTime.value = t
+      this.curtainMat.uniforms.uOpen.value = this.curtainOpen
+      this.curtainMat.uniforms.uSway.value = this.curtainSway
+      this.curtainMat.uniforms.uSunEdge.value.copy(this._curSunEdge)
+      this.curtainMat.uniforms.uSunCore.value.copy(this._curSunCore)
+    }
+
+    // Update hardwood studio floor sunlight pool (widens dynamically as curtains open!)
     this.floorMat.uniforms.uTime.value = t
     this.floorMat.uniforms.uAccent.value.copy(this._curAccent)
     this.floorMat.uniforms.uSunEdge.value.copy(this._curSunEdge)
+    this.floorMat.uniforms.uCurtainOpen.value = this.curtainOpen
 
     // Subtle ambient wall color & window reveal bounce
     this.wallMat.color.copy(this._curWall)
