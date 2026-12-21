@@ -204,6 +204,8 @@ export class PixelWorld {
     this._beatColorPhase = 0
     this._beatPaletteColor = new THREE.Color(THEMES[0].sunEdge)
     this._targetBeatColor = new THREE.Color(THEMES[0].sunEdge)
+    this._beatPaletteColor2 = new THREE.Color(THEMES[0].accent)
+    this._targetBeatColor2 = new THREE.Color(THEMES[0].accent)
     this._tmpBeatHarmonic = new THREE.Color()
 
     this.pointer = { x: 0, y: 0 }
@@ -308,8 +310,10 @@ export class PixelWorld {
         uSunEdge: { value: new THREE.Color(THEMES[0].sunEdge) },
         uSeaDeep: { value: new THREE.Color(THEMES[0].seaDeep) },
         uSeaLit: { value: new THREE.Color(THEMES[0].seaLit) },
+        uAccent: { value: new THREE.Color(THEMES[0].accent) },
         uSunBeat: { value: 0.0 },
         uBeatColor: { value: new THREE.Color(THEMES[0].sunEdge) },
+        uBeatColor2: { value: new THREE.Color(THEMES[0].accent) },
         uBeatPhase: { value: 0.0 },
       },
       vertexShader: `
@@ -332,8 +336,10 @@ export class PixelWorld {
         uniform vec3 uSunEdge;
         uniform vec3 uSeaDeep;
         uniform vec3 uSeaLit;
+        uniform vec3 uAccent;
         uniform float uSunBeat;
         uniform vec3 uBeatColor;
+        uniform vec3 uBeatColor2;
         uniform float uBeatPhase;
 
         float hash(vec2 p) {
@@ -396,34 +402,128 @@ export class PixelWorld {
           vec3 col;
 
           if (uv.y >= horizon) {
-            // === SERENE AEGEAN TWILIGHT SKY ===
+            // === SERENE COSMIC AEGEAN TWILIGHT SKY ===
             float h = clamp((uv.y - horizon) / (1.0 - horizon), 0.0, 1.0);
+            float breath = 0.16 + uSunBeat * 0.84; // smooth organic sky-breathing floor + strong beat swell
+
             col = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.45, h));
             col = mix(col, uSkyTop, smoothstep(0.40, 1.0, h));
 
+            // 1. FLOWING BEAT-REACTIVE COSMIC NEBULA & AURORA RIBBONS (palette-connected, breathing in & out!)
+            vec2 aUv = vec2(uv.x * uAspect, h);
+            float warp1 = fbm(vec2(aUv.x * 1.45 + uTime * 0.022 + px * 1.5, h * 2.2 - uBeatPhase * 0.12));
+            float warp2 = fbm(vec2(aUv.x * 2.35 - uTime * 0.018, h * 3.1 + warp1 * 1.4));
+
+            // Two lush undulating aurora curtains sweeping across the upper twilight sky
+            float ribbon1Y = 0.54 + 0.18 * sin(aUv.x * 1.9 + uTime * 0.14 + warp1 * 3.2);
+            float ribbon1 = exp(-pow((h - ribbon1Y) / (0.19 + uSunBeat * 0.07), 2.0)) * (0.45 + 0.55 * warp2);
+            float ribbon2Y = 0.72 + 0.14 * cos(aUv.x * 2.5 - uTime * 0.11 + warp2 * 2.8);
+            float ribbon2 = exp(-pow((h - ribbon2Y) / (0.16 + uSunBeat * 0.06), 2.0)) * (0.42 + 0.58 * warp1);
+
+            // Soft vertical aurora shimmer striations pulsing rhythmically with the beat
+            float curtainRays = 0.58 + 0.42 * sin(aUv.x * 11.0 + warp1 * 5.0 - uBeatPhase * 2.2);
+            float skyFade = smoothstep(0.08, 0.36, h) * smoothstep(1.04, 0.72, h);
+
+            // Rich harmonious palette blends shifting gracefully on every beat
+            vec3 auroraColA = mix(uBeatColor, uSunEdge, 0.32);
+            vec3 auroraColB = mix(uBeatColor2, uAccent, 0.38);
+            float pulseA = 0.24 + uSunBeat * 0.48 * (0.65 + 0.35 * sin(uBeatPhase * 3.14159));
+            float pulseB = 0.20 + uSunBeat * 0.44 * (0.65 + 0.35 * cos(uBeatPhase * 3.14159));
+
+            col += auroraColA * ribbon1 * curtainRays * skyFade * pulseA;
+            col += auroraColB * ribbon2 * (1.15 - curtainRays * 0.45) * skyFade * pulseB;
+
+            // Subtle deep cosmic stardust nebula wash behind the stars
+            float neb = smoothstep(0.32, 0.82, fbm(vec2(aUv.x * 2.1 - uTime * 0.01, h * 2.8 + 3.4)));
+            col += mix(auroraColB, uSkyHorizon, 0.45) * neb * smoothstep(0.18, 0.78, h) * (0.10 + uSunBeat * 0.18);
+
+            // 2. VOLUMETRIC BEAT-PULSING SOLAR GOD-RAYS fanning upward from the glowing sunset sun
+            float rayAng = atan(sunDelta.y, sunDelta.x);
+            float rayPattern = pow(0.5 + 0.5 * sin(rayAng * 9.0 + uTime * 0.18 + warp1 * 1.4), 2.4) * 0.65
+                             + pow(0.5 + 0.5 * sin(rayAng * 15.0 - uTime * 0.12), 3.0) * 0.35;
+            float rayAtten = exp(-sunDist * 1.65) * smoothstep(-0.08, 0.18, sunDelta.y);
+            col += mix(uSunCore, uBeatColor, 0.48) * rayPattern * rayAtten * (0.09 + uSunBeat * 0.24);
+
             // Warm solar atmospheric glow (breathes & shifts gently across palette-connected harmonics on each beat!)
-            float beatHalo = 1.0 + uSunBeat * 0.56;
-            float mie = (exp(-sunDist * (2.5 - uSunBeat * 0.42)) * 0.42 + exp(-sunDist * 7.0) * 0.34) * beatHalo;
-            vec3 beatTint = mix(mix(uSunEdge, uSunCore, 0.35), uBeatColor, 0.28 + uSunBeat * 0.26);
+            float beatHalo = 1.0 + uSunBeat * 0.62;
+            float mie = (exp(-sunDist * (2.4 - uSunBeat * 0.45)) * 0.44 + exp(-sunDist * 6.8) * 0.36) * beatHalo;
+            vec3 beatTint = mix(mix(uSunEdge, uSunCore, 0.35), uBeatColor, 0.30 + uSunBeat * 0.28);
             col += beatTint * mie;
 
-            // Subtle radial atmospheric light ring drifting gracefully outward from the sun on each beat
-            float ringWave = exp(-pow((sunDist - (0.21 + fract(uBeatPhase) * 0.46)) / 0.095, 2.0));
-            col += mix(uBeatColor, uSunCore, 0.35) * ringWave * uSunBeat * 0.14 * smoothstep(0.0, 0.18, h);
+            // Subtle radial atmospheric light wave expanding gracefully outward from the sun on each beat
+            float ringWave = exp(-pow((sunDist - (0.21 + fract(uBeatPhase) * 0.58)) / 0.105, 2.0));
+            col += mix(uBeatColor, uSunCore, 0.35) * ringWave * uSunBeat * 0.18 * smoothstep(0.0, 0.16, h);
 
-            // Gentle drifting Mediterranean dusk clouds catching subtle harmonic beat tint
+            // Gentle drifting Mediterranean dusk clouds catching harmonic sky & aurora glow
             vec2 cuv = vec2(uv.x * 3.8 + uTime * 0.008 + px, uv.y * 5.2);
             float cl = fbm(cuv);
             float cloudBand = smoothstep(0.46, 0.78, cl) * smoothstep(0.04, 0.25, h) * smoothstep(0.92, 0.45, h);
-            vec3 cloudCol = mix(uSkyHorizon * 1.15, mix(uSunCore, uBeatColor, 0.35), exp(-sunDist * 2.2) * (0.6 + uSunBeat * 0.32));
+            vec3 cloudCol = mix(uSkyHorizon * 1.15, mix(uSunCore, uBeatColor, 0.42), exp(-sunDist * 2.1) * (0.62 + uSunBeat * 0.36));
             col = mix(col, cloudCol, cloudBand * 0.26);
 
-            // Quiet stars emerging high in the upper twilight sky
-            vec2 starGrid = floor(uv * vec2(170.0, 100.0));
-            float starRnd = hash(starGrid);
-            if (starRnd > 0.992 && h > 0.38) {
-              float tw = 0.45 + 0.55 * sin(uTime * (1.2 + fract(starRnd * 91.0) * 2.0) + starRnd * 50.0);
-              col += vec3(0.92, 0.96, 1.0) * tw * smoothstep(0.38, 0.78, h) * 0.75;
+            // 3. TRUE CIRCULAR MULTI-LAYER TWINKLING STARFIELD (ZERO blocky square rectangles!)
+            if (h > 0.20) {
+              float starSkyMask = smoothstep(0.20, 0.62, h);
+
+              // Layer A: Crisp bright hero stars with soft radial halo + subtle 4-point star glint
+              vec2 g1 = vec2(uv.x * uAspect * 18.0, uv.y * 18.0);
+              vec2 id1 = floor(g1);
+              vec2 f1 = fract(g1) - 0.5;
+              float r1 = hash(id1);
+              if (r1 > 0.78) {
+                vec2 off1 = (vec2(hash(id1 + 13.7), hash(id1 + 41.3)) - 0.5) * 0.62;
+                vec2 d1 = f1 - off1;
+                float dist1 = length(d1);
+                float core1 = exp(-dist1 * dist1 * 185.0);
+                float halo1 = exp(-dist1 * 11.0) * 0.26;
+                // Delicate 4-point diffraction cross on the brightest stars
+                float cross1 = (exp(-abs(d1.x) * 44.0) * exp(-abs(d1.y) * 9.0) + exp(-abs(d1.y) * 44.0) * exp(-abs(d1.x) * 9.0)) * 0.24 * smoothstep(0.88, 0.99, r1);
+                float tw1 = 0.52 + 0.48 * sin(uTime * (1.4 + fract(r1 * 43.0) * 2.2) + r1 * 62.0);
+                float beatSpark = 0.78 + breath * 0.55 * (0.5 + 0.5 * sin(uBeatPhase * 6.283 + r1 * 18.0));
+                vec3 sCol1 = mix(vec3(0.96, 0.97, 1.0), mix(uSunCore, uBeatColor2, fract(r1 * 17.0)), 0.42);
+                col += sCol1 * (core1 + halo1 + cross1) * tw1 * beatSpark * starSkyMask * 0.92;
+              }
+
+              // Layer B: Fine distant pinprick stardust breathing gently in the deep night sky
+              vec2 g2 = vec2(uv.x * uAspect * 36.0, uv.y * 36.0);
+              vec2 id2 = floor(g2);
+              vec2 f2 = fract(g2) - 0.5;
+              float r2 = hash(id2 + 97.1);
+              if (r2 > 0.74) {
+                vec2 off2 = (vec2(hash(id2 + 29.4), hash(id2 + 73.8)) - 0.5) * 0.66;
+                float dist2 = length(f2 - off2);
+                float dot2 = exp(-dist2 * dist2 * 260.0);
+                float tw2 = 0.45 + 0.55 * sin(uTime * (1.8 + fract(r2 * 57.0) * 2.5) + r2 * 90.0);
+                vec3 sCol2 = mix(vec3(0.90, 0.94, 1.0), uBeatColor, 0.35);
+                col += sCol2 * dot2 * tw2 * (0.55 + uSunBeat * 0.45) * starSkyMask * 0.52;
+              }
+
+              // 4. DREAMLIKE SLOW-MO RAINING STARS gliding gracefully down through the Aegean twilight sky!
+              // 6 staggered sparse streams with pinpoint luminous star heads + soft fading stardust tails
+              vec2 rainDir = normalize(vec2(-0.24, -0.97)); // gentle slow-mo diagonal celestial drift
+              vec2 rainPerp = vec2(-rainDir.y, rainDir.x);
+              for (int k = 0; k < 6; k++) {
+                float fk = float(k);
+                float speed = 0.055 + 0.016 * fract(fk * 0.618 + 0.2); // silky slow-to-mid motion!
+                float prog = fract(uTime * speed + fk * 0.173 + 0.09);
+                float cycleId = floor(uTime * speed + fk * 0.173 + 0.09);
+                // Fresh horizontal lane per cycle across the panoramic sky
+                float startX = 0.10 + 0.82 * hash(vec2(fk * 17.3, cycleId * 31.7));
+                float startY = 0.99;
+                vec2 head = vec2(startX, startY) + rainDir * (prog * 0.88);
+                vec2 rel = (uv - head) * vec2(uAspect, 1.0);
+                float along = dot(rel, -rainDir);
+                float perp = abs(dot(rel, rainPerp));
+                // Slender fading stardust tail + crisp round star head
+                float tailLen = 0.075 + uSunBeat * 0.045;
+                float tail = smoothstep(0.0, 0.005, along) * exp(-along / tailLen);
+                float headGlow = exp(-length(rel) * 165.0) * 1.35 + exp(-length(rel) * 48.0) * 0.25;
+                float streak = exp(-perp * 320.0) * tail * 0.68 + headGlow;
+                // Soft entry/exit fade so stars melt seamlessly into horizon mist
+                float lifeFade = smoothstep(0.0, 0.10, prog) * smoothstep(0.95, 0.58, prog);
+                vec3 rCol = mix(uSunCore, mix(uBeatColor, uBeatColor2, fract(fk * 0.5)), 0.36);
+                col += rCol * streak * lifeFade * (0.48 + uSunBeat * 0.42) * starSkyMask;
+              }
             }
 
             // === GLOWING RETRO-CUT SUN (beat-reactive radiance & subtle corona swell!) ===
@@ -479,13 +579,16 @@ export class PixelWorld {
             // Gentle moonlight/skyline highlight on wave crests
             water += uSeaLit * smoothstep(0.35, 0.95, ripple) * 0.16 * (1.0 - seaDepth * 0.4);
 
-            // Shimmering golden sunset path across the calm Aegean water (harmonics shift gently with each beat!)
-            float spread = mix(0.055, 0.24, pow(seaDepth, 0.75)) * (1.0 + uSunBeat * 0.16);
+            // Shimmering golden sunset path + subtle cosmic aurora mirror across the calm Aegean water!
+            float spread = mix(0.055, 0.24, pow(seaDepth, 0.75)) * (1.0 + uSunBeat * 0.18);
             float reflCenter = 0.5 + px * 0.6 + ripple * 0.012 * seaDepth;
             float sunPath = exp(-pow((uv.x - reflCenter) / spread, 2.0));
             float sparkle = smoothstep(-0.1, 0.72, ripple + 0.18 * (1.0 - seaDepth));
-            vec3 reflCol = mix(mix(uSunEdge, uSunCore, 0.45 + 0.35 * (1.0 - seaDepth)), uBeatColor, 0.22 + uSunBeat * 0.22);
-            water += reflCol * sunPath * (0.28 + sparkle * 0.68) * (1.0 + uSunBeat * 0.44) * smoothstep(0.0, 0.04, seaDepth);
+            vec3 reflCol = mix(mix(uSunEdge, uSunCore, 0.45 + 0.35 * (1.0 - seaDepth)), uBeatColor, 0.25 + uSunBeat * 0.24);
+            water += reflCol * sunPath * (0.28 + sparkle * 0.68) * (1.0 + uSunBeat * 0.48) * smoothstep(0.0, 0.04, seaDepth);
+            // Soft broad night-aurora reflection shimmering gently on the outer dark sea
+            float auroraWater = (0.5 + 0.5 * sin(uv.x * 5.0 + uTime * 0.3 + ripple * 0.6)) * (1.0 - seaDepth * 0.55);
+            water += uBeatColor2 * auroraWater * (0.04 + uSunBeat * 0.09) * smoothstep(0.0, 0.18, seaDepth);
 
             // Subtle island reflection darkening near left/right edges
             float islH = islandHeight(uv.x);
@@ -1664,22 +1767,27 @@ export class PixelWorld {
     }
     this._beatColorPhase += dt * (0.22 + this.sunBeat * 0.95)
 
-    // Derive 4 restrained, cohesive ambient lighting harmonics directly from the active CV level's palette!
+    // Derive 4 restrained, cohesive dual-harmonic ambient lighting pairs directly from the active CV level's palette!
     const pat = this._beatStep
     if (pat === 0) {
-      // Solar warm amber-gold
+      // Solar warm amber-gold + Aegean sea-glass dusk
       this._targetBeatColor.copy(this._curSunEdge).lerp(this._curSunCore, 0.28)
+      this._targetBeatColor2.copy(this._curAccent).lerp(this._curSeaLit, 0.35)
     } else if (pat === 1) {
-      // Cycladic horizon dusk blush
+      // Cycladic horizon rose-terracotta + deep twilight indigo
       this._targetBeatColor.copy(this._curSkyHor).lerp(this._curSunEdge, 0.55)
+      this._targetBeatColor2.copy(this._curSkyMid).lerp(this._curAccent, 0.52)
     } else if (pat === 2) {
-      // Aegean palette accent & sea-glass shimmer
-      this._targetBeatColor.copy(this._curAccent).lerp(this._curSeaLit, 0.25)
+      // Aegean palette accent shimmer + warm golden horizon
+      this._targetBeatColor.copy(this._curAccent).lerp(this._curSunCore, 0.22)
+      this._targetBeatColor2.copy(this._curSunEdge).lerp(this._curSkyHor, 0.42)
     } else {
-      // Velvet twilight amber-accent blend
+      // Velvet twilight amber-accent blend + luminous horizon mist
       this._targetBeatColor.copy(this._curSunEdge).lerp(this._curAccent, 0.52)
+      this._targetBeatColor2.copy(this._curSkyHor).lerp(this._curSunCore, 0.3)
     }
-    this._beatPaletteColor.lerp(this._targetBeatColor, Math.min(1, dt * 2.4))
+    this._beatPaletteColor.lerp(this._targetBeatColor, Math.min(1, dt * 2.5))
+    this._beatPaletteColor2.lerp(this._targetBeatColor2, Math.min(1, dt * 2.1))
 
     // Update Aegean panoramic window shader
     const vu = this.vistaMat.uniforms
@@ -1692,8 +1800,10 @@ export class PixelWorld {
     vu.uSunEdge.value.copy(this._curSunEdge)
     vu.uSeaDeep.value.copy(this._curSeaDeep)
     vu.uSeaLit.value.copy(this._curSeaLit)
+    vu.uAccent.value.copy(this._curAccent)
     vu.uSunBeat.value = this.sunBeat
     vu.uBeatColor.value.copy(this._beatPaletteColor)
+    vu.uBeatColor2.value.copy(this._beatPaletteColor2)
     vu.uBeatPhase.value = this._beatColorPhase
 
     // Smoothly open matte-black window curtains as user scrolls down (or forced wide open during nuke Easter egg!)
