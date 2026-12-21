@@ -316,6 +316,7 @@ let redBtnHoverActive = false
 function clearRedButtonHover(restoreMusic = true) {
   if (!redBtnHoverActive) return
   redBtnHoverActive = false
+  stage3d.setRedButtonHover(false)
   stageTooltip?.classList.remove('visible')
   ;[speechBubble, dogSpeechBubble, catSpeechBubble].forEach((b) => {
     if (!b) return
@@ -371,6 +372,7 @@ if (deskRedBtn) {
     ensureNukeSequence()
     closePetDocks()
     redBtnHoverActive = true
+    stage3d.setRedButtonHover(true)
     propSpeechLockUntil = performance.now() + 60000
     if (stageTooltip) {
       stageTooltip.textContent = '♪ GALVANIZE — PUSH THE BUTTON'

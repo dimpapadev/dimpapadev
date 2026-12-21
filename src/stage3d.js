@@ -84,6 +84,7 @@ const CINEMAGRAPH_FRAG = `
   uniform float uWalkSpeed;   // dog walking intensity 0..1
   uniform float uIsSitting;   // dog sitting/begging pose 0..1
   uniform float uHover;
+  uniform float uRedBtnHover; // subtle crimson studio glow on photographed desk red button
   uniform float uIsReflection;
 
   varying vec2 vUv;
@@ -208,6 +209,14 @@ const CINEMAGRAPH_FRAG = `
                     * smoothstep(0.71, 0.77, uv.y) * smoothstep(0.94, 0.88, uv.y);
       float crtScan = 0.92 + 0.08 * sin(uv.y * 180.0 - uTime * 5.0);
       col += vec3(0.45, 0.85, 0.72) * crtMask * (0.08 + uActivity * 0.18 + uHover * 0.12) * crtScan;
+
+      // Subtle living studio glow directly on the photographed physical crimson desk button (u=0.342, v=0.546)
+      vec2 btnDelta = (uv - vec2(0.3424, 0.5458)) * vec2(1.0, 1.35);
+      float btnDist = length(btnDelta);
+      float btnCore = exp(-btnDist * 42.0);
+      float btnDeskHalo = exp(-btnDist * 16.0);
+      float btnPulse = 0.10 + 0.06 * sin(uTime * 2.2) + uRedBtnHover * 0.34;
+      col += vec3(1.0, 0.24, 0.22) * (btnCore * btnPulse + btnDeskHalo * (0.04 + uRedBtnHover * 0.16));
     } else if (uMode == 1) {
       vec2 discCenter = vec2(0.45, 0.61);
       vec2 d = (uv - discCenter) * vec2(1.0, 2.8);
@@ -248,6 +257,7 @@ export class ForegroundStage {
     this.devWaveTimer = 0
     this.dogExcitedTimer = 0
     this.hoveredProp = null
+    this.redBtnHovered = false
 
     this.accentColor = new THREE.Color(0xd99b66)
     this.targetAccent = new THREE.Color(0xd99b66)
@@ -312,6 +322,7 @@ export class ForegroundStage {
       uWalkSpeed: { value: mode === 2 ? 1 : 0 },
       uIsSitting: { value: 0 },
       uHover: { value: 0 },
+      uRedBtnHover: { value: 0 },
       uIsReflection: { value: 0 },
     }
 
@@ -605,6 +616,10 @@ export class ForegroundStage {
     this.audioPlaying = !!playing
   }
 
+  setRedButtonHover(hovered) {
+    this.redBtnHovered = !!hovered
+  }
+
   triggerDevWave() {
     this.devWaveTimer = 2.4
   }
@@ -676,8 +691,8 @@ export class ForegroundStage {
   getRedButtonScreen() {
     const p = this.props.dev
     if (!p) return null
-    // Seated squarely inboard on the open walnut tabletop in front of the monitor (never near the desk edge)
-    return this._worldToScreen(p.group.position.x - p.w * 0.205, p.group.position.y + p.h * 0.492)
+    // Exact center of the photographed physical crimson desk button box in dev-studio.webp
+    return this._worldToScreen(p.group.position.x - p.w * 0.158, p.group.position.y + p.h * 0.536)
   }
 
   getDogHeadScreen() {
@@ -844,6 +859,8 @@ export class ForegroundStage {
     dev.group.position.set(dev.baseX + px, dev.baseY + py, dev.group.position.z)
     const devAct = this.gesture || this.devWaveTimer > 0 ? 1 : this.audioPlaying ? 0.55 : 0
     dev.uniforms.uActivity.value += (devAct - dev.uniforms.uActivity.value) * Math.min(1, dt * 5)
+    const targetBtnHover = this.redBtnHovered ? 1 : 0
+    dev.uniforms.uRedBtnHover.value += (targetBtnHover - dev.uniforms.uRedBtnHover.value) * Math.min(1, dt * 9)
 
     if (this.devMonitorHalo) {
       this.devMonitorHalo.material.color.copy(this.accentColor).lerp(this._tmpMonitorTint, 0.55)
