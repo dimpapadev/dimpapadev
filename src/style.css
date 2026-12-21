@@ -2839,8 +2839,8 @@ body.audio-on .vinyl-eq {
   left: 0;
   top: 0;
   z-index: 12;
-  width: 28px;
-  height: 22px;
+  width: 46px;
+  height: 36px;
   padding: 0;
   margin: 0;
   border: none;
@@ -2859,38 +2859,56 @@ body.audio-on .vinyl-eq {
 .desk-red-btn .red-btn-base {
   position: absolute;
   left: 50%;
-  bottom: 1px;
-  width: 24px;
-  height: 10px;
+  bottom: 2px;
+  width: 40px;
+  height: 16px;
   transform: translateX(-50%);
   border-radius: 50%;
-  background: linear-gradient(180deg, #2d323e 0%, #101319 100%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.85), 0 0 12px rgba(235, 38, 38, 0.42);
+  background: linear-gradient(180deg, #353b4a 0%, #101319 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.88), 0 0 18px rgba(235, 38, 38, 0.5);
 }
 
 .desk-red-btn .red-btn-dome {
   position: absolute;
   left: 50%;
-  bottom: 4px;
-  width: 18px;
-  height: 12px;
+  bottom: 6px;
+  width: 31px;
+  height: 21px;
   transform: translateX(-50%);
   border-radius: 50% 50% 44% 44% / 64% 64% 36% 36%;
-  background: radial-gradient(circle at 36% 28%, #ff8a80 0%, #e62323 44%, #8c0c12 100%);
-  border: 1px solid rgba(255, 160, 150, 0.45);
-  box-shadow: 0 0 14px rgba(242, 42, 42, 0.65), inset 0 2px 3px rgba(255, 220, 220, 0.45);
+  background: radial-gradient(circle at 34% 26%, #ff9b92 0%, #eb2323 42%, #860a10 100%);
+  border: 1.5px solid rgba(255, 175, 165, 0.52);
+  box-shadow: 0 0 18px rgba(242, 42, 42, 0.72), inset 0 3px 5px rgba(255, 228, 228, 0.5);
   transition: height 0.08s ease, box-shadow 0.2s ease, filter 0.2s ease;
-  animation: red-btn-pulse 2.6s ease-in-out infinite;
+  animation: red-btn-pulse 2.2s ease-in-out infinite;
 }
 
 .desk-red-btn:hover .red-btn-dome {
-  filter: brightness(1.18);
-  box-shadow: 0 0 20px rgba(255, 58, 58, 0.92), inset 0 2px 4px rgba(255, 230, 230, 0.6);
+  filter: brightness(1.22);
+  box-shadow: 0 0 28px rgba(255, 58, 58, 0.98), inset 0 3px 6px rgba(255, 236, 236, 0.68);
 }
 
 .desk-red-btn:active .red-btn-dome {
-  height: 8px;
+  height: 13px;
+}
+
+/* Synchronized Chemical Brothers "Galvanize" hover chant across dev, dog & cat speech bubbles */
+.speech-bubble.galvanize-chant {
+  white-space: pre-line;
+  text-align: left;
+  max-width: 290px;
+  font-size: 7.6px;
+  line-height: 1.75;
+  padding: 11px 14px;
+  color: #fff6f2;
+  border-color: #ff4f4f;
+  background: rgba(16, 10, 18, 0.94);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7), 0 0 24px rgba(255, 68, 68, 0.42), 3px 3px 0 rgba(0, 0, 0, 0.9);
+}
+
+.speech-bubble.galvanize-chant::after {
+  border-top-color: #ff4f4f;
 }
 
 @keyframes red-btn-pulse {

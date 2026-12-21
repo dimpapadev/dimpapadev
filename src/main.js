@@ -300,11 +300,36 @@ stageHotspots.forEach((btn) => {
 
 // Glossy Red Emergency Button on the programmer's walnut desk ("DO NOT PRESS")
 const deskRedBtn = document.getElementById('desk-red-button')
+const GALVANIZE_CHANT =
+  'My finger is on the button\n' +
+  'My finger is on the button\n' +
+  'My finger is on the button\n' +
+  'Push the button\n' +
+  'The time has come to galvanize'
+
+let redBtnHoverActive = false
+
+function clearRedButtonHover(restoreMusic = true) {
+  if (!redBtnHoverActive) return
+  redBtnHoverActive = false
+  stageTooltip?.classList.remove('visible')
+  ;[speechBubble, dogSpeechBubble, catSpeechBubble].forEach((b) => {
+    if (!b) return
+    b.classList.remove('visible', 'galvanize-chant')
+  })
+  audio.stopGalvanize(restoreMusic)
+  const musicStillOn = restoreMusic && audio.enabled
+  document.body.classList.toggle('audio-on', musicStillOn)
+  stage3d.setAudioPlaying(musicStillOn)
+  stage3d.setGesture(false)
+}
+
 const nukeSequence = new NukeSequence({
   world,
   stage3d,
   audio,
   onStart: () => {
+    clearRedButtonHover(false)
     closePetDocks()
     stageTooltip?.classList.remove('visible')
     if (audio.enabled) {
@@ -319,15 +344,32 @@ const nukeSequence = new NukeSequence({
 
 if (deskRedBtn) {
   deskRedBtn.addEventListener('mouseenter', () => {
-    if (!stageTooltip || activePetDock || nukeSequence.active) return
-    stageTooltip.textContent = '● DO NOT PRESS — Big Red Deploy Button'
-    stageTooltip.classList.add('visible')
+    if (nukeSequence.active) return
+    closePetDocks()
+    redBtnHoverActive = true
+    propSpeechLockUntil = performance.now() + 60000
+    if (stageTooltip) {
+      stageTooltip.textContent = '♪ GALVANIZE — PUSH THE BUTTON'
+      stageTooltip.classList.add('visible')
+    }
+    ;[speechBubble, dogSpeechBubble, catSpeechBubble].forEach((b) => {
+      if (!b) return
+      b.textContent = GALVANIZE_CHANT
+      b.classList.add('galvanize-chant', 'visible')
+    })
+    // Spin up Chemical Brothers "Galvanize" directly from the vinyl turntable!
+    audio.startGalvanize()
+    document.body.classList.add('audio-on')
+    stage3d.setAudioPlaying(true)
+    stage3d.setGesture(true)
   })
   deskRedBtn.addEventListener('mouseleave', () => {
-    stageTooltip?.classList.remove('visible')
+    propSpeechLockUntil = 0
+    clearRedButtonHover(true)
   })
   deskRedBtn.addEventListener('click', (e) => {
     e.stopPropagation()
+    propSpeechLockUntil = 0
     nukeSequence.start()
   })
 }
@@ -1390,10 +1432,12 @@ function tick() {
   const catX = clampX(catHead.x)
 
   let dogY = dogHead.y - 10
-  if (Math.abs(dogX - catX) < 240) {
-    dogY -= 72
-  } else if (Math.abs(dogX - devX) < 240) {
-    dogY -= 72
+  const bubbleAvoidDist = redBtnHoverActive ? 300 : 240
+  const bubbleLift = redBtnHoverActive ? 132 : 72
+  if (Math.abs(dogX - catX) < bubbleAvoidDist) {
+    dogY -= bubbleLift
+  } else if (Math.abs(dogX - devX) < bubbleAvoidDist) {
+    dogY -= bubbleLift
   }
 
   speechBubble.style.left = `${devX}px`

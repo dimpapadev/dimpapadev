@@ -16,6 +16,13 @@ export class RetroAudio {
     this.nextNoteTime = 0
     // 67 BPM half-time (= 134 BPM double-time) -> iconic 16th-note staccato string drive
     this.bpm = 67
+
+    // Hover Easter egg track: The Chemical Brothers - "Galvanize" (105 BPM Moroccan Phrygian Big-Beat)
+    this.galvanizeActive = false
+    this.galvanizeTimer = null
+    this.galvanizeStep = 0
+    this.galvanizeNextTime = 0
+    this._wasDrePlayingBeforeGalvanize = false
   }
 
   _ensureContext() {
@@ -94,6 +101,7 @@ export class RetroAudio {
   }
 
   stop() {
+    this.stopGalvanize(false)
     this.enabled = false
     if (this.schedulerTimer) {
       clearInterval(this.schedulerTimer)
@@ -559,6 +567,179 @@ export class RetroAudio {
     const notes = [415.30, 493.88, 622.25, 830.61, 987.77] // G#m pentatonic chime!
     notes.forEach((n, idx) => {
       this._playTone(n, now + idx * 0.055, 0.16, 'triangle', 0.09, 3000, this.sfxBus)
+    })
+  }
+
+  // ---------------- The Chemical Brothers — "Galvanize" Vinyl Hover Loop ----------------
+  // 105 BPM Big-Beat breakbeat + iconic Moroccan Chaabi / G Phrygian Dominant string riff
+  startGalvanize() {
+    if (this.galvanizeActive) return
+    this._ensureContext()
+    if (!this.ctx) return
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {})
+    }
+
+    this._wasDrePlayingBeforeGalvanize = this.enabled
+    if (this.schedulerTimer) {
+      clearInterval(this.schedulerTimer)
+      this.schedulerTimer = null
+    }
+
+    this.galvanizeActive = true
+    const now = this.ctx.currentTime
+    this.master.gain.cancelScheduledValues(now)
+    this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now)
+    this.master.gain.exponentialRampToValueAtTime(0.76, now + 0.14)
+
+    this._startVinylCrackle()
+    this.galvanizeStep = 0
+    this.galvanizeNextTime = now + 0.03
+
+    const stepDur = 60 / 105 / 4 // 16th note at 105 BPM (~0.1429s)
+    const lookaheadSec = 0.11
+
+    // 2-bar (32-step) Moroccan Phrygian Dominant (G-Ab-B-C-D-Eb-F-G) violin hook
+    // Frequencies in Hz; null = rest/sustain
+    const riff = [
+      // Bar 1: iconic soaring descend + exotic augmented-2nd turn
+      783.99, 830.61, 783.99, 698.46, // G5, Ab5, G5, F5
+      622.25, 587.33, 523.25, 493.88, // Eb5, D5, C5, B4
+      392.00, 415.30, 493.88, 523.25, // G4, Ab4, B4, C5
+      587.33, 523.25, 493.88, 415.30, // D5, C5, B4, Ab4
+      // Bar 2: call-and-response surge + punchy G4 resolve
+      392.00, null,   493.88, 523.25, // G4, -, B4, C5
+      587.33, null,   622.25, 587.33, // D5, -, Eb5, D5
+      523.25, 493.88, 523.25, 415.30, // C5, B4, C5, Ab4
+      392.00, null,   392.00, 349.23, // G4, -, G4, F4 pickup
+    ]
+
+    const scheduleGalv = (idx, time) => {
+      const sub = idx % 16
+      const phraseStep = idx % 32
+      const swing = sub % 2 === 1 ? stepDur * 0.05 : 0
+      const t = time + swing
+
+      // 1. Iconic Moroccan Chaabi String Riff
+      const note = riff[phraseStep]
+      if (note) {
+        const isHeld = riff[(phraseStep + 1) % 32] === null
+        const dur = isHeld ? stepDur * 1.85 : stepDur * 0.88
+        const accent = sub % 4 === 0 ? 1.0 : 0.82
+        this._playMoroccanString(note, t, dur, accent)
+      }
+
+      // 2. Slamming Chemical Brothers Big-Beat Kick (syncopated funk breakbeat!)
+      if (sub === 0 || sub === 3 || sub === 6 || sub === 10) {
+        this._playKick(t, sub === 0 ? 1.08 : 0.92)
+      }
+
+      // 3. Huge Crunchy Big-Beat Snare + Clap on beats 2 & 4
+      if (sub === 4 || sub === 12) {
+        this._playSnareClap(t, 1.08)
+      }
+
+      // 4. Driving Breakbeat 16th Hats + Open Hat Lift
+      if (sub === 14) {
+        this._playHiHat(t, true, 0.42)
+      } else {
+        const hv = sub % 4 === 0 ? 0.36 : sub % 2 === 0 ? 0.25 : 0.16
+        this._playHiHat(t, false, hv)
+      }
+
+      // 5. Gritty Big-Beat Phrygian Acid Bass (G1=49.0, Ab1=51.91, F1=43.65)
+      if (sub === 0 || sub === 6) {
+        this._playMoogBass(49.0, t, stepDur * 2.2, 0.58) // G1
+      } else if (sub === 3) {
+        this._playMoogBass(98.0, t, stepDur * 1.1, 0.34) // G2 octave punch
+      } else if (sub === 10) {
+        this._playMoogBass(51.91, t, stepDur * 1.8, 0.56) // Ab1 Phrygian tension!
+      } else if (sub === 14) {
+        this._playMoogBass(43.65, t, stepDur * 1.3, 0.46) // F1 turnaround
+      }
+    }
+
+    this.galvanizeTimer = setInterval(() => {
+      if (!this.galvanizeActive || !this.ctx) return
+      while (this.galvanizeNextTime < this.ctx.currentTime + lookaheadSec) {
+        scheduleGalv(this.galvanizeStep, this.galvanizeNextTime)
+        this.galvanizeNextTime += stepDur
+        this.galvanizeStep++
+      }
+    }, 22)
+  }
+
+  stopGalvanize(restorePrevious = true) {
+    if (!this.galvanizeActive) return
+    this.galvanizeActive = false
+    if (this.galvanizeTimer) {
+      clearInterval(this.galvanizeTimer)
+      this.galvanizeTimer = null
+    }
+
+    if (restorePrevious && this._wasDrePlayingBeforeGalvanize && this.enabled) {
+      // Seamlessly resume the Forgot About Dre vinyl loop!
+      if (this.ctx) {
+        this.nextNoteTime = this.ctx.currentTime + 0.05
+        this._startDreBeatScheduler()
+      }
+      return
+    }
+
+    this._wasDrePlayingBeforeGalvanize = false
+    if (!this.enabled) {
+      if (this.crackleNode) {
+        try {
+          this.crackleNode.stop()
+        } catch {}
+        this.crackleNode.disconnect()
+        this.crackleNode = null
+      }
+      if (this.ctx && this.master) {
+        const now = this.ctx.currentTime
+        this.master.gain.cancelScheduledValues(now)
+        this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now)
+        this.master.gain.exponentialRampToValueAtTime(0.0001, now + 0.18)
+      }
+    }
+  }
+
+  // Sharp, expressive Moroccan Chaabi ensemble violin voice for "Galvanize"
+  _playMoroccanString(freq, startTime, duration, velocity) {
+    const out = this.ctx.createGain()
+    // Characteristic nasal North-African fiddle formant peak around 1.9 kHz
+    const bp = this.ctx.createBiquadFilter()
+    bp.type = 'peaking'
+    bp.frequency.value = 1950
+    bp.Q.value = 2.2
+    bp.gain.value = 7.5
+
+    const lp = this.ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(4200, startTime)
+    lp.frequency.exponentialRampToValueAtTime(2200, startTime + duration)
+
+    const peak = 0.165 * velocity
+    out.gain.setValueAtTime(0.0001, startTime)
+    out.gain.linearRampToValueAtTime(peak, startTime + 0.008)
+    out.gain.exponentialRampToValueAtTime(peak * 0.62, startTime + duration * 0.65)
+    out.gain.exponentialRampToValueAtTime(0.0001, startTime + duration)
+
+    bp.connect(lp)
+    lp.connect(out)
+    out.connect(this.musicBus)
+
+    ;[-8, 0, 8].forEach((cents) => {
+      const osc = this.ctx.createOscillator()
+      const vg = this.ctx.createGain()
+      osc.type = 'sawtooth'
+      osc.frequency.setValueAtTime(freq, startTime)
+      osc.detune.setValueAtTime(cents, startTime)
+      vg.gain.value = 0.34
+      osc.connect(vg)
+      vg.connect(bp)
+      osc.start(startTime)
+      osc.stop(startTime + duration + 0.025)
     })
   }
 
