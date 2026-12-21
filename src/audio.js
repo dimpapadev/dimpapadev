@@ -16,8 +16,8 @@ export class RetroAudio {
     this.crackleNode = null
     this.step = 0
     this.nextNoteTime = 0
-    // 67 BPM half-time (= 134 BPM double-time) -> iconic 16th-note staccato string drive
-    this.bpm = 67
+    // 134 BPM (half-time West-Coast groove: snare on beat 3, relentless 16th-note spiccato string arpeggio)
+    this.bpm = 134
 
     // Hover Easter egg track: real uploaded Chemical Brothers - "Galvanize" MP3 cued right at 03:00.7
     this.galvanizeActive = false
@@ -153,96 +153,111 @@ export class RetroAudio {
     this.crackleNode = src
   }
 
-  // Sample-accurate Web Audio lookahead scheduler for rock-solid West-Coast pocket
+  // Sample-accurate Web Audio lookahead scheduler for authentic 134 BPM "Forgot About Dre" pocket
   _startDreBeatScheduler() {
     if (this.schedulerTimer) return
     const lookaheadSec = 0.12
-    const stepDur = 60 / this.bpm / 4 // 16th note at 67 BPM (~0.2239s)
+    const stepDur = 60 / this.bpm / 4 // 16th note at 134 BPM (~0.1119s = ~8.93 plucks/sec!)
+
+    // Iconic 32-step (2-bar at 134 BPM) baroque G# minor spiccato violin / harpsichord ostinato:
+    //   Bar 1 (0..15):  G#m  (G#4 - B4 - D#5 - G#5 - D#5 - B4 - G#4 - B4) x2
+    //   Bar 2a (16..23): E/G# (G#4 - B4 - E5  - G#5 - E5  - B4 - G#4 - B4) -> iconic D#5 -> E5 tension lift!
+    //   Bar 2b (24..31): D#   (G4  - A#4- D#5 - G5  - D#5 - A#4- G4  - A#4) -> harmonic-minor dominant turnaround!
+    const N = {
+      G4: 392.0,
+      Gs4: 415.3,
+      As4: 466.16,
+      B4: 493.88,
+      Ds5: 622.25,
+      E5: 659.25,
+      G5: 783.99,
+      Gs5: 830.61,
+    }
+    const ARP_RIFF = [
+      N.Gs4, N.B4, N.Ds5, N.Gs5, N.Ds5, N.B4, N.Gs4, N.B4,
+      N.Gs4, N.B4, N.Ds5, N.Gs5, N.Ds5, N.B4, N.Gs4, N.B4,
+      N.Gs4, N.B4, N.E5,  N.Gs5, N.E5,  N.B4, N.Gs4, N.B4,
+      N.G4,  N.As4, N.Ds5, N.G5,  N.Ds5, N.As4, N.G4,  N.As4,
+    ]
 
     const scheduleStep = (stepIndex, time) => {
-      const bar = Math.floor(stepIndex / 16) % 4
-      const sub = stepIndex % 16
+      const cycle = Math.floor(stepIndex / 32) % 4
+      const sub = stepIndex % 32 // 0..31 = 2 bars of 134 BPM
 
-      // Subtle classic West-Coast swing on odd 16th notes
-      const swingOffset = sub % 2 === 1 ? stepDur * 0.065 : 0
+      // Tight West-Coast MPC micro-swing on odd 16th notes
+      const swingOffset = sub % 2 === 1 ? stepDur * 0.09 : 0
       const t = time + swingOffset
 
-      // --- 1. SIGNATURE STACCATO SPICCATO STRINGS (G#m -> E -> D# harmonic minor) ---
-      // Iconic 16-step chord rhythm:
-      //   Steps 0..7:  G#m  [G#4, B4, D#5]  (+ low G#3 body)
-      //   Steps 8..10: E    [G#4, B4, E5]   (signature half-step lift D#5 -> E5!)
-      //   Steps 11..15: D#  [G4,  A#4, D#5] (sinister harmonic-minor dominant tension!)
-      let chord
-      if (sub < 8) {
-        chord = [207.65, 415.30, 493.88, 622.25] // G#3, G#4, B4, D#5
-      } else if (sub < 11) {
-        chord = [164.81, 415.30, 493.88, 659.25] // E3, G#4, B4, E5
-      } else {
-        chord = [155.56, 392.00, 466.16, 622.25] // D#3, G4(Fx4), A#4, D#5
+      // --- 1. SIGNATURE 134 BPM 16TH-NOTE SPICCATO VIOLIN / HARPSICHORD OSTINATO ---
+      const noteFreq = ARP_RIFF[sub]
+      const isCycleAccent = sub === 0 || sub === 8 || sub === 16 || sub === 24
+      const isPeak = sub % 4 === 2 || sub % 4 === 3
+      const pluckVel = isCycleAccent ? 1.0 : isPeak ? 0.86 : sub % 2 === 0 ? 0.78 : 0.64
+      this._playSpiccatoPluck(noteFreq, t, stepDur * 0.88, pluckVel)
+
+      // Subtle low orchestral piano / cello power stab right on chord transitions (0, 16, 24)
+      if (sub === 0) {
+        this._playBassPianoStab([103.83, 207.65, 311.13], t, stepDur * 3.8, 0.22) // G#2, G#3, D#4
+      } else if (sub === 16) {
+        this._playBassPianoStab([82.41, 164.81, 246.94], t, stepDur * 3.6, 0.22) // E2, E3, B3
+      } else if (sub === 24) {
+        this._playBassPianoStab([77.78, 155.56, 233.08], t, stepDur * 3.6, 0.24) // D#2, D#3, A#3
       }
 
-      // Dynamic phrasing accents (stronger downbeats + chord changes on 0, 4, 8, 11, 12)
-      const isChordChange = sub === 0 || sub === 8 || sub === 11
-      const isDownbeat = sub % 4 === 0
-      const stringVel = isChordChange ? 1.0 : isDownbeat ? 0.88 : sub % 2 === 0 ? 0.72 : 0.56
-      this._playStaccatoStrings(chord, t, stepDur * 0.72, stringVel)
-
-      // Subtle plucked orchestral top-octave reinforcement on chord changes
-      if (isChordChange) {
-        const topNote = chord[3] * 2 // D#6 / E6
-        this._playPluckAccent(topNote, t, 0.16, 0.055)
+      // --- 2. PUNCHY HALF-TIME WEST-COAST DRE KICK PATTERN (32 steps = 2 bars @ 134 BPM) ---
+      // Heavy head-nodding 2001 pocket: 1 (0), syncopated pickups (11, 14), Bar 2 1 (16), bounce (20), turnaround (30)
+      if (sub === 0 || sub === 16) {
+        this._playKick(t, 1.0)
+      } else if (sub === 14 || sub === 20) {
+        this._playKick(t, 0.88)
+      } else if (sub === 11 && cycle % 2 === 1) {
+        this._playKick(t, 0.68)
+      } else if (sub === 30) {
+        this._playKick(t, cycle === 3 ? 0.86 : 0.72)
       }
 
-      // --- 2. PUNCHY WEST-COAST DRE KICK PATTERN ---
-      // Classic bouncing pocket: beat 1 (0), syncopated 'a'/& pickup (2, 7), beat 3 bounce (10)
-      if (sub === 0 || sub === 7 || sub === 10) {
-        this._playKick(t, sub === 0 ? 1.0 : 0.86)
-      } else if (sub === 2 && bar % 2 === 1) {
-        // Subtle ghost double-kick on alternate bars
-        this._playKick(t, 0.62)
-      } else if (sub === 15 && bar === 3) {
-        // Turnaround pickup kick every 4th bar
-        this._playKick(t, 0.72)
-      }
-
-      // --- 3. CRISP LAYERED DRE SNARE + CLAP ON BEATS 2 & 4 (steps 4 & 12) ---
-      if (sub === 4 || sub === 12) {
+      // --- 3. CRISP LAYERED DR. DRE SNARE + STUDIO HANDCLAP ON HALF-TIME BACKBEATS (steps 8 & 24) ---
+      if (sub === 8 || sub === 24) {
         this._playSnareClap(t, 1.0)
       }
 
-      // --- 4. TIGHT 16TH HI-HAT GROOVE + OPEN HAT ACCENT ---
-      if (sub === 14) {
-        this._playHiHat(t, true, 0.34)
-      } else {
-        const hatVel = sub % 4 === 0 ? 0.34 : sub % 2 === 0 ? 0.24 : 0.14
+      // --- 4. TIGHT WEST-COAST HI-HAT GROOVE (crisp 8ths + 16th-note pickups + open hat shimmer) ---
+      if (sub === 14 || sub === 30) {
+        this._playHiHat(t, true, 0.32)
+      } else if (sub % 2 === 0) {
+        const hatVel = sub % 8 === 0 ? 0.34 : 0.23
         this._playHiHat(t, false, hatVel)
+      } else if (sub === 15 || sub === 23 || sub === 31) {
+        this._playHiHat(t, false, 0.16)
       }
 
-      // --- 5. FAT ANALOG MOOG SUB-BASS (G#1 -> E1 -> D#1) ---
+      // --- 5. DEEP ANALOG MOOG SUB-BASS LOCKED TO KICK & HARMONY (G#1 -> E1 -> D#1) ---
       if (sub === 0) {
-        this._playMoogBass(51.91, t, stepDur * 2.4, 0.52) // G#1
-      } else if (sub === 3) {
-        this._playMoogBass(103.83, t, stepDur * 0.9, 0.30) // G#2 octave bounce
-      } else if (sub === 6) {
-        this._playMoogBass(51.91, t, stepDur * 1.4, 0.42) // G#1
-      } else if (sub === 8) {
-        this._playMoogBass(41.20, t, stepDur * 2.5, 0.54) // E1
-      } else if (sub === 11) {
-        this._playMoogBass(38.89, t, stepDur * 2.6, 0.56) // D#1
+        this._playMoogBass(51.91, t, stepDur * 6.5, 0.54) // G#1
+      } else if (sub === 10) {
+        this._playMoogBass(103.83, t, stepDur * 2.2, 0.32) // G#2 octave bounce
       } else if (sub === 14) {
-        const turnaround = bar % 2 === 1 ? 46.25 : 77.78 // F#1 walkup or D#2 pop
-        this._playMoogBass(turnaround, t, stepDur * 1.4, 0.34)
+        this._playMoogBass(51.91, t, stepDur * 2.0, 0.44) // G#1 pickup
+      } else if (sub === 16) {
+        this._playMoogBass(41.2, t, stepDur * 3.8, 0.56) // E1
+      } else if (sub === 20) {
+        this._playMoogBass(41.2, t, stepDur * 3.2, 0.46) // E1 bounce
+      } else if (sub === 24) {
+        this._playMoogBass(38.89, t, stepDur * 5.2, 0.58) // D#1
+      } else if (sub === 30) {
+        const walkup = cycle % 2 === 1 ? 46.25 : 77.78 // F#1 walkup or D#2 pop
+        this._playMoogBass(walkup, t, stepDur * 1.9, 0.36)
       }
 
-      // --- 6. SUBTLE WEST-COAST HIGH STRING / G-FUNK GLIDE ON BARS 3–4 ---
-      if (bar === 2 && sub === 0) {
-        this._playGlideLead(1244.51, 1318.51, t, stepDur * 6.5, 0.042) // D#6 -> E6
-      } else if (bar === 2 && sub === 8) {
-        this._playGlideLead(1318.51, 1244.51, t, stepDur * 5.5, 0.042) // E6 -> D#6
-      } else if (bar === 3 && sub === 0) {
-        this._playGlideLead(1244.51, 987.77, t, stepDur * 6.0, 0.038) // D#6 -> B5
-      } else if (bar === 3 && sub === 8) {
-        this._playGlideLead(987.77, 830.61, t, stepDur * 6.5, 0.038) // B5 -> G#5
+      // --- 6. SUBTLE EERIE HIGH ORCHESTRAL STRING GLIDE ON CYCLES 2 & 4 ---
+      if (cycle === 1 && sub === 0) {
+        this._playGlideLead(1244.51, 1318.51, t, stepDur * 14, 0.036) // D#6 -> E6
+      } else if (cycle === 1 && sub === 16) {
+        this._playGlideLead(1318.51, 1244.51, t, stepDur * 14, 0.036) // E6 -> D#6
+      } else if (cycle === 3 && sub === 0) {
+        this._playGlideLead(1244.51, 987.77, t, stepDur * 14, 0.034) // D#6 -> B5
+      } else if (cycle === 3 && sub === 16) {
+        this._playGlideLead(987.77, 830.61, t, stepDur * 14, 0.034) // B5 -> G#5
       }
     }
 
@@ -253,75 +268,91 @@ export class RetroAudio {
         this.nextNoteTime += stepDur
         this.step++
       }
-    }, 25)
+    }, 20)
   }
 
-  // Crisp orchestral spiccato string stab (layered detuned saws + woody string body bandpass)
-  _playStaccatoStrings(freqs, startTime, duration, velocity) {
-    const chordGain = this.ctx.createGain()
-    const bodyFilter = this.ctx.createBiquadFilter()
-    bodyFilter.type = 'lowpass'
-    bodyFilter.frequency.setValueAtTime(3400, startTime)
-    bodyFilter.frequency.exponentialRampToValueAtTime(1450, startTime + duration)
-    bodyFilter.Q.value = 1.1
+  // Razor-sharp spiccato violin + harpsichord/clavinet single-note pluck for the 134 BPM Forgot About Dre ostinato
+  _playSpiccatoPluck(freq, startTime, duration, velocity) {
+    const outGain = this.ctx.createGain()
 
-    // Subtle wooden string resonance boost around 1.1 kHz
-    const formant = this.ctx.createBiquadFilter()
-    formant.type = 'peaking'
-    formant.frequency.value = 1150
-    formant.Q.value = 1.4
-    formant.gain.value = 4.5
+    // High-pass cleanly above 280 Hz so rapid 16th-note plucks never muddy the Moog bass
+    const hp = this.ctx.createBiquadFilter()
+    hp.type = 'highpass'
+    hp.frequency.value = 280
 
-    const peak = 0.16 * velocity
-    chordGain.gain.setValueAtTime(0.0001, startTime)
-    chordGain.gain.linearRampToValueAtTime(peak, startTime + 0.007)
-    chordGain.gain.exponentialRampToValueAtTime(peak * 0.48, startTime + duration * 0.45)
-    chordGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration)
+    // Snappy resonant low-pass envelope for authentic harpsichord/bowed-string bite
+    const lp = this.ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(5200, startTime)
+    lp.frequency.exponentialRampToValueAtTime(1650, startTime + duration)
+    lp.Q.value = 1.6
 
-    bodyFilter.connect(formant)
-    formant.connect(chordGain)
-    chordGain.connect(this.musicBus)
+    // Woody violin body resonance
+    const body = this.ctx.createBiquadFilter()
+    body.type = 'peaking'
+    body.frequency.value = 1480
+    body.Q.value = 1.8
+    body.gain.value = 5.0
 
-    freqs.forEach((f, idx) => {
-      // Two slightly detuned saws per voice create an authentic ensemble string bite
-      const detunes = idx === 0 ? [0] : [-5.5, 5.5]
-      detunes.forEach((cents) => {
-        const osc = this.ctx.createOscillator()
-        const voiceGain = this.ctx.createGain()
-        osc.type = idx === 0 ? 'triangle' : 'sawtooth'
-        osc.frequency.setValueAtTime(f, startTime)
-        osc.detune.setValueAtTime(cents, startTime)
-        voiceGain.gain.value = idx === 0 ? 0.34 : 0.24
-        osc.connect(voiceGain)
-        voiceGain.connect(bodyFilter)
-        osc.start(startTime)
-        osc.stop(startTime + duration + 0.025)
-      })
+    const peak = 0.21 * velocity
+    outGain.gain.setValueAtTime(0.0001, startTime)
+    outGain.gain.linearRampToValueAtTime(peak, startTime + 0.0035)
+    outGain.gain.exponentialRampToValueAtTime(peak * 0.36, startTime + duration * 0.42)
+    outGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration)
+
+    hp.connect(lp)
+    lp.connect(body)
+    body.connect(outGain)
+    outGain.connect(this.musicBus)
+
+    // Detuned sawtooth pair + crisp upper-harmonic triangle pluck for unmistakable 2001 string-clav sheen
+    const voices = [
+      { type: 'sawtooth', mult: 1, detune: -4.5, amp: 0.44 },
+      { type: 'sawtooth', mult: 1, detune: 4.5, amp: 0.44 },
+      { type: 'triangle', mult: 2, detune: 0, amp: 0.22 },
+    ]
+    voices.forEach(({ type, mult, detune, amp }) => {
+      const osc = this.ctx.createOscillator()
+      const vg = this.ctx.createGain()
+      osc.type = type
+      osc.frequency.setValueAtTime(freq * mult, startTime)
+      osc.detune.setValueAtTime(detune, startTime)
+      vg.gain.value = amp
+      osc.connect(vg)
+      vg.connect(hp)
+      osc.start(startTime)
+      osc.stop(startTime + duration + 0.015)
     })
   }
 
-  // Crisp upper-octave pizzicato / harpsichord-style pluck on chord transitions
-  _playPluckAccent(freq, startTime, duration, peakGain) {
-    const osc = this.ctx.createOscillator()
-    const filter = this.ctx.createBiquadFilter()
+  // Deep West-Coast low orchestral piano / cello power stab on chord hits
+  _playBassPianoStab(freqs, startTime, duration, peakGain) {
+    const lp = this.ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(1500, startTime)
+    lp.frequency.exponentialRampToValueAtTime(480, startTime + duration)
+    lp.Q.value = 0.8
+
     const gain = this.ctx.createGain()
-
-    osc.type = 'triangle'
-    osc.frequency.setValueAtTime(freq, startTime)
-
-    filter.type = 'bandpass'
-    filter.frequency.value = freq * 1.4
-    filter.Q.value = 1.2
-
     gain.gain.setValueAtTime(0.0001, startTime)
-    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.004)
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.006)
+    gain.gain.exponentialRampToValueAtTime(peakGain * 0.45, startTime + duration * 0.4)
     gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration)
 
-    osc.connect(filter)
-    filter.connect(gain)
+    lp.connect(gain)
     gain.connect(this.musicBus)
-    osc.start(startTime)
-    osc.stop(startTime + duration + 0.02)
+
+    freqs.forEach((f, idx) => {
+      const osc = this.ctx.createOscillator()
+      const vg = this.ctx.createGain()
+      osc.type = idx === 0 ? 'triangle' : 'sawtooth'
+      osc.frequency.setValueAtTime(f, startTime)
+      vg.gain.value = idx === 0 ? 0.5 : 0.22
+      osc.connect(vg)
+      vg.connect(lp)
+      osc.start(startTime)
+      osc.stop(startTime + duration + 0.02)
+    })
   }
 
   // Tight West-Coast MPC / 808-hybrid punchy kick

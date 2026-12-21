@@ -668,11 +668,15 @@ body.crt-mode .glass-panel {
   position: relative;
 }
 
-/* Extra vista room on hero so sun, skyline, neon signs, avatar, vinyl, dog & cat breathe */
+/* Extra vista room on hero so sun, Aegean sea, wall posters, desk, vinyl, dog & cat breathe */
 #hero {
   min-height: 170vh;
   justify-content: flex-start;
-  padding-top: 62px;
+  padding-top: clamp(54px, 6.2vh, 66px);
+}
+
+#hero .hero-panel {
+  padding: clamp(24px, 2.8vh, 32px) clamp(26px, 3vw, 38px);
 }
 
 .level-tag {
@@ -2637,6 +2641,18 @@ body.crt-mode .glass-panel {
   50% { box-shadow: 0 0 19px rgba(255, 54, 54, 0.85), inset 0 2px 3px rgba(255, 220, 220, 0.55); }
 }
 
+/* Hide scrollbar cleanly during the cinematic nuke & pitch-black Ferris Bueller finale */
+html:has(body.nuke-active),
+body.nuke-active {
+  overflow: hidden;
+  scrollbar-width: none;
+}
+
+html:has(body.nuke-active)::-webkit-scrollbar,
+body.nuke-active::-webkit-scrollbar {
+  display: none;
+}
+
 /* Cleanly clear foreground CV cards & HUD when the red-button sequence runs */
 body.nuke-active main,
 body.nuke-active #hud,
@@ -2875,33 +2891,59 @@ body.nuke-active .pet-dock {
 
 #ferris-actor {
   position: relative;
-  height: min(88vh, 800px);
-  aspect-ratio: 387 / 820;
-  transform-origin: 50% 15%;
+  height: min(92vh, 1180px, calc(90vw * 828 / 466));
+  aspect-ratio: 466 / 828;
+  transform-origin: 50% 14%;
   will-change: transform, opacity;
+  overflow: visible;
   filter: drop-shadow(0 0 42px rgba(0, 0, 0, 0.95));
 }
 
-#ferris-img {
+.ferris-sprite {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
-  object-fit: contain;
+  object-fit: fill;
   user-select: none;
+  pointer-events: none;
 }
 
-/* Exact CRT glass monitor screen overlaid inside dev-bathrobe.png */
+#ferris-img {
+  z-index: 1;
+  opacity: 1;
+  transition: opacity 0.55s ease;
+}
+
+#ferris-img-hands {
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.55s ease;
+}
+
+#ferris-actor.offer-hands #ferris-img {
+  opacity: 0;
+}
+
+#ferris-actor.offer-hands #ferris-img-hands {
+  opacity: 1;
+}
+
+/* Exact inner recessed CRT glass overlaid inside unified 466x828 dev-bathrobe sprites */
 #ferris-crt-screen {
   position: absolute;
-  left: 26.6%;
+  left: 33.2%;
   top: 7.3%;
-  width: 46.8%;
-  height: 15.6%;
-  border-radius: 7px / 9px;
+  width: 33.6%;
+  height: 14.6%;
+  z-index: 5;
+  container-type: inline-size;
+  border-radius: 5% / 7%;
   background: radial-gradient(ellipse at 50% 45%, #071e15 0%, #03100b 70%, #010705 100%);
-  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.9), 0 0 22px rgba(74, 240, 168, 0.24);
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.92), 0 0 18px rgba(74, 240, 168, 0.22);
   overflow: hidden;
-  padding: 5.5% 6.5%;
+  padding: 4.5% 5.5%;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -2940,25 +2982,31 @@ body.nuke-active .pet-dock {
   position: relative;
   z-index: 2;
   font-family: 'JetBrains Mono', monospace;
-  font-size: clamp(6.2px, 0.88vh, 8.6px);
-  line-height: 1.38;
+  font-size: 5.9cqw;
+  line-height: 1.3;
   font-weight: 500;
   color: #7bf7bc;
-  text-shadow: 0 0 6px rgba(96, 250, 178, 0.72);
-  letter-spacing: 0.01em;
+  text-shadow: 0 0 5px rgba(96, 250, 178, 0.72);
+  letter-spacing: 0.005em;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 1.6cqw;
+}
+
+#ferris-terminal-text.plea-mode {
+  font-size: 7.2cqw;
+  gap: 3.4cqw;
 }
 
 .crt-line {
   word-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .crt-prompt {
   color: #36c989;
   opacity: 0.85;
-  margin-right: 2px;
+  margin-right: 0.22em;
 }
 
 .crt-cursor {
@@ -2976,69 +3024,148 @@ body.nuke-active .pet-dock {
   text-shadow: 0 0 8px rgba(255, 200, 92, 0.85);
 }
 
-.ferris-actions {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 18px;
-  z-index: 160;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  flex-wrap: wrap;
+/* Matrix Open-Palms Choice Anchors (locked to exact palm centers on dev-bathrobe-hands.webp) */
+.ferris-palm {
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 8;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.6s ease, bottom 0.6s ease;
+  transition: opacity 0.65s ease;
 }
 
-.ferris-actions.visible {
+.ferris-palm.palm-left {
+  left: 11.8%;
+  top: 60.4%;
+}
+
+.ferris-palm.palm-right {
+  left: 88.2%;
+  top: 60.3%;
+}
+
+.ferris-palm.visible {
   opacity: 1;
   pointer-events: auto;
-  bottom: 30px;
+}
+
+.palm-aura {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: clamp(68px, 10vh, 120px);
+  height: clamp(36px, 5.4vh, 64px);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+.palm-aura.blue {
+  background: radial-gradient(ellipse at center, rgba(64, 178, 255, 0.44) 0%, rgba(44, 130, 235, 0.16) 52%, transparent 78%);
+  filter: blur(5px);
+}
+
+.palm-aura.red {
+  background: radial-gradient(ellipse at center, rgba(255, 62, 72, 0.44) 0%, rgba(210, 32, 46, 0.16) 52%, transparent 78%);
+  filter: blur(5px);
+}
+
+.ferris-palm.palm-empty .palm-aura {
+  opacity: 0;
+}
+
+@keyframes matrix-pill-float {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -5px); }
 }
 
 .ferris-btn {
+  position: absolute;
+  left: 0;
+  bottom: 8px;
+  transform: translate(-50%, 0);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
+  font-size: clamp(10px, 1.25vh, 12px);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  border-radius: 9px;
-  padding: 11px 18px;
+  letter-spacing: 0.04em;
+  border-radius: 999px;
+  padding: 9px 16px 9px 12px;
   cursor: pointer;
   white-space: nowrap;
+  animation: matrix-pill-float 3.1s ease-in-out infinite;
   transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.25s ease, transform 0.22s cubic-bezier(0.2, 1.25, 0.35, 1);
 }
 
+/* Glossy 3D Matrix Capsule Pill Indicator */
+.matrix-pill {
+  position: relative;
+  flex-shrink: 0;
+  width: 22px;
+  height: 11px;
+  border-radius: 999px;
+  display: inline-block;
+  box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.45), inset 0 2px 3px rgba(255, 255, 255, 0.55);
+}
+
+.matrix-pill::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 2px;
+  width: 14px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.15));
+}
+
+.matrix-pill.blue {
+  background: linear-gradient(135deg, #5cc2ff 0%, #1d6fe8 54%, #0e388c 100%);
+  box-shadow: 0 0 12px rgba(72, 172, 255, 0.85), inset 0 -2px 4px rgba(0, 0, 0, 0.45), inset 0 1.5px 2.5px rgba(255, 255, 255, 0.65);
+}
+
+.matrix-pill.red {
+  background: linear-gradient(135deg, #ff6b72 0%, #d91c2b 54%, #7a0912 100%);
+  box-shadow: 0 0 12px rgba(255, 68, 78, 0.85), inset 0 -2px 4px rgba(0, 0, 0, 0.45), inset 0 1.5px 2.5px rgba(255, 255, 255, 0.65);
+}
+
 .senses-btn {
-  color: #b4fae0;
-  background: rgba(8, 22, 17, 0.9);
-  border: 1.5px solid rgba(114, 214, 182, 0.58);
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65), 0 0 18px rgba(114, 214, 182, 0.2);
+  color: #d8f0ff;
+  background: linear-gradient(180deg, rgba(14, 34, 62, 0.92), rgba(7, 16, 34, 0.95));
+  border: 1px solid rgba(94, 184, 255, 0.62);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78), 0 0 22px rgba(62, 162, 255, 0.3), inset 0 1px 0 rgba(175, 224, 255, 0.28);
 }
 
 .senses-btn:hover,
 .senses-btn.herded {
-  background: rgba(18, 52, 40, 0.96);
-  border-color: #7bf7bc;
-  color: #eefff7;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 28px rgba(123, 247, 188, 0.55);
+  background: linear-gradient(180deg, rgba(24, 62, 112, 0.96), rgba(10, 28, 58, 0.98));
+  border-color: #82ceff;
+  color: #f4fbff;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.8), 0 0 32px rgba(96, 192, 255, 0.65), inset 0 1px 0 rgba(215, 240, 255, 0.45);
 }
 
 .senses-btn.herded {
-  transform: scale(1.08);
+  animation: none;
+  transform: translate(-50%, -4px) scale(1.08);
 }
 
 .madness-btn {
-  color: #ffb8b0;
-  background: rgba(28, 10, 12, 0.88);
-  border: 1.5px solid rgba(235, 78, 72, 0.55);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), 0 0 14px rgba(235, 64, 58, 0.18);
+  color: #ffd8d6;
+  background: linear-gradient(180deg, rgba(56, 12, 18, 0.92), rgba(28, 6, 10, 0.95));
+  border: 1px solid rgba(248, 86, 86, 0.62);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78), 0 0 22px rgba(242, 56, 62, 0.3), inset 0 1px 0 rgba(255, 178, 178, 0.25);
+  animation-delay: -1.55s;
   transition: left 0.16s cubic-bezier(0.18, 1.15, 0.32, 1), top 0.16s cubic-bezier(0.18, 1.15, 0.32, 1), background 0.2s ease, border-color 0.2s ease, transform 0.16s ease;
 }
 
 .madness-btn.dodging {
   position: fixed;
+  bottom: auto;
   z-index: 165;
+  animation: none;
   transform: translate(-50%, -50%);
 }

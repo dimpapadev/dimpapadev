@@ -1,6 +1,7 @@
 import thisIsFineSrc from './assets/this-is-fine.webp'
 import vibeCoderSrc from './assets/vibe-coder.webp'
 import devBathrobeSrc from './assets/dev-bathrobe.webp'
+import devBathrobeHandsSrc from './assets/dev-bathrobe-hands.webp'
 import nukeMushroomSrc from './assets/nuke-mushroom.webp'
 
 // ============================================================================
@@ -60,13 +61,17 @@ export class NukeSequence {
     this.ferrisOverlay = document.getElementById('ferris-finale')
     this.ferrisActor = document.getElementById('ferris-actor')
     this.ferrisImg = document.getElementById('ferris-img')
+    this.ferrisImgHands = document.getElementById('ferris-img-hands')
     this.ferrisCrt = document.getElementById('ferris-crt-screen')
     this.ferrisText = document.getElementById('ferris-terminal-text')
-    this.actionsWrap = document.getElementById('ferris-actions')
+    this.palmLeft = document.getElementById('ferris-palm-left')
+    this.palmRight = document.getElementById('ferris-palm-right')
     this.sensesBtn = document.getElementById('ferris-senses-btn')
     this.madnessBtn = document.getElementById('ferris-madness-btn')
     this.pleaShown = false
     this.madnessDodges = 0
+    this.handsRevealed = false
+    this.handsRevealTime = 0
 
     this.shakeTargets = [
       document.getElementById('bg'),
@@ -77,6 +82,7 @@ export class NukeSequence {
     if (this.fineImg) this.fineImg.src = thisIsFineSrc
     if (this.vibeImg) this.vibeImg.src = vibeCoderSrc
     if (this.ferrisImg) this.ferrisImg.src = devBathrobeSrc
+    if (this.ferrisImgHands) this.ferrisImgHands.src = devBathrobeHandsSrc
 
     // Preload photorealistic nuclear mushroom cloud VFX sprite
     this.mushroomImg = new Image()
@@ -89,7 +95,7 @@ export class NukeSequence {
     }
     if (this.madnessBtn) {
       const dodgeHandler = (e) => {
-        if (!this.active || !this.actionsWrap?.classList.contains('visible')) return
+        if (!this.active || !this.palmRight?.classList.contains('visible')) return
         e.preventDefault()
         e.stopPropagation()
         this._dodgeMadnessButton(e)
@@ -113,9 +119,9 @@ export class NukeSequence {
     const btnRect = this.madnessBtn.getBoundingClientRect()
     const sensesRect = this.sensesBtn?.getBoundingClientRect()
 
-    // On the first dodge, re-parent into #ferris-finale so viewport-fixed coordinates are 100% exact
-    // while "Come back to your senses" glides smoothly to dead-center of the bottom bar!
+    // On the first dodge, lift the Red Pill off his right palm into #ferris-finale so viewport-fixed dodge coordinates are 100% exact!
     if (!this.madnessBtn.classList.contains('dodging')) {
+      this.palmRight?.classList.add('palm-empty')
       this.ferrisOverlay?.appendChild(this.madnessBtn)
       this.madnessBtn.style.left = `${btnRect.left + btnRect.width / 2}px`
       this.madnessBtn.style.top = `${btnRect.top + btnRect.height / 2}px`
@@ -173,6 +179,7 @@ export class NukeSequence {
   _typePleaOnCrt(message) {
     if (!this.ferrisText) return
     this.typingActive = false
+    this.ferrisText.classList.add('plea-mode')
     let idx = 0
     const renderPlea = (slice) => {
       if (!this.ferrisText) return
@@ -217,6 +224,12 @@ export class NukeSequence {
     this.windowStage.style.top = `${rect.top}px`
     this.windowStage.style.width = `${rect.width}px`
     this.windowStage.style.height = `${rect.height}px`
+
+    // Anchor "This is fine." alert card cleanly inside the upper-left corner of the Aegean window on every aspect ratio!
+    if (this.fineOverlay) {
+      this.fineOverlay.style.left = `${Math.round(rect.left + Math.max(14, rect.width * 0.018))}px`
+      this.fineOverlay.style.top = `${Math.round(rect.top + Math.max(14, rect.height * 0.032))}px`
+    }
 
     if (this.fxCanvas) {
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
@@ -266,21 +279,28 @@ export class NukeSequence {
       this.ferrisOverlay.style.opacity = '0'
     }
     if (this.ferrisActor) {
-      this.ferrisActor.style.transform = 'translateY(14%) scale(0.46)'
+      this.ferrisActor.classList.remove('offer-hands')
+      this.ferrisActor.style.transform = 'translate3d(0, 14%, 0) scale(0.46)'
       this.ferrisActor.style.opacity = '0'
     }
     this.ferrisCrt?.classList.remove('powered-on')
-    if (this.ferrisText) this.ferrisText.innerHTML = ''
+    if (this.ferrisText) {
+      this.ferrisText.classList.remove('plea-mode')
+      this.ferrisText.innerHTML = ''
+    }
     this.pleaShown = false
     this.madnessDodges = 0
-    this.actionsWrap?.classList.remove('visible')
+    this.handsRevealed = false
+    this.handsRevealTime = 0
+    this.palmLeft?.classList.remove('visible')
+    this.palmRight?.classList.remove('visible', 'palm-empty')
     this.sensesBtn?.classList.remove('herded')
     if (this.madnessBtn) {
       this.madnessBtn.classList.remove('dodging')
       this.madnessBtn.style.left = ''
       this.madnessBtn.style.top = ''
-      if (this.actionsWrap && this.madnessBtn.parentElement !== this.actionsWrap) {
-        this.actionsWrap.appendChild(this.madnessBtn)
+      if (this.palmRight && this.madnessBtn.parentElement !== this.palmRight) {
+        this.palmRight.appendChild(this.madnessBtn)
       }
     }
     if (this.fxCtx && this.fxCanvas) {
@@ -319,19 +339,24 @@ export class NukeSequence {
       this.ferrisOverlay.classList.remove('active', 'walking', 'closeup')
       this.ferrisOverlay.style.opacity = '0'
     }
+    this.ferrisActor?.classList.remove('offer-hands')
     this.ferrisCrt?.classList.remove('powered-on')
-    this.actionsWrap?.classList.remove('visible')
+    this.ferrisText?.classList.remove('plea-mode')
+    this.palmLeft?.classList.remove('visible')
+    this.palmRight?.classList.remove('visible', 'palm-empty')
     this.sensesBtn?.classList.remove('herded')
     if (this.madnessBtn) {
       this.madnessBtn.classList.remove('dodging')
       this.madnessBtn.style.left = ''
       this.madnessBtn.style.top = ''
-      if (this.actionsWrap && this.madnessBtn.parentElement !== this.actionsWrap) {
-        this.actionsWrap.appendChild(this.madnessBtn)
+      if (this.palmRight && this.madnessBtn.parentElement !== this.palmRight) {
+        this.palmRight.appendChild(this.madnessBtn)
       }
     }
     this.pleaShown = false
     this.madnessDodges = 0
+    this.handsRevealed = false
+    this.handsRevealTime = 0
     this._setShake(0, 0)
 
     if (this.fxCtx && this.fxCanvas) {
@@ -374,14 +399,23 @@ export class NukeSequence {
 
     const render = (currentPartial = '') => {
       if (!this.ferrisText) return
-      const rows = completedLines
-        .map((l) => `<div class="crt-line"><span class="crt-prompt">&gt;</span> ${l}</div>`)
-        .join('')
-      const activeRow =
-        lineIdx < FERRIS_LINES.length
-          ? `<div class="crt-line"><span class="crt-prompt">&gt;</span> ${currentPartial}<span class="crt-cursor"></span></div>`
-          : `<div class="crt-line crt-end-cursor"><span class="crt-prompt">&gt;</span> <span class="crt-cursor"></span></div>`
-      this.ferrisText.innerHTML = rows + activeRow
+      if (lineIdx < FERRIS_LINES.length) {
+        const rows = completedLines
+          .map((l) => `<div class="crt-line"><span class="crt-prompt">&gt;</span> ${l}</div>`)
+          .join('')
+        const activeRow = `<div class="crt-line"><span class="crt-prompt">&gt;</span> ${currentPartial}<span class="crt-cursor"></span></div>`
+        this.ferrisText.innerHTML = rows + activeRow
+      } else {
+        // Keep blinking terminal cursor inline at end of final line for crisp vertical balance
+        const rows = completedLines
+          .map((l, idx) =>
+            idx === completedLines.length - 1
+              ? `<div class="crt-line"><span class="crt-prompt">&gt;</span> ${l}<span class="crt-cursor"></span></div>`
+              : `<div class="crt-line"><span class="crt-prompt">&gt;</span> ${l}</div>`
+          )
+          .join('')
+        this.ferrisText.innerHTML = rows
+      }
     }
 
     render('')
@@ -391,8 +425,14 @@ export class NukeSequence {
       if (lineIdx >= FERRIS_LINES.length) {
         render('')
         this._schedule(() => {
-          this.actionsWrap?.classList.add('visible')
-        }, 650)
+          this.handsRevealed = true
+          this.handsRevealTime = (performance.now() - this.startTime) / 1000
+          this.ferrisActor?.classList.add('offer-hands')
+          this._schedule(() => {
+            this.palmLeft?.classList.add('visible')
+            this.palmRight?.classList.add('visible')
+          }, 340)
+        }, 420)
         return
       }
 
@@ -703,15 +743,23 @@ export class NukeSequence {
         this.ferrisActor.style.opacity = String(op)
         this.ferrisActor.style.transform = `translate3d(0, calc(${yPct.toFixed(1)}% + ${stepBob.toFixed(1)}px), 0) scale(${scale.toFixed(3)}) rotate(${stepSway.toFixed(2)}deg)`
       } else {
-        // Stops facing viewer, then smooth cinematic Ferris Bueller close-up focusing on his red robe & PC monitor head!
+        // Stops facing viewer, zooms smoothly into CRT head for monologue, then pulls back cleanly as he extends both Matrix palms!
         const zoomT = Math.min(1, (t - 24.95) / 1.15)
         const easeZoom = zoomT * zoomT * (3 - 2 * zoomT)
-        const scale = 1.02 + easeZoom * 0.62 // 1.02 -> 1.64 crisp close-up of CRT head + red bathrobe shoulders!
-        const yPct = 2 + easeZoom * 20
-        const idleBreath = Math.sin((t - 24.95) * 1.6) * 2.0
+        let scale = 1.02 + easeZoom * 0.48 // 1.02 -> 1.50 crisp close-up of CRT head & collar
+        let yPct = 2 + easeZoom * 12
+
+        if (this.handsRevealed) {
+          const pullT = Math.min(1, Math.max(0, (t - this.handsRevealTime) / 0.95))
+          const easePull = pullT * pullT * (3 - 2 * pullT)
+          scale = scale + (1.0 - scale) * easePull
+          yPct = yPct + (0 - yPct) * easePull
+        }
+
+        const idleBreath = Math.sin((t - 24.95) * 1.5) * 1.6
 
         this.ferrisActor.style.opacity = '1'
-        this.ferrisActor.style.transform = `translate3d(0, calc(${yPct.toFixed(1)}% + ${idleBreath.toFixed(1)}px), 0) scale(${scale.toFixed(3)})`
+        this.ferrisActor.style.transform = `translate3d(0, calc(${yPct.toFixed(2)}% + ${idleBreath.toFixed(1)}px), 0) scale(${scale.toFixed(3)})`
 
         if (t >= 25.5) {
           this._once('ferris-crt-on', () => {

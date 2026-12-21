@@ -90,19 +90,30 @@
   <!-- Pure incandescent nuclear whiteout flash -->
   <div id="nuke-whiteout" aria-hidden="true"></div>
 
-  <!-- Pitch-black Ferris Bueller's Day Off post-credits finale -->
+  <!-- Pitch-black Ferris Bueller's Day Off post-credits finale + Matrix open-palms choice -->
   <div id="ferris-finale" role="dialog" aria-modal="true" aria-label="Post-credits message">
     <div id="ferris-actor">
-      <img id="ferris-img" alt="CRT-head programmer wearing red striped bathrobe" />
+      <img id="ferris-img" class="ferris-sprite" alt="CRT-head programmer wearing red striped bathrobe" />
+      <img id="ferris-img-hands" class="ferris-sprite" alt="CRT-head programmer offering two choices on open palms" />
       <div id="ferris-crt-screen">
         <div class="ferris-crt-scanlines" aria-hidden="true"></div>
         <div class="ferris-crt-glare" aria-hidden="true"></div>
         <div id="ferris-terminal-text" role="status" aria-live="polite"></div>
       </div>
-    </div>
-    <div id="ferris-actions" class="ferris-actions">
-      <button type="button" id="ferris-senses-btn" class="ferris-btn senses-btn">&#8634; Come back to your senses</button>
-      <button type="button" id="ferris-madness-btn" class="ferris-btn madness-btn">&#9762; Embrace the madness</button>
+      <div id="ferris-palm-left" class="ferris-palm palm-left">
+        <span class="palm-aura blue" aria-hidden="true"></span>
+        <button type="button" id="ferris-senses-btn" class="ferris-btn senses-btn">
+          <span class="matrix-pill blue" aria-hidden="true"></span>
+          <span>Come back to your senses</span>
+        </button>
+      </div>
+      <div id="ferris-palm-right" class="ferris-palm palm-right">
+        <span class="palm-aura red" aria-hidden="true"></span>
+        <button type="button" id="ferris-madness-btn" class="ferris-btn madness-btn">
+          <span class="matrix-pill red" aria-hidden="true"></span>
+          <span>Embrace the madness</span>
+        </button>
+      </div>
     </div>
   </div>
 

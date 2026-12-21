@@ -1457,9 +1457,16 @@ function syncStaticStageLayout() {
 
   if (deskRedBtn) {
     const rb = stage3d.getRedButtonScreen()
+    const devRect = stage3d.getPropScreenRect('dev')
     if (rb) {
       deskRedBtn.style.left = `${rb.x}px`
       deskRedBtn.style.top = `${rb.y}px`
+    }
+    if (devRect) {
+      const btnW = Math.max(36, Math.round(devRect.height * 0.165))
+      const btnH = Math.max(28, Math.round(devRect.height * 0.13))
+      deskRedBtn.style.width = `${btnW}px`
+      deskRedBtn.style.height = `${btnH}px`
     }
   }
 }
