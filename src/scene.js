@@ -223,6 +223,7 @@ export class PixelWorld {
     this.winHalfW = 0.92
     this.curtainOpen = 0
     this.curtainSway = 0
+    this.curtainsForcedOpen = false
 
     this.pointer = { x: 0, y: 0 }
     this.smoothPointer = { x: 0, y: 0 }
@@ -270,6 +271,24 @@ export class PixelWorld {
 
   triggerOverdrive(duration = 5.5) {
     this.overdriveTimer = Math.max(this.overdriveTimer, duration)
+  }
+
+  forceCurtainsOpen(enabled) {
+    this.curtainsForcedOpen = !!enabled
+  }
+
+  getWindowScreenRect() {
+    const tl = this._projectToScreen(-this.winHalfW, WIN_TOP_Y)
+    const br = this._projectToScreen(this.winHalfW, SILL_Y)
+    const horizonWorldY = SILL_Y + (WIN_TOP_Y - SILL_Y) * 0.21
+    const horizon = this._projectToScreen(0, horizonWorldY)
+    return {
+      left: tl.x,
+      top: tl.y,
+      width: Math.max(120, br.x - tl.x),
+      height: Math.max(120, br.y - tl.y),
+      horizonY: horizon.y - tl.y,
+    }
   }
 
   // ==========================================================================
@@ -1415,11 +1434,12 @@ export class PixelWorld {
     vu.uSeaDeep.value.copy(this._curSeaDeep)
     vu.uSeaLit.value.copy(this._curSeaLit)
 
-    // Smoothly open matte-black window curtains as user scrolls down (slightly open at Hero -> fully open by Career/Stack)
-    const rawOpen = Math.min(1, Math.max(0, this.progress / 0.28))
+    // Smoothly open matte-black window curtains as user scrolls down (or forced wide open during nuke Easter egg!)
+    const rawOpen = this.curtainsForcedOpen ? 1 : Math.min(1, Math.max(0, this.progress / 0.28))
     const targetOpen = rawOpen * rawOpen * (3 - 2 * rawOpen)
     const prevOpen = this.curtainOpen
-    this.curtainOpen += (targetOpen - this.curtainOpen) * Math.min(1, dt * 4.5)
+    const openRate = this.curtainsForcedOpen ? 6.5 : 4.5
+    this.curtainOpen += (targetOpen - this.curtainOpen) * Math.min(1, dt * openRate)
     const openVel = (this.curtainOpen - prevOpen) / Math.max(0.008, dt)
     this.curtainSway += (Math.max(-1, Math.min(1, openVel * 0.45)) - this.curtainSway) * Math.min(1, dt * 6.0)
 

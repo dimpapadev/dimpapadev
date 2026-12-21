@@ -628,6 +628,13 @@ export class ForegroundStage {
     return this._worldToScreen(p.group.position.x + p.w * 0.08, p.group.position.y + p.h * 0.96)
   }
 
+  getRedButtonScreen() {
+    const p = this.props.dev
+    if (!p) return null
+    // Front-left open walnut tabletop right in front of the monitor
+    return this._worldToScreen(p.group.position.x - p.w * 0.34, p.group.position.y + p.h * 0.515)
+  }
+
   getDogHeadScreen() {
     const p = this.props.dog
     return this._worldToScreen(p.group.position.x + p.w * 0.14 * this.dogDir, p.group.position.y + p.h * 1.05)

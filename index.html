@@ -30,6 +30,83 @@
     <button type="button" class="stage-hotspot" data-prop="vinyl" aria-label="Click vinyl turntable to toggle ambient audio"></button>
     <button type="button" class="stage-hotspot" data-prop="cat" aria-label="Click cat to interact"></button>
     <button type="button" class="stage-hotspot" data-prop="dog" aria-label="Click Yorkshire Terrier to interact"></button>
+    <button type="button" id="desk-red-button" class="desk-red-btn" aria-label="Red button on desk — Do Not Press" title="DO NOT PRESS">
+      <span class="red-btn-base"></span>
+      <span class="red-btn-dome"></span>
+    </button>
+  </div>
+
+  <!-- Outside-the-window cinematic layer (clipped to panoramic Aegean window, behind foreground desk/pets) -->
+  <div id="window-nuke-stage" aria-hidden="true">
+    <canvas id="nuke-fx-canvas"></canvas>
+    <div id="vibe-coder-wrap">
+      <div id="vibe-coder-bubble" role="status" aria-live="polite"></div>
+      <img id="vibe-coder-img" alt="Goofy cartoon vibe coder holding a laptop" />
+    </div>
+    <div id="falling-nuke">
+      <svg viewBox="0 0 64 132" width="54" height="112" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="nukeTrail" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fff4cc" stop-opacity="0" />
+            <stop offset="100%" stop-color="#ffaa44" stop-opacity="0.72" />
+          </linearGradient>
+          <linearGradient id="nukeMetal" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#1b2029" />
+            <stop offset="42%" stop-color="#4e5868" />
+            <stop offset="72%" stop-color="#2a313d" />
+            <stop offset="100%" stop-color="#12161d" />
+          </linearGradient>
+        </defs>
+        <!-- Subtle Mach falling vapor trail -->
+        <polygon points="24,0 40,0 35,34 29,34" fill="url(#nukeTrail)" />
+        <!-- Tail fins -->
+        <polygon points="14,24 25,38 25,52 10,48" fill="#232a36" stroke="#0d1017" stroke-width="1.5" />
+        <polygon points="50,24 39,38 39,52 54,48" fill="#232a36" stroke="#0d1017" stroke-width="1.5" />
+        <rect x="29.5" y="24" width="5" height="24" fill="#3a4352" />
+        <!-- Stabilizer ring -->
+        <rect x="14" y="34" width="36" height="5" rx="2" fill="#37404e" stroke="#0d1017" stroke-width="1.2" />
+        <!-- Main bomb casing -->
+        <path d="M21,44 L43,44 C48,66 47,96 32,126 C17,96 16,66 21,44 Z" fill="url(#nukeMetal)" stroke="#0d1017" stroke-width="2" />
+        <!-- Yellow hazard warning stripes -->
+        <path d="M20,62 L44,62 L45,70 L19,70 Z" fill="#f5c542" />
+        <path d="M19.5,74 L44.5,74 L44,78 L20,78 Z" fill="#e04338" />
+        <!-- Radiation trefoil dot -->
+        <circle cx="32" cy="91" r="5.5" fill="#f5c542" opacity="0.92" />
+        <circle cx="32" cy="91" r="2.1" fill="#181c24" />
+        <!-- Nose cone tip -->
+        <path d="M27,114 Q32,127 37,114 Z" fill="#d9382e" />
+      </svg>
+    </div>
+  </div>
+
+  <!-- "This is fine." meme pop-up on red button press -->
+  <div id="fine-meme-overlay" aria-hidden="true">
+    <div class="fine-meme-card">
+      <div class="fine-meme-header">
+        <span class="fine-dot"></span>
+        <span>PROD_DEPLOY.EXE // STATUS: FINE</span>
+      </div>
+      <img id="fine-meme-img" alt="This is fine meme" />
+    </div>
+  </div>
+
+  <!-- Pure incandescent nuclear whiteout flash -->
+  <div id="nuke-whiteout" aria-hidden="true"></div>
+
+  <!-- Pitch-black Ferris Bueller's Day Off post-credits finale -->
+  <div id="ferris-finale" role="dialog" aria-modal="true" aria-label="Post-credits message">
+    <div id="ferris-actor">
+      <img id="ferris-img" alt="CRT-head programmer wearing red striped bathrobe" />
+      <div id="ferris-crt-screen">
+        <div class="ferris-crt-scanlines" aria-hidden="true"></div>
+        <div class="ferris-crt-glare" aria-hidden="true"></div>
+        <div id="ferris-terminal-text" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    <div id="ferris-actions" class="ferris-actions">
+      <button type="button" id="ferris-senses-btn" class="ferris-btn senses-btn">&#8634; Come back to your senses</button>
+      <button type="button" id="ferris-madness-btn" class="ferris-btn madness-btn">&#9762; Embrace the madness</button>
+    </div>
   </div>
 
   <!-- Classy Floating Pet Action Docks (appear cleanly on click, dismiss automatically) -->

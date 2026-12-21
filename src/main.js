@@ -2,6 +2,7 @@ import './style.css'
 import { PixelWorld } from './scene.js'
 import { ForegroundStage } from './stage3d.js'
 import { RetroAudio } from './audio.js'
+import { NukeSequence } from './nukeSequence.js'
 import {
   RADAR_ATTRIBUTES,
   LIFECYCLE_STAGES,
@@ -296,6 +297,40 @@ stageHotspots.forEach((btn) => {
     handlePropClick(id, e)
   })
 })
+
+// Glossy Red Emergency Button on the programmer's walnut desk ("DO NOT PRESS")
+const deskRedBtn = document.getElementById('desk-red-button')
+const nukeSequence = new NukeSequence({
+  world,
+  stage3d,
+  audio,
+  onStart: () => {
+    closePetDocks()
+    stageTooltip?.classList.remove('visible')
+    if (audio.enabled) {
+      audio.stop()
+      document.body.classList.remove('audio-on')
+      stage3d.setAudioPlaying(false)
+      toggleAudioBtn?.classList.remove('active')
+      toggleAudioBtn?.setAttribute('aria-pressed', 'false')
+    }
+  },
+})
+
+if (deskRedBtn) {
+  deskRedBtn.addEventListener('mouseenter', () => {
+    if (!stageTooltip || activePetDock || nukeSequence.active) return
+    stageTooltip.textContent = '● DO NOT PRESS — Big Red Deploy Button'
+    stageTooltip.classList.add('visible')
+  })
+  deskRedBtn.addEventListener('mouseleave', () => {
+    stageTooltip?.classList.remove('visible')
+  })
+  deskRedBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    nukeSequence.start()
+  })
+}
 
 // ---------------- Assets ----------------
 const bearSprites = Array.from(document.querySelectorAll('.bear-sprite'))
@@ -1397,6 +1432,15 @@ function tick() {
     btn.style.width = `${rect.width}px`
     btn.style.height = `${rect.height}px`
   })
+
+  // Sync the glossy red button right onto the programmer's walnut desk corner
+  if (deskRedBtn) {
+    const rb = stage3d.getRedButtonScreen()
+    if (rb) {
+      deskRedBtn.style.left = `${rb.x}px`
+      deskRedBtn.style.top = `${rb.y}px`
+    }
+  }
 
   // Sync Radiohead bears
   const bearAnchors = world.getBearAnchors()

@@ -561,4 +561,193 @@ export class RetroAudio {
       this._playTone(n, now + idx * 0.055, 0.16, 'triangle', 0.09, 3000, this.sfxBus)
     })
   }
+
+  // ---------------- Red-Button Easter Egg Cinematic SFX ----------------
+  // Always unlocks a dedicated cinematic bus on user gesture (even when background music is off)
+  _ensureCinematicBus() {
+    this._ensureContext()
+    if (!this.ctx) return null
+    if (this.ctx.state === 'suspended') this.ctx.resume()
+    if (!this.cineBus) {
+      this.cineBus = this.ctx.createGain()
+      this.cineBus.gain.value = 0.72
+      this.cineBus.connect(this.ctx.destination)
+    }
+    return this.cineBus
+  }
+
+  playRedButton() {
+    const bus = this._ensureCinematicBus()
+    if (!bus) return
+    const now = this.ctx.currentTime
+    // Heavy tactile emergency button clunk + warning double-beep
+    this._playTone(135, now, 0.09, 'triangle', 0.42, 600, bus)
+    this._playTone(72, now + 0.015, 0.14, 'sine', 0.48, 280, bus)
+    this._playTone(580, now + 0.09, 0.1, 'sawtooth', 0.12, 1800, bus)
+    this._playTone(440, now + 0.22, 0.14, 'sawtooth', 0.12, 1600, bus)
+  }
+
+  playVibeShout(step = 1) {
+    const bus = this._ensureCinematicBus()
+    if (!bus) return
+    const now = this.ctx.currentTime
+    if (step === 3) {
+      // Dramatic "DEPLOY!!" key-smash + chaotic synth stab
+      this._playTone(220, now, 0.18, 'sawtooth', 0.22, 2400, bus)
+      this._playTone(330, now + 0.02, 0.22, 'square', 0.16, 2600, bus)
+      this._playTone(660, now + 0.05, 0.26, 'triangle', 0.2, 3200, bus)
+    } else {
+      // Goofy cartoon pop-chirp
+      const f = step === 1 ? 480 : 540
+      this._playTone(f, now, 0.07, 'triangle', 0.16, 2400, bus)
+      this._playTone(f * 1.45, now + 0.04, 0.09, 'sine', 0.14, 3000, bus)
+    }
+  }
+
+  playNukeWhistle(duration = 1.65) {
+    const bus = this._ensureCinematicBus()
+    if (!bus) return
+    const now = this.ctx.currentTime
+    const osc = this.ctx.createOscillator()
+    const filter = this.ctx.createBiquadFilter()
+    const gain = this.ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(1480, now)
+    osc.frequency.exponentialRampToValueAtTime(210, now + duration)
+    filter.type = 'bandpass'
+    filter.frequency.setValueAtTime(1100, now)
+    filter.frequency.exponentialRampToValueAtTime(260, now + duration)
+    filter.Q.value = 1.8
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.linearRampToValueAtTime(0.22, now + 0.22)
+    gain.gain.setValueAtTime(0.26, now + duration - 0.12)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration)
+    osc.connect(filter)
+    filter.connect(gain)
+    gain.connect(bus)
+    osc.start(now)
+    osc.stop(now + duration + 0.04)
+  }
+
+  playNukeBoom() {
+    const bus = this._ensureCinematicBus()
+    if (!bus) return
+    const now = this.ctx.currentTime
+
+    // 1. Massive deep sub-bass shockwave impact
+    const sub = this.ctx.createOscillator()
+    const subGain = this.ctx.createGain()
+    sub.type = 'sine'
+    sub.frequency.setValueAtTime(110, now)
+    sub.frequency.exponentialRampToValueAtTime(26, now + 1.8)
+    subGain.gain.setValueAtTime(0.0001, now)
+    subGain.gain.linearRampToValueAtTime(0.88, now + 0.015)
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.2)
+    sub.connect(subGain)
+    subGain.connect(bus)
+    sub.start(now)
+    sub.stop(now + 3.3)
+
+    // 2. Rolling filtered explosion roar (3.6s filtered noise tail)
+    if (this.noiseBuffer) {
+      const noise = this.ctx.createBufferSource()
+      noise.buffer = this.noiseBuffer
+      noise.loop = true
+      const lp = this.ctx.createBiquadFilter()
+      lp.type = 'lowpass'
+      lp.frequency.setValueAtTime(1600, now)
+      lp.frequency.exponentialRampToValueAtTime(140, now + 3.4)
+      lp.Q.value = 1.1
+      const ng = this.ctx.createGain()
+      ng.gain.setValueAtTime(0.0001, now)
+      ng.gain.linearRampToValueAtTime(0.68, now + 0.025)
+      ng.gain.exponentialRampToValueAtTime(0.24, now + 1.1)
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 3.6)
+      noise.connect(lp)
+      lp.connect(ng)
+      ng.connect(bus)
+      noise.start(now)
+      noise.stop(now + 3.7)
+    }
+
+    // 3. Subtle ethereal whiteout flash shimmer (high ringing hush fading out gently)
+    const ring = this.ctx.createOscillator()
+    const ringGain = this.ctx.createGain()
+    ring.type = 'sine'
+    ring.frequency.setValueAtTime(2480, now + 0.8)
+    ringGain.gain.setValueAtTime(0.0001, now + 0.8)
+    ringGain.gain.linearRampToValueAtTime(0.032, now + 2.0)
+    ringGain.gain.exponentialRampToValueAtTime(0.0001, now + 6.4)
+    ring.connect(ringGain)
+    ringGain.connect(bus)
+    ring.start(now + 0.8)
+    ring.stop(now + 6.5)
+  }
+
+  playFootsteps(count = 5, intervalSec = 0.44) {
+    const bus = this._ensureCinematicBus()
+    if (!bus || !this.noiseBuffer) return
+    const base = this.ctx.currentTime
+    for (let i = 0; i < count; i++) {
+      const t = base + i * intervalSec
+      const vol = 0.12 + (i / Math.max(1, count - 1)) * 0.18
+      // Soft slipper/hardwood step thud
+      const thud = this.ctx.createOscillator()
+      const tg = this.ctx.createGain()
+      thud.type = 'sine'
+      thud.frequency.setValueAtTime(98 - (i % 2) * 8, t)
+      thud.frequency.exponentialRampToValueAtTime(42, t + 0.08)
+      tg.gain.setValueAtTime(0.0001, t)
+      tg.gain.linearRampToValueAtTime(vol, t + 0.01)
+      tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.1)
+      thud.connect(tg)
+      tg.connect(bus)
+      thud.start(t)
+      thud.stop(t + 0.12)
+
+      // Subtle fabric shuffle brush
+      const brush = this.ctx.createBufferSource()
+      brush.buffer = this.noiseBuffer
+      const bp = this.ctx.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.frequency.value = 950
+      bp.Q.value = 1.4
+      const bg = this.ctx.createGain()
+      bg.gain.setValueAtTime(vol * 0.22, t)
+      bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.07)
+      brush.connect(bp)
+      bp.connect(bg)
+      bg.connect(bus)
+      brush.start(t)
+      brush.stop(t + 0.085)
+    }
+  }
+
+  playCrtPowerOn() {
+    const bus = this._ensureCinematicBus()
+    if (!bus) return
+    const now = this.ctx.currentTime
+    // Authentic CRT flyback power-on chirp + subtle warm hum
+    const osc = this.ctx.createOscillator()
+    const g = this.ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(140, now)
+    osc.frequency.exponentialRampToValueAtTime(2200, now + 0.09)
+    osc.frequency.exponentialRampToValueAtTime(1650, now + 0.24)
+    g.gain.setValueAtTime(0.0001, now)
+    g.gain.linearRampToValueAtTime(0.09, now + 0.04)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.28)
+    osc.connect(g)
+    g.connect(bus)
+    osc.start(now)
+    osc.stop(now + 0.3)
+  }
+
+  playKeyTick() {
+    const bus = this._ensureCinematicBus()
+    if (!bus) return
+    const now = this.ctx.currentTime
+    const f = 780 + Math.random() * 140
+    this._playTone(f, now, 0.022, 'square', 0.032, 2200, bus)
+  }
 }
