@@ -1,7 +1,7 @@
-import thisIsFineSrc from './assets/this-is-fine.png'
-import vibeCoderSrc from './assets/vibe-coder.png'
-import devBathrobeSrc from './assets/dev-bathrobe.png'
-import nukeMushroomSrc from './assets/nuke-mushroom.png'
+import thisIsFineSrc from './assets/this-is-fine.webp'
+import vibeCoderSrc from './assets/vibe-coder.webp'
+import devBathrobeSrc from './assets/dev-bathrobe.webp'
+import nukeMushroomSrc from './assets/nuke-mushroom.webp'
 
 // ============================================================================
 // NukeSequence — "DO NOT PRESS" Desk Red Button Cinematic Easter Egg
@@ -31,6 +31,7 @@ export class NukeSequence {
     this.onEnd = onEnd
 
     this.active = false
+    this.coveringViewport = false
     this.startTime = 0
     this.rafId = null
     this.timeouts = []
@@ -229,9 +230,14 @@ export class NukeSequence {
     return rect
   }
 
+  isCoveringViewport() {
+    return this.active && this.coveringViewport
+  }
+
   start() {
     if (this.active) return
     this.active = true
+    this.coveringViewport = false
     this.triggeredEvents.clear()
     this.particles = []
     this.typingActive = false
@@ -292,6 +298,7 @@ export class NukeSequence {
   stop() {
     if (!this.active) return
     this.active = false
+    this.coveringViewport = false
     this.typingActive = false
     this._clearTimers()
 
@@ -669,6 +676,7 @@ export class NukeSequence {
       const easeBlack = blackT * blackT * (3 - 2 * blackT)
       this.ferrisOverlay.style.opacity = String(easeBlack)
       if (blackT >= 1 && this.whiteoutEl) {
+        this.coveringViewport = true
         this.whiteoutEl.style.opacity = '0'
         this.whiteoutEl.classList.remove('active')
       }

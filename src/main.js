@@ -2,7 +2,6 @@ import './style.css'
 import { PixelWorld } from './scene.js'
 import { ForegroundStage } from './stage3d.js'
 import { RetroAudio } from './audio.js'
-import { NukeSequence } from './nukeSequence.js'
 import {
   RADAR_ATTRIBUTES,
   LIFECYCLE_STAGES,
@@ -251,6 +250,11 @@ const stage3d = new ForegroundStage(stageCanvas, {
       stageTooltip.classList.remove('visible')
     }
   },
+  onLayout: () => {
+    requestAnimationFrame(() => {
+      if (typeof syncStaticStageLayout === 'function') syncStaticStageLayout()
+    })
+  },
 })
 
 // Wire Pet Action Dock buttons
@@ -324,27 +328,47 @@ function clearRedButtonHover(restoreMusic = true) {
   stage3d.setGesture(false)
 }
 
-const nukeSequence = new NukeSequence({
-  world,
-  stage3d,
-  audio,
-  onStart: () => {
-    clearRedButtonHover(false)
-    closePetDocks()
-    stageTooltip?.classList.remove('visible')
-    if (audio.enabled) {
-      audio.stop()
-      document.body.classList.remove('audio-on')
-      stage3d.setAudioPlaying(false)
-      toggleAudioBtn?.classList.remove('active')
-      toggleAudioBtn?.setAttribute('aria-pressed', 'false')
-    }
-  },
-})
+// Lazy-loaded Red-Button Easter Egg module (0 KB of Easter egg JS/images fetched until hover/click!)
+let nukeSequence = null
+let nukeLoadPromise = null
+
+function ensureNukeSequence() {
+  if (nukeSequence) return Promise.resolve(nukeSequence)
+  if (!nukeLoadPromise) {
+    nukeLoadPromise = import('./nukeSequence.js').then(({ NukeSequence }) => {
+      nukeSequence = new NukeSequence({
+        world,
+        stage3d,
+        audio,
+        onStart: () => {
+          clearRedButtonHover(false)
+          closePetDocks()
+          stageTooltip?.classList.remove('visible')
+          if (audio.enabled) {
+            audio.stop()
+            document.body.classList.remove('audio-on')
+            stage3d.setAudioPlaying(false)
+            toggleAudioBtn?.classList.remove('active')
+            toggleAudioBtn?.setAttribute('aria-pressed', 'false')
+          }
+        },
+        onEnd: () => {
+          world.resetTimer()
+          stage3d.resetTimer()
+          syncStaticStageLayout()
+        },
+      })
+      return nukeSequence
+    })
+  }
+  return nukeLoadPromise
+}
 
 if (deskRedBtn) {
   deskRedBtn.addEventListener('mouseenter', () => {
-    if (nukeSequence.active) return
+    if (nukeSequence?.active) return
+    // Silently warm up the lazy Easter egg bundle & textures while Galvanize chants!
+    ensureNukeSequence()
     closePetDocks()
     redBtnHoverActive = true
     propSpeechLockUntil = performance.now() + 60000
@@ -370,7 +394,7 @@ if (deskRedBtn) {
   deskRedBtn.addEventListener('click', (e) => {
     e.stopPropagation()
     propSpeechLockUntil = 0
-    nukeSequence.start()
+    ensureNukeSequence().then((seq) => seq.start())
   })
 }
 
@@ -632,17 +656,20 @@ glassPanels.forEach((panel) => {
   })
 })
 
-// ---------------- Interactive Tech Stack Power Bars, Filters & Synergies ----------------
+// ---------------- Interactive Tech Stack Architectural Rows, Filters & Synergies ----------------
 const invPowerItems = Array.from(document.querySelectorAll('.inv-list li[data-power]'))
 invPowerItems.forEach((li) => {
   const power = li.dataset.power
+  const title = li.dataset.title || ''
   const nameSpan = li.querySelector('.inv-name')
   const labelText = nameSpan ? nameSpan.textContent : li.textContent.trim()
+  const dossier = SKILL_DOSSIERS[title]
+  const tierLabel = dossier?.tier || (Number(power) >= 92 ? 'CORE' : 'PRODUCTION')
   li.style.setProperty('--power', `${power}%`)
   li.innerHTML = `
     <div class="inv-row-top">
       <span class="inv-name">${labelText}</span>
-      <span class="inv-pct">${power}%</span>
+      <span class="inv-tier">${tierLabel}</span>
     </div>
     <div class="power-bar-track"><div class="power-bar-fill"></div></div>
   `
@@ -689,51 +716,27 @@ allInvItems.forEach((item) => {
   item.addEventListener('mouseleave', clearSynergies)
 })
 
-// ---------------- Skill Hover -> Debounced Speech Bubbles (zero hover-spam buzz) ----------------
-function setSpeechSet(cat = 'default') {
-  const lines = SPEECH_LINES[cat] || SPEECH_LINES.default
-  const useDefault = lastHoverCount % 3 === 0 || !SPEECH_LINES[cat]
-  const pick = useDefault ? SPEECH_LINES.default : lines
-  speechBubble.textContent = pick.avatar
-  dogSpeechBubble.textContent = pick.dog
-  catSpeechBubble.textContent = pick.cat
-  lastHoverCount++
-}
-
+// ---------------- Skill Hover -> Clean Editorial Dossier Hint (zero corny cartoon bubbles) ----------------
 const skillEls = Array.from(
   document.querySelectorAll('.tag, .inv-list li, .armory-item, .badge, .pipe-node')
 )
 
-let skillHoverShowTimer = null
-let skillHoverHideTimer = null
-
 skillEls.forEach((el) => {
-  el.addEventListener('mouseenter', () => {
-    if (performance.now() < propSpeechLockUntil) return
-    clearTimeout(skillHoverHideTimer)
-    clearTimeout(skillHoverShowTimer)
-    skillHoverShowTimer = setTimeout(() => {
-      if (performance.now() < propSpeechLockUntil) return
-      setSpeechSet(el.dataset.cat || 'default')
-      stage3d.setGesture(true)
-      stage3d.setDogPaused(true)
-      speechBubble.classList.add('visible')
-      dogSpeechBubble.classList.add('visible')
-      catSpeechBubble.classList.add('visible')
-    }, 180)
+  el.addEventListener('mouseenter', (e) => {
+    if (redBtnHoverActive || nukeSequence?.active || !stageTooltip) return
+    const title = el.dataset.title || el.textContent.trim()
+    const dossier = SKILL_DOSSIERS[title]
+    const ctx = dossier ? `${dossier.tier} · ${dossier.context}` : 'Click to inspect dossier'
+    stageTooltip.textContent = `${title} — ${ctx}`
+    if (e.clientX) {
+      stageTooltip.style.left = `${e.clientX}px`
+      stageTooltip.style.top = `${e.clientY}px`
+    }
+    stageTooltip.classList.add('visible')
   })
   el.addEventListener('mouseleave', () => {
-    clearTimeout(skillHoverShowTimer)
-    if (performance.now() < propSpeechLockUntil) return
-    clearTimeout(skillHoverHideTimer)
-    skillHoverHideTimer = setTimeout(() => {
-      if (performance.now() < propSpeechLockUntil) return
-      stage3d.setGesture(false)
-      stage3d.setDogPaused(false)
-      speechBubble.classList.remove('visible')
-      dogSpeechBubble.classList.remove('visible')
-      catSpeechBubble.classList.remove('visible')
-    }, 110)
+    if (redBtnHoverActive || !stageTooltip) return
+    stageTooltip.classList.remove('visible')
   })
 })
 
@@ -948,6 +951,7 @@ if (radarCanvas) {
       const attr = RADAR_ATTRIBUTES[idx]
       radarReadoutTitle.textContent = `${attr.label} // ${attr.value}%`
       radarReadoutDesc.textContent = attr.detail
+      drawRadar()
     }
   })
   radarCanvas.addEventListener('mouseleave', () => {
@@ -955,8 +959,10 @@ if (radarCanvas) {
     radarReadoutTitle.textContent = 'FULL-LIFECYCLE PROFILE'
     radarReadoutDesc.textContent =
       'Hover any vertex to inspect depth across backend, cloud, frontend, DevOps, security & architecture.'
+    drawRadar()
   })
 }
+drawRadar()
 
 // ---------------- System Lifecycle Ownership Stepper (Section 2-1) ----------------
 const lifecycleTabsEl = document.getElementById('lifecycle-tabs')
@@ -1405,70 +1411,40 @@ function clampX(x) {
   return Math.max(pad, Math.min(window.innerWidth - pad, x))
 }
 
-// ---------------- Main Animation Loop ----------------
+// ---------------- Main Animation Loop (Zero Static DOM Reflows + Visibility Pause) ----------------
 const aboutSection = document.getElementById('about')
+const dogHotspot = stageHotspots.find((b) => b.dataset.prop === 'dog')
+const staticHotspots = stageHotspots.filter((b) => b.dataset.prop !== 'dog')
 
-function tick() {
-  world.update()
+let cachedDevX = 240
+let cachedCatX = 1100
+let lastAccentHex = ''
+let rafRunning = false
 
-  const accentHex = world.getCurrentAccentHex()
-  document.documentElement.style.setProperty('--level-accent', accentHex)
-  stage3d.setAccentColor(accentHex)
-  stage3d.update(ptrNormX, ptrNormY)
-
-  // Animate capability radar smoothly once About is in view
-  if (aboutSection && aboutSection.classList.contains('in-view') && radarAnimProgress < 1) {
-    radarAnimProgress = Math.min(1, radarAnimProgress + 0.045)
-  }
-  drawRadar()
-
-  // Sync speech bubbles & cat Zzz to exact projected head positions (with smart anti-overlap!)
+function syncStaticStageLayout() {
   const devHead = stage3d.getDevHeadScreen()
-  const dogHead = stage3d.getDogHeadScreen()
   const catHead = stage3d.getCatHeadScreen()
+  cachedDevX = clampX(devHead.x)
+  cachedCatX = clampX(catHead.x)
 
-  const devX = clampX(devHead.x)
-  const dogX = clampX(dogHead.x)
-  const catX = clampX(catHead.x)
-
-  let dogY = dogHead.y - 10
-  const bubbleAvoidDist = redBtnHoverActive ? 300 : 240
-  const bubbleLift = redBtnHoverActive ? 132 : 72
-  if (Math.abs(dogX - catX) < bubbleAvoidDist) {
-    dogY -= bubbleLift
-  } else if (Math.abs(dogX - devX) < bubbleAvoidDist) {
-    dogY -= bubbleLift
-  }
-
-  speechBubble.style.left = `${devX}px`
+  speechBubble.style.left = `${cachedDevX}px`
   speechBubble.style.top = `${devHead.y - 10}px`
 
-  dogSpeechBubble.style.left = `${dogX}px`
-  dogSpeechBubble.style.top = `${dogY}px`
-
-  catSpeechBubble.style.left = `${catX}px`
+  catSpeechBubble.style.left = `${cachedCatX}px`
   catSpeechBubble.style.top = `${catHead.y - 10}px`
 
   if (catZzzFloat) {
     catZzzFloat.style.left = `${catHead.x + 20}px`
     catZzzFloat.style.top = `${catHead.y + 18}px`
-    catZzzFloat.classList.toggle('awake', !stage3d.isCatSleeping())
   }
 
-  // Keep open pet action docks docked cleanly right above each pet!
-  if (dogDock) {
-    const dockX = Math.max(165, Math.min(window.innerWidth - 165, dogHead.x))
-    dogDock.style.left = `${dockX}px`
-    dogDock.style.top = `${dogHead.y}px`
-  }
   if (catDock) {
     const dockX = Math.max(175, Math.min(window.innerWidth - 175, catHead.x))
     catDock.style.left = `${dockX}px`
     catDock.style.top = `${catHead.y}px`
   }
 
-  // Sync accessible interactive hotspots directly over each studio subject
-  stageHotspots.forEach((btn) => {
+  staticHotspots.forEach((btn) => {
     const rect = stage3d.getPropScreenRect(btn.dataset.prop)
     if (!rect) return
     btn.style.left = `${rect.left}px`
@@ -1477,7 +1453,6 @@ function tick() {
     btn.style.height = `${rect.height}px`
   })
 
-  // Sync the glossy red button right onto the programmer's walnut desk corner
   if (deskRedBtn) {
     const rb = stage3d.getRedButtonScreen()
     if (rb) {
@@ -1485,20 +1460,97 @@ function tick() {
       deskRedBtn.style.top = `${rb.y}px`
     }
   }
+}
 
-  // Sync Radiohead bears
-  const bearAnchors = world.getBearAnchors()
-  bearSprites.forEach((img, i) => {
-    const anchor = bearAnchors[i]
-    img.style.left = `${anchor.x}px`
-    img.style.top = `${anchor.y}px`
-    img.style.opacity = anchor.opacity
-    img.style.pointerEvents = anchor.alive ? 'auto' : 'none'
-    img.style.transform = `translate(-50%, -50%) scale(${anchor.scale})`
-  })
+window.addEventListener('resize', () => {
+  syncStaticStageLayout()
+  drawRadar()
+})
+syncStaticStageLayout()
+
+function tick() {
+  if (document.hidden) {
+    rafRunning = false
+    return
+  }
+  rafRunning = true
+
+  // Pause both WebGL scenes completely while the pitch-black Ferris Bueller finale covers the viewport!
+  if (!nukeSequence?.isCoveringViewport()) {
+    world.update()
+
+    const accentHex = world.getCurrentAccentHex()
+    if (accentHex !== lastAccentHex) {
+      lastAccentHex = accentHex
+      document.documentElement.style.setProperty('--level-accent', accentHex)
+      stage3d.setAccentColor(accentHex)
+    }
+    stage3d.update(ptrNormX, ptrNormY)
+
+    // Only animate & repaint capability radar while its entry progress is running (0 -> 1)
+    if (aboutSection && aboutSection.classList.contains('in-view') && radarAnimProgress < 1) {
+      radarAnimProgress = Math.min(1, radarAnimProgress + 0.045)
+      drawRadar()
+    }
+
+    // Update only moving elements (dog hotspot, dog bubble/dock, cat sleep state, visible bears)
+    const dogHead = stage3d.getDogHeadScreen()
+    const dogX = clampX(dogHead.x)
+
+    if (dogSpeechBubble.classList.contains('visible')) {
+      let dogY = dogHead.y - 10
+      const bubbleAvoidDist = redBtnHoverActive ? 300 : 240
+      const bubbleLift = redBtnHoverActive ? 132 : 72
+      if (Math.abs(dogX - cachedCatX) < bubbleAvoidDist || Math.abs(dogX - cachedDevX) < bubbleAvoidDist) {
+        dogY -= bubbleLift
+      }
+      dogSpeechBubble.style.left = `${dogX}px`
+      dogSpeechBubble.style.top = `${dogY}px`
+    }
+
+    if (catZzzFloat) {
+      catZzzFloat.classList.toggle('awake', !stage3d.isCatSleeping())
+    }
+
+    if (dogDock && activePetDock === 'dog') {
+      const dockX = Math.max(165, Math.min(window.innerWidth - 165, dogHead.x))
+      dogDock.style.left = `${dockX}px`
+      dogDock.style.top = `${dogHead.y}px`
+    }
+
+    if (dogHotspot && !nukeSequence?.active) {
+      const rect = stage3d.getPropScreenRect('dog')
+      if (rect) {
+        dogHotspot.style.left = `${rect.left}px`
+        dogHotspot.style.top = `${rect.top}px`
+        dogHotspot.style.width = `${rect.width}px`
+        dogHotspot.style.height = `${rect.height}px`
+      }
+    }
+
+    if (!nukeSequence?.active) {
+      const bearAnchors = world.getBearAnchors()
+      bearSprites.forEach((img, i) => {
+        const anchor = bearAnchors[i]
+        img.style.opacity = anchor.opacity
+        img.style.pointerEvents = anchor.alive ? 'auto' : 'none'
+        if (anchor.opacity > 0.01) {
+          img.style.transform = `translate3d(${anchor.x.toFixed(1)}px, ${anchor.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${anchor.scale})`
+        }
+      })
+    }
+  }
 
   requestAnimationFrame(tick)
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !rafRunning) {
+    world.resetTimer()
+    stage3d.resetTimer()
+    requestAnimationFrame(tick)
+  }
+})
 
 updateScoreDisplay()
 tick()

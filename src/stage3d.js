@@ -1,13 +1,15 @@
 import * as THREE from 'three'
-import devImgSrc from './assets/dev-studio.png'
-import vinylImgSrc from './assets/vinyl-studio.png'
-import dogWalk1Src from './assets/dog-studio.png'
-import dogWalk2Src from './assets/dog-walk2.png'
-import dogSitSrc from './assets/dog-sit.png'
-import dogJumpSrc from './assets/dog-jump.png'
-import catSleepSrc from './assets/cat-studio.png'
-import catAwakeSrc from './assets/cat-awake.png'
-import catStretchSrc from './assets/cat-stretch.png'
+import devImgSrc from './assets/dev-studio.webp'
+import vinylImgSrc from './assets/vinyl-studio.webp'
+import dogWalk1Src from './assets/dog-studio.webp'
+import dogWalk2Src from './assets/dog-walk2.webp'
+import dogSitSrc from './assets/dog-sit.webp'
+import dogJumpSrc from './assets/dog-jump.webp'
+import catSleepSrc from './assets/cat-studio.webp'
+import catAwakeSrc from './assets/cat-awake.webp'
+import catStretchSrc from './assets/cat-stretch.webp'
+import oliveTreeSrc from './assets/olive-tree.webp'
+import akariLampSrc from './assets/akari-lamp.webp'
 
 // ============================================================================
 // ForegroundStage — Photorealistic Multi-Pose Cinemagraph Stage
@@ -140,6 +142,11 @@ const CINEMAGRAPH_FRAG = `
       float earMask = smoothstep(0.45, 0.65, uv.x) * smoothstep(0.65, 0.85, uv.y);
       float twitch = pow(max(0.0, sin(uTime * 1.7)), 32.0) * 0.008;
       p.x += twitch * earMask;
+    } else if (uMode == 4) {
+      // ARCHITECTURAL OLIVE TREE: whisper-gentle Aegean breeze on upper foliage only (pot stays rock solid!)
+      float crownMask = smoothstep(0.36, 0.86, uv.y);
+      float sway = sin(uTime * 0.95 + uv.y * 2.8) * 0.0045 + sin(uTime * 1.7 + uv.x * 5.0) * 0.0018;
+      p.x += sway * crownMask;
     }
 
     return clamp(p, 0.002, 0.998);
@@ -215,6 +222,11 @@ const CINEMAGRAPH_FRAG = `
     } else if (uMode == 3 && uActivity > 0.05) {
       float halo = exp(-length((uv - vec2(0.55, 0.55)) * 3.6)) * uActivity * 0.16;
       col += vec3(0.96, 0.82, 0.58) * halo;
+    } else if (uMode == 5) {
+      // NOGUCHI AKARI FLOOR LANTERN: subtle breathing warm tungsten candlelit core
+      float core = exp(-length((uv - vec2(0.5, 0.54)) * 2.8));
+      float breathe = 0.07 + 0.035 * sin(uTime * 1.35);
+      col += vec3(1.0, 0.78, 0.44) * core * breathe;
     }
 
     gl_FragColor = vec4(col, tex.a);
@@ -225,7 +237,8 @@ export class ForegroundStage {
   constructor(canvas, callbacks = {}) {
     this.canvas = canvas
     this.callbacks = callbacks
-    this.clock = new THREE.Clock()
+    this._lastTimeMs = performance.now()
+    this._elapsed = 0
 
     this.gesture = false
     this.dogPaused = false
@@ -238,6 +251,7 @@ export class ForegroundStage {
 
     this.accentColor = new THREE.Color(0xd99b66)
     this.targetAccent = new THREE.Color(0xd99b66)
+    this._tmpMonitorTint = new THREE.Color(0x7aa8d6)
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -372,10 +386,26 @@ export class ForegroundStage {
   }
 
   _buildProps() {
+    this._createCinemagraphProp('plant', oliveTreeSrc, 4, 0.14, 242 / 760)
+    this._createCinemagraphProp('lamp', akariLampSrc, 5, 0.16, 369 / 520)
     this._createCinemagraphProp('dev', devImgSrc, 0, 0.2, 769 / 790)
     this._createCinemagraphProp('vinyl', vinylImgSrc, 1, 0.25, 449 / 640)
     this._createCinemagraphProp('cat', catSleepSrc, 3, 0.3, 640 / 540)
     this._createCinemagraphProp('dog', dogWalk1Src, 2, 0.55, 640 / 448)
+
+    // Soft warm tungsten room glow radiating gently behind the Noguchi Akari floor lantern
+    this.lampHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color: 0xf0b56d,
+        transparent: true,
+        opacity: 0.24,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    )
+    this.lampHalo.position.set(0, 0, -0.04)
+    this.props.lamp.group.add(this.lampHalo)
 
     this.devMonitorHalo = new THREE.Sprite(
       new THREE.SpriteMaterial({
@@ -468,15 +498,18 @@ export class ForegroundStage {
     const floorY = -0.94
 
     const specs = [
+      { id: 'plant', h: compact ? 0.42 : 0.68, x: aspect * 0.815, y: floorY + 0.035 },
+      { id: 'lamp', h: compact ? 0.18 : 0.26, x: aspect * 0.27, y: floorY + 0.025 },
       { id: 'dev', h: compact ? 0.44 : 0.61, x: -aspect * (compact ? 0.52 : 0.6), y: floorY },
       { id: 'vinyl', h: compact ? 0.27 : 0.38, x: -aspect * (compact ? 0.14 : 0.23), y: floorY + 0.01 },
-      { id: 'cat', h: compact ? 0.19 : 0.265, x: aspect * (compact ? 0.48 : 0.56), y: floorY + 0.01 },
+      { id: 'cat', h: compact ? 0.19 : 0.265, x: aspect * (compact ? 0.48 : 0.52), y: floorY + 0.01 },
       { id: 'dog', h: compact ? 0.165 : 0.225, x: this.dogX, y: floorY - 0.005 },
     ]
 
     specs.forEach(({ id, h, x, y }) => {
       const p = this.props[id]
       if (!p) return
+      if (id === 'plant' || id === 'lamp') p.group.visible = !compact
       const w = h * p.aspect
       p.w = w
       p.h = h
@@ -501,6 +534,18 @@ export class ForegroundStage {
         bar.position.set((i - 2) * 0.024, v.h + 0.055, 0.06)
       })
     }
+
+    const lp = this.props.lamp
+    if (lp && this.lampHalo) {
+      this.lampHalo.position.set(0, lp.h * 0.54, -0.04)
+      this.lampHalo.scale.set(lp.w * 2.8, lp.h * 2.3, 1)
+    }
+
+    if (this.callbacks.onLayout) this.callbacks.onLayout()
+  }
+
+  resetTimer() {
+    this._lastTimeMs = performance.now()
   }
 
   _resize() {
@@ -631,8 +676,8 @@ export class ForegroundStage {
   getRedButtonScreen() {
     const p = this.props.dev
     if (!p) return null
-    // Front-left open walnut tabletop right in front of the monitor
-    return this._worldToScreen(p.group.position.x - p.w * 0.34, p.group.position.y + p.h * 0.515)
+    // Seated squarely inboard on the open walnut tabletop in front of the monitor (never near the desk edge)
+    return this._worldToScreen(p.group.position.x - p.w * 0.205, p.group.position.y + p.h * 0.492)
   }
 
   getDogHeadScreen() {
@@ -766,8 +811,11 @@ export class ForegroundStage {
   }
 
   update(pointerParallaxX = 0, pointerParallaxY = 0) {
-    const dt = Math.min(0.05, this.clock.getDelta())
-    const t = this.clock.elapsedTime
+    const nowMs = performance.now()
+    const dt = Math.min(0.05, Math.max(0.001, (nowMs - this._lastTimeMs) / 1000))
+    this._lastTimeMs = nowMs
+    this._elapsed += dt
+    const t = this._elapsed
 
     this.accentColor.lerp(this.targetAccent, Math.min(1, dt * 2.5))
 
@@ -798,8 +846,12 @@ export class ForegroundStage {
     dev.uniforms.uActivity.value += (devAct - dev.uniforms.uActivity.value) * Math.min(1, dt * 5)
 
     if (this.devMonitorHalo) {
-      this.devMonitorHalo.material.color.copy(this.accentColor).lerp(new THREE.Color(0x7aa8d6), 0.55)
+      this.devMonitorHalo.material.color.copy(this.accentColor).lerp(this._tmpMonitorTint, 0.55)
       this.devMonitorHalo.material.opacity = 0.16 + Math.sin(t * 3.1) * 0.03 + (devAct > 0.7 ? 0.08 : 0)
+    }
+
+    if (this.lampHalo) {
+      this.lampHalo.material.opacity = 0.22 + Math.sin(t * 1.35) * 0.03
     }
 
     this.steamParticles.forEach((p) => {

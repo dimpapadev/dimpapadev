@@ -1,8 +1,8 @@
 import * as THREE from 'three'
-import signImgLeftSrc from './assets/image.png'
-import signImgRightSrc from './assets/images.jpg'
-import portisheadImgSrc from './assets/portishead-dummy.jpg'
-import mezzanineImgSrc from './assets/massive-attack-mezzanine.png'
+import signImgLeftSrc from './assets/wall-kendrick.webp'
+import signImgRightSrc from './assets/wall-jcole.webp'
+import portisheadImgSrc from './assets/portishead-dummy.webp'
+import mezzanineImgSrc from './assets/massive-attack-mezzanine.webp'
 
 // ============================================================================
 // PixelWorld — Architectural 8-Bit × Photorealistic Aegean Home Studio
@@ -214,12 +214,25 @@ export class PixelWorld {
   constructor(canvas, callbacks = {}) {
     this.canvas = canvas
     this.callbacks = callbacks
-    this.clock = new THREE.Clock()
+    this._lastTimeMs = performance.now()
+    this._elapsed = 0
     this.progress = 0
     this.scrollVelocity = 0
     this.smoothVelocity = 0
     this.themeIndex = 0
     this.targetTheme = THEMES[0]
+    this._targetColors = {
+      skyTop: new THREE.Color(THEMES[0].skyTop),
+      skyMid: new THREE.Color(THEMES[0].skyMid),
+      skyHorizon: new THREE.Color(THEMES[0].skyHorizon),
+      sunCore: new THREE.Color(THEMES[0].sunCore),
+      sunEdge: new THREE.Color(THEMES[0].sunEdge),
+      seaDeep: new THREE.Color(THEMES[0].seaDeep),
+      seaLit: new THREE.Color(THEMES[0].seaLit),
+      accent: new THREE.Color(THEMES[0].accent),
+      wallTint: new THREE.Color(THEMES[0].wallTint),
+    }
+    this._tmpOverdriveColor = new THREE.Color()
     this.retroMode = false
     this.overdriveTimer = 0
     this.winHalfW = 0.92
@@ -574,7 +587,40 @@ export class PixelWorld {
           // Crisp architectural plank bevel seams
           col *= (0.76 + 0.24 * seamX * seamZ);
 
-          // Soft warm sunset light streaming through the parted curtains onto the hardwood!
+          // Tasteful woven Mediterranean charcoal-oatmeal flatweave area rug framed cleanly by smoked walnut planks
+          float rugCx = 0.65;
+          float rugCz = 1.98;
+          float rugRx = 2.68;
+          float rugRz = 0.60;
+          float rdx = abs(px - rugCx) - rugRx;
+          float rdz = abs(pz - rugCz) - rugRz;
+          float rugSdf = max(rdx, rdz);
+
+          // Subtle soft contact shadow where rug meets hardwood planks
+          float rugShadow = smoothstep(0.24, 0.0, rugSdf) * (1.0 - smoothstep(0.02, -0.02, rugSdf));
+          col *= (1.0 - rugShadow * 0.34);
+
+          float rugMask = smoothstep(0.045, -0.035, rugSdf);
+          if (rugMask > 0.001) {
+            // Fine woven bouclé / flatweave linen texture
+            float weaveA = sin(px * 46.0 + floor(pz * 34.0) * 1.57) * 0.5 + 0.5;
+            float weaveB = sin(pz * 54.0) * 0.5 + 0.5;
+            float fabric = (weaveA * 0.62 + weaveB * 0.38) * 0.024;
+
+            vec3 rugBase = vec3(0.072, 0.068, 0.078) + fabric;
+            // Subtle warm-oatmeal architectural double border stripe inset from rug edge
+            float insetDist = -rugSdf;
+            float borderLine = smoothstep(0.035, 0.0, abs(insetDist - 0.14))
+                             + smoothstep(0.022, 0.0, abs(insetDist - 0.22)) * 0.65;
+            vec3 rugCol = mix(rugBase, vec3(0.20, 0.175, 0.155), clamp(borderLine, 0.0, 1.0) * 0.42);
+            // Subtle woven darker outer binding hem
+            float hem = smoothstep(0.065, 0.0, insetDist);
+            rugCol *= (1.0 - hem * 0.22);
+
+            col = mix(col, rugCol, rugMask);
+          }
+
+          // Soft warm sunset light streaming through the parted curtains onto the hardwood & rug!
           float distFromCenter = abs(uv.x - 0.5) * 2.0;
           float apertureFactor = mix(0.28, 1.0, uCurtainOpen);
           float effectiveWin = uWinHalfRatio * apertureFactor;
@@ -616,7 +662,38 @@ export class PixelWorld {
     this.wallGroup.position.z = -2.2
     this.scene.add(this.wallGroup)
 
-    this.wallMat = new THREE.MeshBasicMaterial({ color: THEMES[0].wallTint })
+    // Subtle Venetian matte-plaster studio walls with warm dusk light falloff & soft ceiling depth
+    this.wallMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uWallColor: { value: new THREE.Color(THEMES[0].wallTint) },
+        uSunEdge: { value: new THREE.Color(THEMES[0].sunEdge) },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        uniform vec3 uWallColor;
+        uniform vec3 uSunEdge;
+        void main() {
+          // Subtle soft matte plaster vertical gradient (richer near ceiling, gently warmed mid-wall)
+          float topShade = smoothstep(1.0, 0.62, vUv.y);
+          float botShade = smoothstep(0.0, 0.28, vUv.y);
+          vec3 col = uWallColor * (0.78 + 0.28 * topShade * (0.72 + 0.28 * botShade));
+          // Whisper-thin warm ambient bounce from the Aegean window & brass picture lights
+          float midGlow = exp(-pow((vUv.y - 0.56) / 0.34, 2.0));
+          col += uSunEdge * midGlow * 0.028;
+          // Ultra-fine matte architectural plaster grain
+          float grain = fract(sin(dot(floor(vUv * 420.0), vec2(12.9898, 78.233))) * 43758.5453) * 0.01;
+          col += grain - 0.005;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    })
     const trimMat = new THREE.MeshBasicMaterial({ color: 0x0b0d14 })
     const sillWoodMat = new THREE.MeshBasicMaterial({ color: 0x3b271c })
     const sillHiMat = new THREE.MeshBasicMaterial({ color: 0x6b4b38, transparent: true, opacity: 0.65 })
@@ -1199,7 +1276,7 @@ export class PixelWorld {
   }
 
   getBearAnchors() {
-    const t = this.clock.elapsedTime
+    const t = this._elapsed
     const curtainSpanHalf = (this.winHalfW || 0.92) + 0.05
     const leftEdgeFrac = 0.37 + (0.068 - 0.37) * this.curtainOpen
     const visibleHalfW = curtainSpanHalf * Math.max(0, 1 - 2 * leftEdgeFrac)
@@ -1284,6 +1361,19 @@ export class PixelWorld {
   }
 
   _updateSpaceInvaders(dt) {
+    // Pause & cleanly hide 8-bit Space Invaders during the red-button nuke sequence for an unobstructed cinema frame
+    if (this.curtainsForcedOpen) {
+      if (this.ship) this.ship.visible = false
+      this.projectiles.forEach((p) => {
+        p.sprite.visible = false
+      })
+      return
+    }
+    if (this.ship) this.ship.visible = true
+    this.projectiles.forEach((p) => {
+      p.sprite.visible = true
+    })
+
     const { min, max } = this._getPlayAreaX()
     const margin = 0.05
     this.ship.position.x += this.shipDir * dt * 0.24
@@ -1384,7 +1474,24 @@ export class PixelWorld {
   setProgress(progress, themeIndex) {
     this.progress = progress
     const idx = Math.min(THEMES.length - 1, Math.max(0, themeIndex))
-    this.targetTheme = THEMES[idx]
+    if (idx !== this.themeIndex) {
+      this.themeIndex = idx
+      const th = THEMES[idx]
+      this.targetTheme = th
+      this._targetColors.skyTop.setHex(th.skyTop)
+      this._targetColors.skyMid.setHex(th.skyMid)
+      this._targetColors.skyHorizon.setHex(th.skyHorizon)
+      this._targetColors.sunCore.setHex(th.sunCore)
+      this._targetColors.sunEdge.setHex(th.sunEdge)
+      this._targetColors.seaDeep.setHex(th.seaDeep)
+      this._targetColors.seaLit.setHex(th.seaLit)
+      this._targetColors.accent.setHex(th.accent)
+      this._targetColors.wallTint.setHex(th.wallTint)
+    }
+  }
+
+  resetTimer() {
+    this._lastTimeMs = performance.now()
   }
 
   getCurrentAccentHex() {
@@ -1392,8 +1499,11 @@ export class PixelWorld {
   }
 
   update() {
-    const dt = Math.min(0.05, this.clock.getDelta())
-    const t = this.clock.elapsedTime
+    const nowMs = performance.now()
+    const dt = Math.min(0.05, Math.max(0.001, (nowMs - this._lastTimeMs) / 1000))
+    this._lastTimeMs = nowMs
+    this._elapsed += dt
+    const t = this._elapsed
 
     this.smoothPointer.x += (this.pointer.x - this.smoothPointer.x) * Math.min(1, dt * 3.8)
     this.smoothPointer.y += (this.pointer.y - this.smoothPointer.y) * Math.min(1, dt * 3.8)
@@ -1414,19 +1524,20 @@ export class PixelWorld {
     if (this.overdriveTimer > 0) {
       this.overdriveTimer -= dt
       const hue = (t * 0.22) % 1
-      const glow = new THREE.Color().setHSL(hue, 0.65, 0.62)
-      this._curAccent.lerp(glow, Math.min(1, dt * 6))
-      this._curSunEdge.lerp(glow, Math.min(1, dt * 6))
+      this._tmpOverdriveColor.setHSL(hue, 0.65, 0.62)
+      this._curAccent.lerp(this._tmpOverdriveColor, Math.min(1, dt * 6))
+      this._curSunEdge.lerp(this._tmpOverdriveColor, Math.min(1, dt * 6))
     } else {
-      this._curSkyTop.lerp(new THREE.Color(this.targetTheme.skyTop), lerpAmt)
-      this._curSkyMid.lerp(new THREE.Color(this.targetTheme.skyMid), lerpAmt)
-      this._curSkyHor.lerp(new THREE.Color(this.targetTheme.skyHorizon), lerpAmt)
-      this._curSunCore.lerp(new THREE.Color(this.targetTheme.sunCore), lerpAmt)
-      this._curSunEdge.lerp(new THREE.Color(this.targetTheme.sunEdge), lerpAmt)
-      this._curSeaDeep.lerp(new THREE.Color(this.targetTheme.seaDeep), lerpAmt)
-      this._curSeaLit.lerp(new THREE.Color(this.targetTheme.seaLit), lerpAmt)
-      this._curAccent.lerp(new THREE.Color(this.targetTheme.accent), lerpAmt)
-      this._curWall.lerp(new THREE.Color(this.targetTheme.wallTint), lerpAmt)
+      const tc = this._targetColors
+      this._curSkyTop.lerp(tc.skyTop, lerpAmt)
+      this._curSkyMid.lerp(tc.skyMid, lerpAmt)
+      this._curSkyHor.lerp(tc.skyHorizon, lerpAmt)
+      this._curSunCore.lerp(tc.sunCore, lerpAmt)
+      this._curSunEdge.lerp(tc.sunEdge, lerpAmt)
+      this._curSeaDeep.lerp(tc.seaDeep, lerpAmt)
+      this._curSeaLit.lerp(tc.seaLit, lerpAmt)
+      this._curAccent.lerp(tc.accent, lerpAmt)
+      this._curWall.lerp(tc.wallTint, lerpAmt)
     }
 
     // Update Aegean panoramic window shader
@@ -1464,8 +1575,9 @@ export class PixelWorld {
     this.floorMat.uniforms.uSunEdge.value.copy(this._curSunEdge)
     this.floorMat.uniforms.uCurtainOpen.value = this.curtainOpen
 
-    // Subtle ambient wall color & window reveal bounce
-    this.wallMat.color.copy(this._curWall)
+    // Subtle ambient plaster wall color & window reveal bounce
+    this.wallMat.uniforms.uWallColor.value.copy(this._curWall)
+    this.wallMat.uniforms.uSunEdge.value.copy(this._curSunEdge)
     this.revealGlowMat.color.copy(this._curSunEdge)
 
     // Peaceful drifting sunbeam dust motes

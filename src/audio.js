@@ -576,7 +576,7 @@ export class RetroAudio {
   _ensureGalvanizeAudio() {
     if (this.galvanizeEl) return this.galvanizeEl
     const el = new Audio(galvanizeMp3Src)
-    el.preload = 'auto'
+    el.preload = 'metadata'
     el.loop = true
     el.volume = 0.72
     this.galvanizeEl = el

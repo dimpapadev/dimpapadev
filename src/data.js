@@ -547,10 +547,10 @@ export const SPEECH_LINES = {
     cat: 'EXCUSE ME. I WAS ARCHITECTING A 14-HOUR NAP.',
   },
   avatarClick: [
-    'CLEAN ARCHITECTURE STARTS BEFORE LINE ONE OF CODE.',
-    'COFFEE + VINYL + BICEP = HAPPY PRODUCTION DEPLOYS.',
-    'TIP: CLICK THE VINYL PLAYER FOR SYNTHWAVE VIBES!',
-    'TRY CLICKING THE BEARS IN THE SKY — OR PRESS SPACE!',
-    'YES, THE DOG REALLY DOES JUMP OVER THE CAT.',
+    'Clean architecture starts before line one of code.',
+    'Zero secrets in config. Managed Identity everywhere.',
+    'Spin the walnut turntable if you want a Dre beat.',
+    'Whatever you do, do not press the red button on my desk.',
+    'Yes, the dog really does jump over the cat.',
   ],
 }

@@ -6,4 +6,18 @@ import { defineConfig } from 'vite'
 // literally named "<user>.github.io" gets the root domain.
 export default defineConfig({
   base: '/dimpapadev/',
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'three-vendor',
+              test: /node_modules[\\/]three/,
+            },
+          ],
+        },
+      },
+    },
+  },
 })
