@@ -598,6 +598,25 @@ function toggleCrt() {
 }
 toggleCrtBtn.addEventListener('click', toggleCrt)
 
+const toggleSceneBtn = document.getElementById('toggle-scene')
+let sceneOnly = false
+function toggleSceneMode(forceState = null) {
+  sceneOnly = forceState === null ? !sceneOnly : !!forceState
+  document.body.classList.toggle('scene-only', sceneOnly)
+  world.setSceneViewOpen(sceneOnly)
+  if (toggleSceneBtn) {
+    toggleSceneBtn.classList.toggle('active', sceneOnly)
+    toggleSceneBtn.setAttribute('aria-pressed', String(sceneOnly))
+    toggleSceneBtn.textContent = sceneOnly ? 'SHOW CV' : 'SCENE'
+    toggleSceneBtn.title = sceneOnly
+      ? 'Return to CV panels (H or Esc)'
+      : 'Hide CV panels & enjoy the studio scene (H)'
+  }
+  audio.playClick()
+  showToast(sceneOnly ? '✦ Scene Mode ON — Enjoy the Studio (Esc or SHOW CV to return)' : '✦ CV View Restored')
+}
+toggleSceneBtn?.addEventListener('click', () => toggleSceneMode())
+
 const hudHearts = document.getElementById('hud-hearts')
 if (hudHearts) {
   hudHearts.addEventListener('click', (e) => {
@@ -1449,6 +1468,7 @@ window.addEventListener('keydown', (e) => {
     closeSkillModal()
     closeCvModal()
     closePetDocks()
+    if (sceneOnly) toggleSceneMode(false)
     return
   }
 
@@ -1473,6 +1493,8 @@ window.addEventListener('keydown', (e) => {
     toggleAudio()
   } else if (e.key.toLowerCase() === 'c') {
     toggleCrt()
+  } else if (e.key.toLowerCase() === 'h') {
+    toggleSceneMode()
   }
 })
 

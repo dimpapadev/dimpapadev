@@ -2715,15 +2715,60 @@ body.crt-mode .glass-panel {
   50% { box-shadow: 0 0 19px rgba(255, 54, 54, 0.85), inset 0 2px 3px rgba(255, 220, 220, 0.55); }
 }
 
-/* Hide scrollbar cleanly during the cinematic nuke & pitch-black Ferris Bueller finale */
+/* ---------------- Pure Scene / Zen Mode (Hide CV panels & enjoy the studio!) ---------------- */
+
+main,
+#progress-track,
+.hud-left,
+#hud-nav,
+#hud-score {
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+body.scene-only main,
+body.scene-only #progress-track {
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.scene-only .hud-left,
+body.scene-only #hud-nav,
+body.scene-only #hud-score {
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.scene-only #hud {
+  background: transparent;
+  border-bottom-color: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+body.scene-only .hud-controls {
+  pointer-events: auto;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(8, 10, 18, 0.72);
+  border: 1px solid rgba(255, 248, 236, 0.11);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+}
+
+/* Hide scrollbar cleanly during Scene Mode and the cinematic nuke & Ferris Bueller finale */
 html:has(body.nuke-active),
-body.nuke-active {
+body.nuke-active,
+html:has(body.scene-only),
+body.scene-only {
   overflow: hidden;
   scrollbar-width: none;
 }
 
 html:has(body.nuke-active)::-webkit-scrollbar,
-body.nuke-active::-webkit-scrollbar {
+body.nuke-active::-webkit-scrollbar,
+html:has(body.scene-only)::-webkit-scrollbar,
+body.scene-only::-webkit-scrollbar {
   display: none;
 }
 

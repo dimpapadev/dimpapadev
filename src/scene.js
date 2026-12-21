@@ -196,6 +196,7 @@ export class PixelWorld {
     this.curtainOpen = 0
     this.curtainSway = 0
     this.curtainsForcedOpen = false
+    this.sceneViewOpen = false
     this.fireStokeBoost = 0
     this.sunBeatTarget = 0
     this.sunBeat = 0
@@ -267,6 +268,10 @@ export class PixelWorld {
 
   forceCurtainsOpen(enabled) {
     this.curtainsForcedOpen = !!enabled
+  }
+
+  setSceneViewOpen(enabled) {
+    this.sceneViewOpen = !!enabled
   }
 
   _projectToScreen(x, y) {
@@ -1806,11 +1811,12 @@ export class PixelWorld {
     vu.uBeatColor2.value.copy(this._beatPaletteColor2)
     vu.uBeatPhase.value = this._beatColorPhase
 
-    // Smoothly open matte-black window curtains as user scrolls down (or forced wide open during nuke Easter egg!)
-    const rawOpen = this.curtainsForcedOpen ? 1 : Math.min(1, Math.max(0, this.progress / 0.28))
+    // Smoothly open matte-black window curtains as user scrolls down (or wide open in Scene Mode / Nuke Easter egg!)
+    const openForced = this.curtainsForcedOpen || this.sceneViewOpen
+    const rawOpen = openForced ? 1 : Math.min(1, Math.max(0, this.progress / 0.28))
     const targetOpen = rawOpen * rawOpen * (3 - 2 * rawOpen)
     const prevOpen = this.curtainOpen
-    const openRate = this.curtainsForcedOpen ? 6.5 : 4.5
+    const openRate = this.curtainsForcedOpen ? 6.5 : this.sceneViewOpen ? 3.8 : 4.5
     this.curtainOpen += (targetOpen - this.curtainOpen) * Math.min(1, dt * openRate)
     const openVel = (this.curtainOpen - prevOpen) / Math.max(0.008, dt)
     this.curtainSway += (Math.max(-1, Math.min(1, openVel * 0.45)) - this.curtainSway) * Math.min(1, dt * 6.0)
@@ -1883,11 +1889,11 @@ export class PixelWorld {
         this.balloonMesh.visible = false
       } else {
         this.balloonMesh.visible = true
-        const riseDur = 16.5
-        // Smooth ease-out rise from sea surface (y = -0.44) up to serene upper-sky hover (y = +0.58)
+        const riseDur = 30.0
+        // Slow, dreamy ease-out rise from sea surface (y = -0.44) up to serene upper-sky hover (y = +0.58)
         // cleanly inside the window frame (top of balloon ~ +0.765, well below WIN_TOP_Y = 0.86!)
-        const rawP = Math.min(1.0, (t + 2.4) / riseDur)
-        const easeP = 1.0 - Math.pow(1.0 - rawP, 2.35)
+        const rawP = Math.min(1.0, (t + 3.0) / riseDur)
+        const easeP = 1.0 - Math.pow(1.0 - rawP, 1.75)
         const yStart = SILL_Y - 0.10
         const yHover = WIN_TOP_Y - 0.28
         const hoverBob = rawP >= 0.85 ? Math.sin(t * 0.72) * 0.022 * Math.min(1, (rawP - 0.85) / 0.15) : 0
