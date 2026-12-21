@@ -363,24 +363,6 @@ body.crt-mode .glass-panel {
 
 /* ---------------- Interactive World Sprites ---------------- */
 
-.bear-sprite {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 5;
-  width: 7.4vh;
-  height: auto;
-  will-change: transform, opacity;
-  cursor: crosshair;
-  pointer-events: auto;
-  filter: saturate(0.58) brightness(0.92) drop-shadow(0 0 6px rgba(114, 214, 182, 0.3));
-  transition: filter 0.2s ease;
-}
-
-.bear-sprite:hover {
-  filter: saturate(0.95) brightness(1.1) drop-shadow(0 0 12px rgba(222, 184, 120, 0.65));
-}
-
 @keyframes cat-zzz-float {
   0%, 100% { transform: translateY(0); opacity: 0.7; }
   50% { transform: translateY(-6px); opacity: 1; }
@@ -2657,7 +2639,6 @@ body.nuke-active::-webkit-scrollbar {
 body.nuke-active main,
 body.nuke-active #hud,
 body.nuke-active #progress-track,
-body.nuke-active #bear-swarm,
 body.nuke-active #cat-zzz-float,
 body.nuke-active #stage-hotspots,
 body.nuke-active #stage-tooltip,

@@ -7,13 +7,15 @@ import mezzanineImgSrc from './assets/massive-attack-mezzanine.webp'
 // ============================================================================
 // PixelWorld — Architectural 8-Bit × Photorealistic Aegean Home Studio
 // Clean modern Mediterranean studio interior:
-//   • Matte architectural walls with museum-framed gallery art (left & right)
+//   • Matte architectural walls with museum-framed gallery art (left & right),
+//     recessed ceiling cove lighting, and warm minimalist brass wall sconces
 //   • Expansive panoramic window overlooking the calm shimmering Aegean Sea,
 //     distant Cycladic island silhouettes with tiny warm village lights, and
 //     the iconic glowing retro-cut sunset sun
-//   • Warm smoked-walnut perspective hardwood floor catching soft dusk sunbeams
-//   • Subtle sunbeam dust motes + understated Space Invaders & Radiohead bears
-//     confined gracefully to the upper twilight sky inside the window
+//   • Tailored matte-black curtains with palette-reactive light trim, cove
+//     grazing glow, and warm hearth firelight bounce
+//   • Warm smoked-walnut perspective hardwood floor & woven area rug catching
+//     soft dusk sunbeams and live flickering fireplace light
 // ============================================================================
 
 // Serene Aegean golden-hour -> twilight -> moonlit progression across CV levels
@@ -131,56 +133,10 @@ const THEMES = [
 ]
 
 // Clean architectural room layout constants (world y in [-1, 1])
-const FLOOR_Y = -0.50
-const SILL_Y = -0.44
+// Solid architectural knee-wall from FLOOR_Y (-0.60) to SILL_Y (-0.34) houses the flush built-in fireplace!
+const FLOOR_Y = -0.60
+const SILL_Y = -0.34
 const WIN_TOP_Y = 0.86
-const BEAR_H = 0.105
-const BEAR_W = BEAR_H * (3840 / 2160)
-
-const SHIP_BITMAP = [
-  '0000001100000',
-  '0000011110000',
-  '0000011110000',
-  '0111111111110',
-  '1111111111111',
-  '1111111111111',
-  '1111111111111',
-  '1101111111011',
-]
-
-function makeShipTexture() {
-  const cell = 4
-  const w = SHIP_BITMAP[0].length * cell
-  const h = SHIP_BITMAP.length * cell
-  const c = document.createElement('canvas')
-  c.width = w
-  c.height = h
-  const ctx = c.getContext('2d')
-  ctx.fillStyle = '#72d6b6'
-  SHIP_BITMAP.forEach((row, y) => {
-    row.split('').forEach((bit, x) => {
-      if (bit === '1') ctx.fillRect(x * cell, y * cell, cell, cell)
-    })
-  })
-  const tex = new THREE.CanvasTexture(c)
-  tex.magFilter = THREE.NearestFilter
-  tex.minFilter = THREE.NearestFilter
-  return tex
-}
-
-function makeBoltTexture() {
-  const c = document.createElement('canvas')
-  c.width = 12
-  c.height = 32
-  const ctx = c.getContext('2d')
-  const grad = ctx.createLinearGradient(6, 0, 6, 32)
-  grad.addColorStop(0, '#eefcf7')
-  grad.addColorStop(0.4, '#72d6b6')
-  grad.addColorStop(1, 'rgba(114, 214, 182, 0)')
-  ctx.fillStyle = grad
-  ctx.fillRect(4, 2, 4, 28)
-  return new THREE.CanvasTexture(c)
-}
 
 function makeSoftGlowTex() {
   const size = 128
@@ -239,6 +195,7 @@ export class PixelWorld {
     this.curtainOpen = 0
     this.curtainSway = 0
     this.curtainsForcedOpen = false
+    this.fireStokeBoost = 0
 
     this.pointer = { x: 0, y: 0 }
     this.smoothPointer = { x: 0, y: 0 }
@@ -260,8 +217,8 @@ export class PixelWorld {
     this._buildArchitecturalWalls()
     this._buildWindowCurtains()
     this._buildFramedWallArt()
+    this._buildStudioLightingAndDetails()
     this._buildSunbeamMotes()
-    this._buildSpaceInvaders()
 
     this._resize()
     window.addEventListener('resize', () => this._resize())
@@ -288,8 +245,20 @@ export class PixelWorld {
     this.overdriveTimer = Math.max(this.overdriveTimer, duration)
   }
 
+  stokeFireplace(boost = 1.0) {
+    this.fireStokeBoost = Math.max(this.fireStokeBoost, boost)
+  }
+
   forceCurtainsOpen(enabled) {
     this.curtainsForcedOpen = !!enabled
+  }
+
+  _projectToScreen(x, y) {
+    const w = window.innerWidth
+    const h = window.innerHeight
+    const fx = (x - this.camera.left) / (this.camera.right - this.camera.left)
+    const fy = 1 - (y - this.camera.bottom) / (this.camera.top - this.camera.bottom)
+    return { x: fx * w, y: fy * h }
   }
 
   getWindowScreenRect() {
@@ -536,6 +505,8 @@ export class PixelWorld {
         uSunEdge: { value: new THREE.Color(THEMES[0].sunEdge) },
         uWinHalfRatio: { value: 0.56 },
         uCurtainOpen: { value: 0.0 },
+        uFireFlicker: { value: 1.0 },
+        uFireScreenU: { value: 0.5 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -552,6 +523,8 @@ export class PixelWorld {
         uniform vec3 uSunEdge;
         uniform float uWinHalfRatio;
         uniform float uCurtainOpen;
+        uniform float uFireFlicker;
+        uniform float uFireScreenU;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -587,11 +560,11 @@ export class PixelWorld {
           // Crisp architectural plank bevel seams
           col *= (0.76 + 0.24 * seamX * seamZ);
 
-          // Tasteful woven Mediterranean charcoal-oatmeal flatweave area rug framed cleanly by smoked walnut planks
-          float rugCx = 0.65;
-          float rugCz = 1.98;
-          float rugRx = 2.68;
-          float rugRz = 0.60;
+          // Tasteful woven Mediterranean charcoal-oatmeal flatweave area rug centered cleanly in front of the built-in hearth
+          float rugCx = 0.0;
+          float rugCz = 2.02;
+          float rugRx = 3.10;
+          float rugRz = 0.62;
           float rdx = abs(px - rugCx) - rugRx;
           float rdz = abs(pz - rugCz) - rugRz;
           float rugSdf = max(rdx, rdz);
@@ -630,6 +603,15 @@ export class PixelWorld {
           // Subtle satin specular sheen on the oiled wood planks
           float satin = (0.7 + 0.3 * sin(px * 2.5)) * smoothstep(0.12, 0.95, uv.y);
           col += mix(uSunEdge, uAccent, 0.5) * windowPool * satin * mix(0.18, 0.25, uCurtainOpen);
+
+          // Live warm flickering firelight radiating forward from the centered built-in wall fireplace across planks & rug!
+          vec2 fireDelta = vec2((uv.x - uFireScreenU) * 2.5, (uv.y - 0.92) * 1.35);
+          float fireDist = length(fireDelta);
+          float firePool = exp(-fireDist * fireDist * 1.85) * smoothstep(0.05, 0.85, uv.y);
+          float fireCore = exp(-fireDist * fireDist * 6.0) * smoothstep(0.40, 0.94, uv.y);
+          vec3 hearthWarm = vec3(1.0, 0.52, 0.18);
+          vec3 hearthGold = vec3(1.0, 0.78, 0.38);
+          col += (hearthWarm * firePool * 0.30 + hearthGold * fireCore * 0.18) * uFireFlicker * (0.72 + 0.28 * satin);
 
           // Subtle soft mullion shadow lines cast gently across the floor
           float m1 = exp(-pow((abs(uv.x - 0.5) - uWinHalfRatio * 0.17) * 55.0, 2.0));
@@ -790,6 +772,8 @@ export class PixelWorld {
         uRetro: { value: 0.0 },
         uSunEdge: { value: new THREE.Color(THEMES[0].sunEdge) },
         uSunCore: { value: new THREE.Color(THEMES[0].sunCore) },
+        uAccent: { value: new THREE.Color(THEMES[0].accent) },
+        uFireFlicker: { value: 1.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -806,6 +790,8 @@ export class PixelWorld {
         uniform float uRetro;
         uniform vec3 uSunEdge;
         uniform vec3 uSunCore;
+        uniform vec3 uAccent;
+        uniform float uFireFlicker;
 
         vec4 renderPanel(vec2 uv, float edge, float sideSign) {
           // sideSign: +1.0 for left panel (fabric covers uv.x <= edge), -1.0 for right panel (uv.x >= edge)
@@ -855,20 +841,40 @@ export class PixelWorld {
 
           // Directional Aegean dusk light grazing the center-facing side of each fold (symmetrical on L & R)
           float facingSun = clamp(-foldNormal, 0.0, 1.0);
-          float nearWindowGap = smoothstep(0.15, 1.0, p);
-          float sunHeightBand = exp(-pow((y - 0.34) / 0.42, 2.0));
-          col += mix(uSunEdge, vec3(0.75, 0.72, 0.78), 0.45) * facingSun * nearWindowGap * (0.045 + 0.065 * sunHeightBand);
+          float nearWindowGap = smoothstep(0.08, 1.0, p);
+          float sunHeightBand = exp(-pow((y - 0.36) / 0.44, 2.0));
+          vec3 paletteLight = mix(uSunEdge, uAccent, 0.42);
+          col += mix(paletteLight, uSunCore, 0.25) * facingSun * nearWindowGap * (0.065 + 0.095 * sunHeightBand);
 
-          // Crisp warm Aegean sunset rim-light kissing the inner vertical drape edge
-          float innerRim = exp(-signedDist * 85.0);
-          col += mix(uSunEdge, uSunCore, 0.35) * innerRim * (0.14 + 0.22 * sunHeightBand);
+          // Crisp palette-reactive rim-light & delicate sunlit translucency along the inner vertical drape edge
+          float innerRim = exp(-signedDist * 74.0);
+          float innerBleed = exp(-signedDist * 22.0) * sunHeightBand;
+          col += mix(uSunEdge, uSunCore, 0.45) * innerRim * (0.20 + 0.28 * sunHeightBand);
+          col += paletteLight * innerBleed * (0.045 + 0.055 * crest);
+
+          // Subtle architectural palette-sheen woven trim bands near lower hem (y ~ 0.095) & upper header (y ~ 0.915)
+          float hemBandA = exp(-pow((y - 0.092) / 0.0055, 2.0));
+          float hemBandB = exp(-pow((y - 0.072) / 0.0028, 2.0)) * 0.65;
+          float topBand  = exp(-pow((y - 0.918) / 0.0042, 2.0)) * 0.72;
+          float trimMask = clamp(hemBandA + hemBandB + topBand, 0.0, 1.0);
+          // Metallic thread catches light strictly on forward-facing fold crests & sun-lit slopes!
+          float trimSheen = (0.32 + 0.68 * smoothstep(0.25, 0.92, crest) + 0.45 * facingSun);
+          col += mix(uAccent, uSunCore, 0.38) * trimMask * trimSheen * 0.24;
+
+          // Warm recessed ceiling-cove grazing downlight washing softly down the upper 26% of the pleated folds
+          float coveWash = exp(-pow((1.0 - y) / 0.20, 1.65)) * (0.45 + 0.55 * smoothstep(0.2, 0.95, crest));
+          col += mix(uSunCore, uAccent, 0.35) * coveWash * 0.105;
+
+          // Subtle live warm amber firelight bounce grazing the lower inner curtain folds
+          float fireBounce = exp(-pow(y / 0.28, 1.7)) * smoothstep(0.18, 1.0, p) * (0.45 + 0.55 * facingSun);
+          col += vec3(1.0, 0.54, 0.20) * fireBounce * 0.078 * uFireFlicker;
 
           // Subtle fine matte woven textile micro-grain
           float weave = sin(uv.x * 780.0) * sin(uv.y * 520.0) * 0.0055;
           col += weave * (0.5 + 0.5 * crest);
 
           // Subtle pinch-pleat heading folds & top track shadow
-          float topShade = 0.58 + 0.42 * smoothstep(1.0, 0.92, y);
+          float topShade = 0.62 + 0.38 * smoothstep(1.0, 0.93, y);
           float topPinch = 1.0 + sin(pleatPhase) * 0.14 * smoothstep(0.88, 0.99, y);
           col *= topShade * topPinch;
 
@@ -1076,11 +1082,11 @@ export class PixelWorld {
     this.baseboard.scale.set(aspect * 2.2, 1, 1)
     this.baseboard.position.set(0, FLOOR_Y + 0.015, 0.025)
 
-    // Floor-to-ceiling matte-black architectural curtains framed cleanly over the window aperture
+    // Tailored matte-black architectural window curtains resting cleanly right at the walnut windowsill (never hanging over the hearth!)
     if (this.curtainMesh) {
-      const curtainW = winW + 0.10
+      const curtainW = winW + 0.08
       const curtainTopY = WIN_TOP_Y + 0.028
-      const curtainBottomY = FLOOR_Y + 0.004
+      const curtainBottomY = SILL_Y + 0.008
       const curtainH = curtainTopY - curtainBottomY
       const curtainCenterY = (curtainTopY + curtainBottomY) / 2
 
@@ -1135,6 +1141,193 @@ export class PixelWorld {
       // Hide gracefully on ultra-narrow mobile screens where wall pillars shrink
       group.visible = wallWidth > 0.24
     })
+
+    // Sync recessed ceiling cove light, minimalist brass wall sconces & windowsill vignettes!
+    this._layoutStudioLightingAndDetails(winW, wallWidth)
+  }
+
+  // ==========================================================================
+  // 4B. ARCHITECTURAL STUDIO LIGHTING & MINIMAL WINDOWSILL VIGNETTES
+  //     • Recessed ceiling cove light softly washing the upper soffit & curtain rod
+  //     • Minimalist matte-brass architectural wall sconces below each gallery pair
+  //     • Quiet Mediterranean terracotta vessel + stacked monograph on walnut sill
+  // ==========================================================================
+  _buildStudioLightingAndDetails() {
+    const glowTex = makeSoftGlowTex()
+
+    // 1. Recessed ceiling cove light strip tucked cleanly above the curtain pelmet track
+    this.coveGroup = new THREE.Group()
+    this.coveGroup.position.z = -1.96
+    this.scene.add(this.coveGroup)
+
+    this.coveWashMat = new THREE.MeshBasicMaterial({
+      map: glowTex,
+      color: THEMES[0].sunCore,
+      transparent: true,
+      opacity: 0.16,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+    this.coveWash = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.26), this.coveWashMat)
+    this.coveStripMat = new THREE.MeshBasicMaterial({
+      color: THEMES[0].sunCore,
+      transparent: true,
+      opacity: 0.42,
+    })
+    this.coveStrip = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.0045), this.coveStripMat)
+    this.coveGroup.add(this.coveWash, this.coveStrip)
+
+    // 2. Minimalist Matte-Brass Architectural Wall Sconces (bi-directional up/down plaster wash)
+    this.sconces = []
+    ;['left', 'right'].forEach((side) => {
+      const g = new THREE.Group()
+      g.position.z = -2.02
+      g.userData = { side }
+      this.scene.add(g)
+
+      const upWashMat = new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xf4c78a,
+        transparent: true,
+        opacity: 0.17,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+      const upWash = new THREE.Sprite(upWashMat)
+      upWash.position.set(0, 0.11, -0.02)
+      upWash.scale.set(0.28, 0.26, 1)
+
+      const downWashMat = new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xeeb572,
+        transparent: true,
+        opacity: 0.14,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+      const downWash = new THREE.Sprite(downWashMat)
+      downWash.position.set(0, -0.10, -0.02)
+      downWash.scale.set(0.24, 0.24, 1)
+
+      // Sleek vertical cylinder sconce body (matte obsidian + warm brushed-brass accents)
+      const body = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.022, 0.088),
+        new THREE.MeshBasicMaterial({ color: 0x161418 })
+      )
+      const capTop = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.024, 0.008),
+        new THREE.MeshBasicMaterial({ color: 0xb69162 })
+      )
+      capTop.position.y = 0.044
+      const capBot = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.024, 0.008),
+        new THREE.MeshBasicMaterial({ color: 0xb69162 })
+      )
+      capBot.position.y = -0.044
+      const slitGlow = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.016, 0.006),
+        new THREE.MeshBasicMaterial({ color: 0xffdfad, transparent: true, opacity: 0.78 })
+      )
+      slitGlow.position.set(0, 0.049, 0.005)
+      const slitGlowBot = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.016, 0.005),
+        new THREE.MeshBasicMaterial({ color: 0xffcf94, transparent: true, opacity: 0.62 })
+      )
+      slitGlowBot.position.set(0, -0.049, 0.005)
+
+      g.add(upWash, downWash, body, capTop, capBot, slitGlow, slitGlowBot)
+      g.userData.upWashMat = upWashMat
+      g.userData.downWashMat = downWashMat
+      this.sconces.push(g)
+    })
+
+    // 3. Minimal Mediterranean Windowsill Vignettes (quietly perched on walnut sill SILL_Y)
+    this.sillGroup = new THREE.Group()
+    this.sillGroup.position.z = -2.08
+    this.scene.add(this.sillGroup)
+
+    // Left sill: small stacked art books + warm matte-terracotta architectural vase
+    this.sillLeftVignette = new THREE.Group()
+    const book1 = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.085, 0.014),
+      new THREE.MeshBasicMaterial({ color: 0x2a262c })
+    )
+    book1.position.set(0, 0.007, 0)
+    const book2 = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.068, 0.012),
+      new THREE.MeshBasicMaterial({ color: 0x5c4a3e })
+    )
+    book2.position.set(-0.004, 0.020, 0.002)
+    const vaseBody = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.036, 0.064),
+      new THREE.MeshBasicMaterial({ color: 0x7c4a36 })
+    )
+    vaseBody.position.set(0.072, 0.032, 0)
+    const vaseRim = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.024, 0.012),
+      new THREE.MeshBasicMaterial({ color: 0x9c6148 })
+    )
+    vaseRim.position.set(0.072, 0.066, 0.002)
+    this.sillLeftVignette.add(book1, book2, vaseBody, vaseRim)
+
+    // Right sill: minimalist matte-brass votive candle cup + live flickering warm candlelight aura
+    this.sillRightVignette = new THREE.Group()
+    const candleCup = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.028, 0.034),
+      new THREE.MeshBasicMaterial({ color: 0x8f7149 })
+    )
+    candleCup.position.set(0, 0.017, 0)
+    const candleCupRim = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.028, 0.005),
+      new THREE.MeshBasicMaterial({ color: 0xd4b27c })
+    )
+    candleCupRim.position.set(0, 0.034, 0.002)
+    const candleFlame = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.009, 0.018),
+      new THREE.MeshBasicMaterial({ color: 0xffdf99, transparent: true, opacity: 0.92 })
+    )
+    candleFlame.position.set(0, 0.045, 0.004)
+    this.candleGlowMat = new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xffb866,
+      transparent: true,
+      opacity: 0.28,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+    const candleGlow = new THREE.Sprite(this.candleGlowMat)
+    candleGlow.position.set(0, 0.048, -0.005)
+    candleGlow.scale.set(0.16, 0.16, 1)
+    this.candleFlame = candleFlame
+    this.sillRightVignette.add(candleCup, candleCupRim, candleFlame, candleGlow)
+
+    this.sillGroup.add(this.sillLeftVignette, this.sillRightVignette)
+  }
+
+  _layoutStudioLightingAndDetails(winW, wallWidth) {
+    if (this.coveGroup) {
+      const coveW = winW + 0.18
+      this.coveWash.scale.set(coveW, 1, 1)
+      this.coveWash.position.set(0, WIN_TOP_Y + 0.045, 0)
+      this.coveStrip.scale.set(coveW * 0.94, 1, 1)
+      this.coveStrip.position.set(0, WIN_TOP_Y + 0.038, 0.01)
+    }
+
+    if (this.sconces) {
+      this.sconces.forEach((g) => {
+        const wallCenterX = g.userData.side === 'left'
+          ? -(this.winHalfW + wallWidth / 2)
+          : this.winHalfW + wallWidth / 2
+        g.position.set(wallCenterX, -0.34, -2.02)
+        g.visible = wallWidth > 0.24
+      })
+    }
+
+    if (this.sillLeftVignette && this.sillRightVignette) {
+      this.sillLeftVignette.position.set(-this.winHalfW * 0.80, SILL_Y + 0.005, 0)
+      this.sillRightVignette.position.set(this.winHalfW * 0.82, SILL_Y + 0.005, 0)
+      this.sillGroup.visible = winW > 0.9
+    }
   }
 
   // ==========================================================================
@@ -1196,247 +1389,6 @@ export class PixelWorld {
     this.motesMat = mat
     this.motes = new THREE.Points(geo, mat)
     this.scene.add(this.motes)
-  }
-
-  // ==========================================================================
-  // 6. UNDERSTATED RETRO 8-BIT SPACE INVADERS & RADIOHEAD BEARS
-  //    (Confined cleanly inside the calm upper sky of the panoramic window!)
-  // ==========================================================================
-  _buildSpaceInvaders() {
-    const shipMat = new THREE.SpriteMaterial({
-      map: makeShipTexture(),
-      transparent: true,
-      opacity: 0.78,
-      depthWrite: false,
-    })
-    this.ship = new THREE.Sprite(shipMat)
-    this.ship.scale.set(0.068 * (13 / 8), 0.068, 1)
-    this.ship.position.set(-0.5, SILL_Y + 0.09, -3.4)
-    this.scene.add(this.ship)
-    this.shipDir = 1
-    this.shipFireTimer = 2.4
-    this.shipRecoil = 0
-
-    this.boltMat = new THREE.SpriteMaterial({
-      map: makeBoltTexture(),
-      transparent: true,
-      opacity: 0.82,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    })
-    this.projectiles = []
-    this.sparks = []
-
-    // 3 sparse Radiohead bears gliding quietly in the upper twilight window sky
-    this.bears = []
-    for (let i = 0; i < 4; i++) {
-      const bear = {
-        id: i,
-        x: 0,
-        y: 0,
-        alive: i < 3,
-        opacity: i < 3 ? 0.75 : 0,
-        scale: 1,
-        hitFlash: 0,
-        respawnTimer: i < 3 ? 0 : 999999,
-        bobPhase: i * 1.9,
-      }
-      if (i < 3) this._respawnBear(bear, true)
-      this.bears.push(bear)
-    }
-  }
-
-  _getPlayAreaX() {
-    const bound = Math.max(0.35, (this.winHalfW || 0.9) - 0.16)
-    return { min: -bound, max: bound }
-  }
-
-  _respawnBear(bear, immediate) {
-    const { min, max } = this._getPlayAreaX()
-    // Keep bears gracefully in the outer left/right window panes so they never overlap the center LEVEL pill!
-    let x = 0
-    for (let attempt = 0; attempt < 12; attempt++) {
-      const pickRight = Math.random() < 0.5
-      const innerClear = Math.min(max * 0.55, 0.46)
-      x = pickRight
-        ? innerClear + Math.random() * Math.max(0.08, max - innerClear)
-        : -innerClear - Math.random() * Math.max(0.08, max - innerClear)
-      const tooClose = this.bears.some(
-        (other) => other !== bear && other.alive && Math.abs(other.x - x) < 0.24
-      )
-      if (!tooClose) break
-    }
-    bear.x = x
-    bear.y = 0.68 + Math.random() * 0.11
-    bear.opacity = 0.76
-    bear.scale = 1
-    bear.alive = true
-    bear.hitFlash = 0
-    if (!immediate) bear.respawnTimer = 0
-  }
-
-  getBearAnchors() {
-    const t = this._elapsed
-    const curtainSpanHalf = (this.winHalfW || 0.92) + 0.05
-    const leftEdgeFrac = 0.37 + (0.068 - 0.37) * this.curtainOpen
-    const visibleHalfW = curtainSpanHalf * Math.max(0, 1 - 2 * leftEdgeFrac)
-    return this.bears.map((bear) => {
-      const bobY = bear.alive ? Math.sin(t * 1.5 + bear.bobPhase) * 0.012 : 0
-      // Keep Radiohead bears gracefully occluded behind the black curtains until you scroll them open
-      const reveal = Math.max(0, Math.min(1, (visibleHalfW - Math.abs(bear.x) + 0.05) / 0.14))
-      return {
-        ...this._projectToScreen(bear.x, bear.y + bobY),
-        opacity: bear.opacity * reveal,
-        scale: bear.scale,
-        alive: bear.alive && reveal > 0.35,
-      }
-    })
-  }
-
-  _projectToScreen(x, y) {
-    const w = window.innerWidth
-    const h = window.innerHeight
-    const fx = (x - this.camera.left) / (this.camera.right - this.camera.left)
-    const fy = 1 - (y - this.camera.bottom) / (this.camera.top - this.camera.bottom)
-    return { x: fx * w, y: fy * h }
-  }
-
-  _spawnProjectile(originX = this.ship.position.x, isManual = false) {
-    const bolt = new THREE.Sprite(this.boltMat)
-    bolt.scale.set(isManual ? 0.024 : 0.018, isManual ? 0.085 : 0.07, 1)
-    bolt.position.set(originX, this.ship.position.y + 0.06, -3.35)
-    this.scene.add(bolt)
-    this.projectiles.push({ sprite: bolt, speed: isManual ? 1.7 : 1.15, isManual })
-    this.shipRecoil = 0.016
-  }
-
-  fireManualLaser(targetBearIndex = null) {
-    if (targetBearIndex !== null && this.bears[targetBearIndex] && this.bears[targetBearIndex].alive) {
-      const target = this.bears[targetBearIndex]
-      const { min, max } = this._getPlayAreaX()
-      this.ship.position.x = Math.max(min + 0.04, Math.min(max - 0.04, target.x))
-      this._spawnProjectile(target.x, true)
-    } else {
-      this._spawnProjectile(this.ship.position.x, true)
-    }
-  }
-
-  _spawnPixelBurst(x, y, colorHex) {
-    const count = 10
-    for (let i = 0; i < count; i++) {
-      const mat = new THREE.SpriteMaterial({
-        color: colorHex,
-        transparent: true,
-        opacity: 0.9,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
-      const sp = new THREE.Sprite(mat)
-      const size = 0.011 + Math.random() * 0.012
-      sp.scale.set(size, size, 1)
-      sp.position.set(x, y, -3.3)
-      this.scene.add(sp)
-      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35
-      const speed = 0.25 + Math.random() * 0.35
-      this.sparks.push({
-        sprite: sp,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        life: 0,
-        maxLife: 0.42 + Math.random() * 0.2,
-      })
-    }
-  }
-
-  _hitBear(bear, isManual = false) {
-    bear.alive = false
-    bear.hitFlash = 0.28
-    bear.respawnTimer = 2.6 + Math.random() * 1.8
-    const color = this._curAccent ? this._curAccent.getHex() : 0x72d6b6
-    this._spawnPixelBurst(bear.x, bear.y, color)
-    if (this.callbacks.onBearHit) {
-      const screenPos = this._projectToScreen(bear.x, bear.y)
-      this.callbacks.onBearHit({ ...screenPos, isManual })
-    }
-  }
-
-  _updateSpaceInvaders(dt) {
-    // Pause & cleanly hide 8-bit Space Invaders during the red-button nuke sequence for an unobstructed cinema frame
-    if (this.curtainsForcedOpen) {
-      if (this.ship) this.ship.visible = false
-      this.projectiles.forEach((p) => {
-        p.sprite.visible = false
-      })
-      return
-    }
-    if (this.ship) this.ship.visible = true
-    this.projectiles.forEach((p) => {
-      p.sprite.visible = true
-    })
-
-    const { min, max } = this._getPlayAreaX()
-    const margin = 0.05
-    this.ship.position.x += this.shipDir * dt * 0.24
-    this.shipRecoil *= Math.pow(0.002, dt)
-    this.ship.position.y = SILL_Y + 0.09 - this.shipRecoil
-    if (this.ship.position.x > max - margin || this.ship.position.x < min + margin) {
-      this.shipDir *= -1
-      this.ship.position.x = Math.max(min + margin, Math.min(max - margin, this.ship.position.x))
-    }
-
-    this.shipFireTimer -= dt
-    if (this.shipFireTimer <= 0) {
-      if (this.bears.some((b) => b.alive)) this._spawnProjectile(this.ship.position.x, false)
-      this.shipFireTimer = 2.2 + Math.random() * 2.0
-    }
-
-    this.projectiles = this.projectiles.filter((p) => {
-      p.sprite.position.y += p.speed * dt
-      if (p.sprite.position.y > WIN_TOP_Y - 0.02) {
-        this.scene.remove(p.sprite)
-        return false
-      }
-      const hit = this.bears.find(
-        (b) =>
-          b.alive &&
-          Math.abs(b.x - p.sprite.position.x) < BEAR_W * 0.48 &&
-          Math.abs(b.y - p.sprite.position.y) < BEAR_H * 0.55
-      )
-      if (hit) {
-        this._hitBear(hit, p.isManual)
-        this.scene.remove(p.sprite)
-        return false
-      }
-      return true
-    })
-
-    this.sparks = this.sparks.filter((s) => {
-      s.life += dt
-      if (s.life >= s.maxLife) {
-        this.scene.remove(s.sprite)
-        s.sprite.material.dispose()
-        return false
-      }
-      s.sprite.position.x += s.vx * dt
-      s.sprite.position.y += s.vy * dt
-      s.vy -= 0.5 * dt
-      s.sprite.material.opacity = 1 - s.life / s.maxLife
-      return true
-    })
-
-    this.bears.forEach((bear, i) => {
-      if (i >= 3 || bear.alive) return
-      if (bear.hitFlash > 0) {
-        bear.hitFlash -= dt
-        const t = Math.max(0, bear.hitFlash / 0.28)
-        bear.scale = 1 + (1 - t) * 0.5
-        bear.opacity = t * 0.76
-      } else {
-        bear.opacity = 0
-      }
-      bear.respawnTimer -= dt
-      if (bear.respawnTimer <= 0) this._respawnBear(bear)
-    })
   }
 
   _resize() {
@@ -1561,19 +1513,45 @@ export class PixelWorld {
     const openVel = (this.curtainOpen - prevOpen) / Math.max(0.008, dt)
     this.curtainSway += (Math.max(-1, Math.min(1, openVel * 0.45)) - this.curtainSway) * Math.min(1, dt * 6.0)
 
+    // Live organic hearth firelight flicker (flares warmly when user stokes the fireplace!)
+    if (this.fireStokeBoost > 0) {
+      this.fireStokeBoost = Math.max(0, this.fireStokeBoost - dt * 0.55)
+    }
+    const fireFlicker =
+      0.88 +
+      0.11 * Math.sin(t * 7.2) +
+      0.06 * Math.sin(t * 13.7 + 1.4) +
+      0.04 * Math.sin(t * 21.3) +
+      this.fireStokeBoost * 0.42
+
     if (this.curtainMat) {
       this.curtainMat.uniforms.uTime.value = t
       this.curtainMat.uniforms.uOpen.value = this.curtainOpen
       this.curtainMat.uniforms.uSway.value = this.curtainSway
       this.curtainMat.uniforms.uSunEdge.value.copy(this._curSunEdge)
       this.curtainMat.uniforms.uSunCore.value.copy(this._curSunCore)
+      this.curtainMat.uniforms.uAccent.value.copy(this._curAccent)
+      this.curtainMat.uniforms.uFireFlicker.value = fireFlicker
     }
 
-    // Update hardwood studio floor sunlight pool (widens dynamically as curtains open!)
+    // Update hardwood studio floor sunlight & live hearth firelight pool
     this.floorMat.uniforms.uTime.value = t
     this.floorMat.uniforms.uAccent.value.copy(this._curAccent)
     this.floorMat.uniforms.uSunEdge.value.copy(this._curSunEdge)
     this.floorMat.uniforms.uCurtainOpen.value = this.curtainOpen
+    this.floorMat.uniforms.uFireFlicker.value = fireFlicker
+
+    // Update recessed ceiling cove light & warm architectural wall sconces harmoniously with active palette
+    if (this.coveWashMat && this.coveStripMat) {
+      this.coveWashMat.color.copy(this._curSunCore).lerp(this._curAccent, 0.35)
+      this.coveStripMat.color.copy(this._curSunCore).lerp(this._curAccent, 0.25)
+      this.coveWashMat.opacity = 0.14 + 0.03 * Math.sin(t * 0.9)
+    }
+    if (this.candleGlowMat && this.candleFlame) {
+      const cFlick = 0.88 + 0.12 * Math.sin(t * 8.4 + 0.6) + 0.06 * Math.sin(t * 15.1)
+      this.candleGlowMat.opacity = 0.24 * cFlick
+      this.candleFlame.scale.set(0.92 + 0.14 * cFlick, 0.9 + 0.18 * cFlick, 1)
+    }
 
     // Subtle ambient plaster wall color & window reveal bounce
     this.wallMat.uniforms.uWallColor.value.copy(this._curWall)
@@ -1595,7 +1573,6 @@ export class PixelWorld {
     }
     mPos.needsUpdate = true
 
-    this._updateSpaceInvaders(dt)
     this.renderer.render(this.scene, this.camera)
   }
 }

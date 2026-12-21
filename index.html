@@ -28,6 +28,8 @@
   <div id="stage-hotspots" aria-label="Interactive studio subjects">
     <button type="button" class="stage-hotspot" data-prop="dev" aria-label="Click Dimitrios for dev wisdom"></button>
     <button type="button" class="stage-hotspot" data-prop="vinyl" aria-label="Click vinyl turntable to toggle vinyl beat"></button>
+    <button type="button" class="stage-hotspot" data-prop="mpc" aria-label="Click MPC beat machine to tap a drum fill"></button>
+    <button type="button" class="stage-hotspot" data-prop="hearth" aria-label="Click fireplace to stoke the fire"></button>
     <button type="button" class="stage-hotspot" data-prop="cat" aria-label="Click cat to interact"></button>
     <button type="button" class="stage-hotspot" data-prop="dog" aria-label="Click Yorkshire Terrier to interact"></button>
     <button type="button" id="desk-red-button" class="desk-red-btn" aria-label="Red button on desk — Do Not Press" title="DO NOT PRESS"></button>
@@ -134,13 +136,6 @@
 
   <!-- Floating XP / heart pops layer -->
   <div id="fx-layer" aria-hidden="true"></div>
-
-  <div id="bear-swarm" aria-hidden="true">
-    <img class="bear-sprite" data-bear-index="0" alt="" title="Click to zap!" />
-    <img class="bear-sprite" data-bear-index="1" alt="" title="Click to zap!" />
-    <img class="bear-sprite" data-bear-index="2" alt="" title="Click to zap!" />
-    <img class="bear-sprite" data-bear-index="3" alt="" title="Click to zap!" />
-  </div>
 
   <!-- Optional subtle scanlines + cinematic vignette -->
   <div id="scanlines" aria-hidden="true"></div>
@@ -316,8 +311,8 @@
 
         <div class="hero-micro-hints">
           <span>&#9670; Click any skill to inspect</span>
-          <span>&#9670; Spin the vinyl for a Dre beat</span>
-          <span>&#9670; Pet the dog · Zap the bears</span>
+          <span>&#9670; Spin the vinyl · Tap the MPC</span>
+          <span>&#9670; Pet the dog · Stoke the fire</span>
         </div>
       </div>
       <div class="scroll-hint">SCROLL TO WALK &#9660;</div>
@@ -1005,8 +1000,8 @@
             <strong id="recap-skills">0</strong>
           </div>
           <div class="recap-item">
-            <span class="recap-label">BEARS ZAPPED</span>
-            <strong id="recap-bears">0</strong>
+            <span class="recap-label">STUDIO JAMS</span>
+            <strong id="recap-jams">0</strong>
           </div>
           <div class="recap-item">
             <span class="recap-label">DOG PETS</span>

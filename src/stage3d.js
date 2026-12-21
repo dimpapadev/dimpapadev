@@ -10,6 +10,8 @@ import catAwakeSrc from './assets/cat-awake.webp'
 import catStretchSrc from './assets/cat-stretch.webp'
 import oliveTreeSrc from './assets/olive-tree.webp'
 import akariLampSrc from './assets/akari-lamp.webp'
+import fireplaceSrc from './assets/fireplace-studio.webp'
+import mpcMonitorSrc from './assets/mpc-monitor-studio.webp'
 
 // ============================================================================
 // ForegroundStage — Photorealistic Multi-Pose Cinemagraph Stage
@@ -148,6 +150,15 @@ const CINEMAGRAPH_FRAG = `
       float crownMask = smoothstep(0.36, 0.86, uv.y);
       float sway = sin(uTime * 0.95 + uv.y * 2.8) * 0.0045 + sin(uTime * 1.7 + uv.x * 5.0) * 0.0018;
       p.x += sway * crownMask;
+    } else if (uMode == 6) {
+      // MINIMALIST ARCHITECTURAL FIREPLACE: organic rising flame flicker strictly inside recessed firebox!
+      float fireZone = smoothstep(0.32, 0.40, uv.x) * smoothstep(0.68, 0.60, uv.x)
+                     * smoothstep(0.42, 0.50, uv.y) * smoothstep(0.76, 0.64, uv.y);
+      float tongue = sin(uTime * 8.5 + uv.y * 22.0 + uv.x * 14.0) * 0.0055
+                   + sin(uTime * 14.2 - uv.y * 34.0) * 0.0028;
+      float flare = 1.0 + uActivity * 0.75;
+      p.x += tongue * fireZone * flare;
+      p.y -= abs(sin(uTime * 6.8 + uv.x * 18.0)) * 0.0045 * fireZone * flare;
     }
 
     return clamp(p, 0.002, 0.998);
@@ -171,10 +182,10 @@ const CINEMAGRAPH_FRAG = `
     if (uIsReflection > 0.5) {
       vec2 refUv = vec2(uv.x, 1.0 - uv.y);
       vec4 tex = samplePose(deformUv(refUv));
-      float fade = smoothstep(0.0, 0.95, uv.y) * smoothstep(0.35, 1.0, uv.y);
-      vec3 woodTint = vec3(0.18, 0.13, 0.10);
-      vec3 col = mix(tex.rgb * 0.34, woodTint + uAccent * 0.16, 0.42);
-      gl_FragColor = vec4(col, tex.a * fade * 0.18);
+      float fade = smoothstep(0.0, 0.95, uv.y) * smoothstep(0.45, 1.0, uv.y);
+      vec3 woodTint = vec3(0.14, 0.10, 0.08);
+      vec3 col = mix(tex.rgb * 0.28, woodTint + uAccent * 0.12, 0.48);
+      gl_FragColor = vec4(col, tex.a * fade * 0.075);
       return;
     }
 
@@ -218,16 +229,16 @@ const CINEMAGRAPH_FRAG = `
       float btnPulse = 0.10 + 0.06 * sin(uTime * 2.2) + uRedBtnHover * 0.34;
       col += vec3(1.0, 0.24, 0.22) * (btnCore * btnPulse + btnDeskHalo * (0.04 + uRedBtnHover * 0.16));
     } else if (uMode == 1) {
-      vec2 discCenter = vec2(0.45, 0.61);
-      vec2 d = (uv - discCenter) * vec2(1.0, 2.8);
+      vec2 discCenter = vec2(0.44, 0.67);
+      vec2 d = (uv - discCenter) * vec2(1.0, 5.0);
       float r = length(d);
-      if (r > 0.045 && r < 0.23) {
+      if (r > 0.045 && r < 0.25) {
         float ang = atan(d.y, d.x) + uTime * (1.0 + uActivity * 3.2);
-        float sheen = pow(abs(cos(ang)), 10.0) * smoothstep(0.23, 0.18, r) * smoothstep(0.045, 0.075, r);
+        float sheen = pow(abs(cos(ang)), 10.0) * smoothstep(0.25, 0.19, r) * smoothstep(0.045, 0.075, r);
         col += vec3(0.95, 0.88, 0.76) * sheen * (0.28 + uActivity * 0.22);
       }
-      float strobe = exp(-length((uv - vec2(0.35, 0.56)) * 20.0)) * (0.72 + 0.28 * sin(uTime * 3.8));
-      col += vec3(0.92, 0.62, 0.26) * strobe * 0.42;
+      float strobe = exp(-length((uv - vec2(0.185, 0.62)) * 22.0)) * (0.72 + 0.28 * sin(uTime * 3.8));
+      col += vec3(0.95, 0.66, 0.28) * strobe * 0.48;
     } else if (uMode == 3 && uActivity > 0.05) {
       float halo = exp(-length((uv - vec2(0.55, 0.55)) * 3.6)) * uActivity * 0.16;
       col += vec3(0.96, 0.82, 0.58) * halo;
@@ -236,6 +247,20 @@ const CINEMAGRAPH_FRAG = `
       float core = exp(-length((uv - vec2(0.5, 0.54)) * 2.8));
       float breathe = 0.07 + 0.035 * sin(uTime * 1.35);
       col += vec3(1.0, 0.78, 0.44) * core * breathe;
+    } else if (uMode == 6) {
+      // ARCHITECTURAL FIREPLACE: living golden-amber firelight flicker & ember bed pulse inside firebox
+      float fireCore = exp(-length((uv - vec2(0.50, 0.54)) * vec2(4.2, 5.2)));
+      float emberBed = exp(-length((uv - vec2(0.50, 0.46)) * vec2(3.6, 10.5)));
+      float flicker = 0.14 + 0.07 * sin(uTime * 7.6) + 0.04 * sin(uTime * 14.3 + 1.1) + uActivity * 0.22;
+      col += vec3(1.0, 0.58, 0.20) * fireCore * flicker + vec3(1.0, 0.38, 0.10) * emberBed * (0.12 + uActivity * 0.18);
+    } else if (uMode == 7) {
+      // MPC BEAT MACHINE + STUDIO MONITOR: subtle reactive pad pulse + backlit LCD sheen + monitor power LED
+      float padZone = smoothstep(0.20, 0.25, uv.x) * smoothstep(0.46, 0.41, uv.x)
+                    * smoothstep(0.18, 0.24, uv.y) * smoothstep(0.52, 0.44, uv.y);
+      float beatPulse = 0.05 + 0.05 * sin(uTime * 8.93) + uActivity * 0.24;
+      col += mix(vec3(0.95, 0.68, 0.32), uAccent, 0.35) * padZone * beatPulse;
+      float lcdGlow = exp(-length((uv - vec2(0.49, 0.46)) * vec2(8.0, 14.0)));
+      col += vec3(0.42, 0.86, 0.72) * lcdGlow * (0.08 + uActivity * 0.12);
     }
 
     gl_FragColor = vec4(col, tex.a);
@@ -256,6 +281,8 @@ export class ForegroundStage {
     this.audioPlaying = false
     this.devWaveTimer = 0
     this.dogExcitedTimer = 0
+    this.mpcTapTimer = 0
+    this.hearthStokeTimer = 0
     this.hoveredProp = null
     this.redBtnHovered = false
 
@@ -355,15 +382,15 @@ export class ForegroundStage {
     group.add(refMesh)
 
     const shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.95, 0.14),
+      new THREE.PlaneGeometry(1, 1),
       new THREE.MeshBasicMaterial({
         map: this.shadowTex,
         transparent: true,
         depthWrite: false,
-        opacity: 0.78,
+        opacity: 0.88,
       })
     )
-    shadow.position.set(0, 0.015, -0.03)
+    shadow.position.set(0, 0.02, -0.03)
     group.add(shadow)
 
     const prop = {
@@ -397,12 +424,47 @@ export class ForegroundStage {
   }
 
   _buildProps() {
-    this._createCinemagraphProp('plant', oliveTreeSrc, 4, 0.14, 242 / 760)
-    this._createCinemagraphProp('lamp', akariLampSrc, 5, 0.16, 369 / 520)
-    this._createCinemagraphProp('dev', devImgSrc, 0, 0.2, 769 / 790)
-    this._createCinemagraphProp('vinyl', vinylImgSrc, 1, 0.25, 449 / 640)
-    this._createCinemagraphProp('cat', catSleepSrc, 3, 0.3, 640 / 540)
+    // True 3-plane depth sorting: Back Wall (0.10..0.16) -> Mid Room (0.20..0.30) -> Foreground (0.36..0.55)
+    this._createCinemagraphProp('hearth', fireplaceSrc, 6, 0.11, 740 / 343)
+    this._createCinemagraphProp('plant', oliveTreeSrc, 4, 0.13, 242 / 760)
+    this._createCinemagraphProp('vinyl', vinylImgSrc, 1, 0.16, 494 / 640)
+    this._createCinemagraphProp('lamp', akariLampSrc, 5, 0.21, 369 / 520)
+    this._createCinemagraphProp('cat', catSleepSrc, 3, 0.28, 640 / 540)
+    this._createCinemagraphProp('dev', devImgSrc, 0, 0.36, 769 / 790)
+    this._createCinemagraphProp('mpc', mpcMonitorSrc, 7, 0.42, 860 / 428)
     this._createCinemagraphProp('dog', dogWalk1Src, 2, 0.55, 640 / 448)
+
+    // Warm living firelight aura radiating gently around the minimalist architectural fireplace
+    this.hearthHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color: 0xff8a36,
+        transparent: true,
+        opacity: 0.28,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    )
+    this.hearthHalo.position.set(0, 0, -0.04)
+    this.props.hearth.group.add(this.hearthHalo)
+
+    // Tiny subtle glowing hearth embers drifting quietly upward inside the recessed firebox
+    this.hearthSparks = []
+    for (let i = 0; i < 6; i++) {
+      const sp = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: this.glowTex,
+          color: i % 2 === 0 ? 0xffd27a : 0xff7b2e,
+          transparent: true,
+          opacity: 0.55,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      )
+      sp.position.z = 0.04
+      this.props.hearth.group.add(sp)
+      this.hearthSparks.push({ sprite: sp, phase: i / 6, drift: (i % 3 - 1) * 0.016 })
+    }
 
     // Soft warm tungsten room glow radiating gently behind the Noguchi Akari floor lantern
     this.lampHalo = new THREE.Sprite(
@@ -490,7 +552,7 @@ export class ForegroundStage {
     this.dogJumpStartX = 0
     this.dogJumpEndX = 0
     this.dogSpinTimer = 0
-    this.dogX = -0.95
+    this.dogX = -0.15
     this.dogJumpY = 0
   }
 
@@ -506,29 +568,43 @@ export class ForegroundStage {
   _layoutProps() {
     const aspect = this.aspect || window.innerWidth / Math.max(1, window.innerHeight)
     const compact = window.innerWidth < 760
-    const floorY = -0.94
 
+    // Grounded architectural layout aligned to the solid back knee-wall (FLOOR_Y = -0.60, SILL_Y = -0.34)
+    // and the foreground woven carpet (y = -0.78..-0.99):
+    //   • Back wall plane (y = -0.606..-0.67):
+    //       - Built-in fireplace dead-center flush from baseboard (-0.606) straight up to walnut sill (-0.345)
+    //       - Vinyl turntable console grounded along left-back wall with real 4-leg perspective shadow
+    //       - Akari floor lantern balancing symmetrically on right-back wall
+    //       - Olive tree tucked cleanly in far-right corner below Massive Attack poster
+    //   • Carpet & Foreground planes (y = -0.82..-0.95):
+    //       - MPC beat machine + records + studio monitor/headphones resting squarely ON the upper-left carpet (y = -0.82)
+    //       - Sleeping cat curled cozily ON the upper-right carpet (y = -0.84)
+    //       - Dev desk grounded firmly in the left foreground workspace (y = -0.935)
+    //       - Yorkshire Terrier patrolling the clear foreground carpet lane (y = -0.948) WELL IN FRONT of MPC & cat!
     const specs = [
-      { id: 'plant', h: compact ? 0.42 : 0.68, x: aspect * 0.815, y: floorY + 0.035 },
-      { id: 'lamp', h: compact ? 0.18 : 0.26, x: aspect * 0.27, y: floorY + 0.025 },
-      { id: 'dev', h: compact ? 0.44 : 0.61, x: -aspect * (compact ? 0.52 : 0.6), y: floorY },
-      { id: 'vinyl', h: compact ? 0.27 : 0.38, x: -aspect * (compact ? 0.14 : 0.23), y: floorY + 0.01 },
-      { id: 'cat', h: compact ? 0.19 : 0.265, x: aspect * (compact ? 0.48 : 0.52), y: floorY + 0.01 },
-      { id: 'dog', h: compact ? 0.165 : 0.225, x: this.dogX, y: floorY - 0.005 },
+      { id: 'hearth', h: compact ? 0.18 : 0.258, x: 0.0,                                y: -0.606, shW: 1.06, shH: 0.12, shY: 0.005 },
+      { id: 'plant',  h: compact ? 0.36 : 0.485, x: aspect * 0.875,                     y: -0.635, shW: 0.78, shH: 0.14, shY: 0.018 },
+      { id: 'vinyl',  h: compact ? 0.22 : 0.305, x: -aspect * (compact ? 0.18 : 0.385), y: -0.628, shW: 0.94, shH: 0.14, shY: 0.014 },
+      { id: 'lamp',   h: compact ? 0.16 : 0.225, x: aspect * 0.38,                      y: -0.675, shW: 0.88, shH: 0.22, shY: 0.032 },
+      { id: 'mpc',    h: compact ? 0.15 : 0.205, x: -aspect * (compact ? 0.08 : 0.31),  y: -0.825, shW: 0.94, shH: 0.20, shY: 0.035 },
+      { id: 'cat',    h: compact ? 0.18 : 0.235, x: aspect * (compact ? 0.50 : 0.59),   y: -0.845, shW: 0.92, shH: 0.22, shY: 0.032 },
+      { id: 'dev',    h: compact ? 0.44 : 0.625, x: -aspect * (compact ? 0.54 : 0.72),  y: -0.935, shW: 0.92, shH: 0.16, shY: 0.055 },
+      { id: 'dog',    h: compact ? 0.16 : 0.21,  x: this.dogX,                          y: -0.95,  shW: 0.82, shH: 0.22, shY: 0.028 },
     ]
 
-    specs.forEach(({ id, h, x, y }) => {
+    specs.forEach(({ id, h, x, y, shW, shH, shY }) => {
       const p = this.props[id]
       if (!p) return
-      if (id === 'plant' || id === 'lamp') p.group.visible = !compact
+      if (id === 'plant' || id === 'lamp' || id === 'hearth' || id === 'mpc') p.group.visible = !compact
       const w = h * p.aspect
       p.w = w
       p.h = h
       p.baseX = x
       p.baseY = y
       p.mainMesh.scale.set(w, h, 1)
-      p.refMesh.scale.set(w, h * 0.9, 1)
-      p.shadow.scale.set(w * 0.92, h * 0.35, 1)
+      p.refMesh.visible = false
+      p.shadow.scale.set(w * shW, h * shH, 1)
+      p.shadow.position.y = h * shY
       p.group.position.x = x
       p.group.position.y = y
     })
@@ -550,6 +626,12 @@ export class ForegroundStage {
     if (lp && this.lampHalo) {
       this.lampHalo.position.set(0, lp.h * 0.54, -0.04)
       this.lampHalo.scale.set(lp.w * 2.8, lp.h * 2.3, 1)
+    }
+
+    const hp = this.props.hearth
+    if (hp && this.hearthHalo) {
+      this.hearthHalo.position.set(0, hp.h * 0.54, -0.04)
+      this.hearthHalo.scale.set(hp.w * 1.45, hp.h * 1.9, 1)
     }
 
     if (this.callbacks.onLayout) this.callbacks.onLayout()
@@ -624,9 +706,19 @@ export class ForegroundStage {
     this.devWaveTimer = 2.4
   }
 
+  triggerMpcTap() {
+    this.mpcTapTimer = 1.6
+  }
+
+  triggerFireStoke() {
+    this.hearthStokeTimer = 2.8
+  }
+
   // Interactive Yorkie actions: 'pet' | 'jump' | 'turn' | 'treat'
   triggerDogAction(action) {
-    const maxBound = (this.aspect || 1.6) * 0.84
+    const aspect = this.aspect || 1.6
+    const minBound = -aspect * 0.46
+    const maxBound = aspect * 0.76
     if (action === 'pet') {
       this.dogExcitedTimer = 3.4
       this.dogState = 'sit'
@@ -638,7 +730,7 @@ export class ForegroundStage {
       this.dogJumpTimer = 0
       this.dogJumpDuration = 0.62
       this.dogJumpStartX = this.dogX
-      this.dogJumpEndX = Math.max(-maxBound, Math.min(maxBound, this.dogX + this.dogDir * 0.24))
+      this.dogJumpEndX = Math.max(minBound, Math.min(maxBound, this.dogX + this.dogDir * 0.24))
     } else if (action === 'turn') {
       this.dogState = 'spin'
       this.dogSpinTimer = 0.42
@@ -721,9 +813,11 @@ export class ForegroundStage {
   }
 
   _updateDog(dt) {
-    const maxBound = (this.aspect || 1.6) * 0.84
+    const aspect = this.aspect || 1.6
+    const minBound = -aspect * 0.46
+    const maxBound = aspect * 0.76
     const catX = this.props.cat.baseX
-    const jumpTrigger = 0.30
+    const jumpTrigger = 0.28
 
     if (this.dogState === 'spin') {
       this.dogSpinTimer -= dt
@@ -756,8 +850,8 @@ export class ForegroundStage {
         this.dogX = maxBound
         this.dogDir = -1
         this.dogJumpedThisLap = false
-      } else if (this.dogX < -maxBound) {
-        this.dogX = -maxBound
+      } else if (this.dogX < minBound) {
+        this.dogX = minBound
         this.dogDir = 1
         this.dogJumpedThisLap = false
       }
@@ -836,6 +930,8 @@ export class ForegroundStage {
 
     if (this.devWaveTimer > 0) this.devWaveTimer -= dt
     if (this.dogExcitedTimer > 0) this.dogExcitedTimer -= dt
+    if (this.mpcTapTimer > 0) this.mpcTapTimer -= dt
+    if (this.hearthStokeTimer > 0) this.hearthStokeTimer -= dt
 
     if (!this.dogPaused) this._updateDog(dt)
     this._updateCat(dt)
@@ -869,6 +965,34 @@ export class ForegroundStage {
 
     if (this.lampHalo) {
       this.lampHalo.material.opacity = 0.22 + Math.sin(t * 1.35) * 0.03
+    }
+
+    // Update Architectural Fireplace live flame flicker, stoke flare & rising firebox embers
+    const hearth = this.props.hearth
+    if (hearth) {
+      const targetFireAct = this.hearthStokeTimer > 0 ? 1.0 : 0.0
+      hearth.uniforms.uActivity.value += (targetFireAct - hearth.uniforms.uActivity.value) * Math.min(1, dt * 4.5)
+      const flicker = 0.24 + 0.06 * Math.sin(t * 7.4) + 0.035 * Math.sin(t * 14.2) + hearth.uniforms.uActivity.value * 0.16
+      if (this.hearthHalo) this.hearthHalo.material.opacity = flicker
+      if (this.hearthSparks) {
+        this.hearthSparks.forEach((p, idx) => {
+          const speed = 0.38 + hearth.uniforms.uActivity.value * 0.25
+          const k = (t * speed + p.phase) % 1
+          const sx = (idx - 2.5) * hearth.w * 0.05 + Math.sin(k * Math.PI * 2 + p.phase * 5) * p.drift
+          const sy = hearth.h * (0.45 + k * 0.26)
+          p.sprite.position.set(sx, sy, 0.04)
+          const s = (0.011 + (1 - k) * 0.008) * (1 + hearth.uniforms.uActivity.value * 0.45)
+          p.sprite.scale.set(s, s, 1)
+          p.sprite.material.opacity = Math.sin(k * Math.PI) * (0.58 + hearth.uniforms.uActivity.value * 0.35)
+        })
+      }
+    }
+
+    // Update MPC Beat Machine + Studio Monitor pad glow activity
+    const mpc = this.props.mpc
+    if (mpc) {
+      const targetMpcAct = this.mpcTapTimer > 0 ? 1.0 : this.audioPlaying ? 0.55 : 0.0
+      mpc.uniforms.uActivity.value += (targetMpcAct - mpc.uniforms.uActivity.value) * Math.min(1, dt * 6)
     }
 
     this.steamParticles.forEach((p) => {
@@ -963,11 +1087,9 @@ export class ForegroundStage {
     dog.uniforms.uActivity.value = this.dogExcitedTimer > 0 ? 1 : this.dogPaused ? 0.5 : 0
 
     dog.mainMesh.scale.set(widthScale * faceDir, activeH, 1)
-    dog.refMesh.scale.set(widthScale * faceDir, activeH * 0.9, 1)
     dog.group.position.set(this.dogX + px * 1.35, dog.baseY + py + this.dogJumpY + trotBob, dog.group.position.z)
-    dog.shadow.position.y = 0.015 - this.dogJumpY - trotBob
-    dog.shadow.scale.set(activeW * 0.92 * (1 - this.dogJumpY * 1.1), activeH * 0.35 * (1 - this.dogJumpY), 1)
-    dog.refMesh.position.y = -(this.dogJumpY + trotBob) * 1.85
+    dog.shadow.position.y = activeH * 0.028 - this.dogJumpY - trotBob
+    dog.shadow.scale.set(activeW * 0.82 * (1 - this.dogJumpY * 1.1), activeH * 0.22 * (1 - this.dogJumpY), 1)
 
     // --- Update Multi-Pose Sleeping / Awake / Stretching Cat (Locked Wool Bed!) ---
     const cat = this.props.cat
@@ -984,8 +1106,7 @@ export class ForegroundStage {
     const targetCatAct = this.catPose === 'stretch' ? 1 : this.catPose === 'awake' ? 0.45 : 0
     cat.uniforms.uActivity.value += (targetCatAct - cat.uniforms.uActivity.value) * Math.min(1, dt * 5)
     cat.group.position.set(cat.baseX + px, cat.baseY + py + this.catHopY, cat.group.position.z)
-    cat.shadow.position.y = 0.015 - this.catHopY
-    cat.refMesh.position.y = -this.catHopY * 1.75
+    cat.shadow.position.y = cat.h * 0.032 - this.catHopY
 
     this.renderer.render(this.scene, this.camera)
   }

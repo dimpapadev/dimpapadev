@@ -12,14 +12,12 @@ import {
   SPEECH_LINES,
 } from './data.js'
 
-import bearImgSrc from './assets/Radiohead-Logo-2000.png'
-
 // ---------------- Session Telemetry / Gamification ----------------
 const stats = {
   bonusXp: 0,
   scrollXp: 0,
   inspectedSkills: new Set(),
-  bearsZapped: 0,
+  studioJams: 0,
   dogPets: 0,
 }
 
@@ -31,7 +29,7 @@ const scoreEl = document.getElementById('hud-score')
 const hudLevelEl = document.getElementById('hud-level')
 const recapXpEl = document.getElementById('recap-xp')
 const recapSkillsEl = document.getElementById('recap-skills')
-const recapBearsEl = document.getElementById('recap-bears')
+const recapJamsEl = document.getElementById('recap-jams')
 const recapPetsEl = document.getElementById('recap-pets')
 
 function updateScoreDisplay() {
@@ -40,7 +38,7 @@ function updateScoreDisplay() {
   if (scoreEl) scoreEl.textContent = `XP ${formatted}`
   if (recapXpEl) recapXpEl.textContent = formatted
   if (recapSkillsEl) recapSkillsEl.textContent = String(stats.inspectedSkills.size)
-  if (recapBearsEl) recapBearsEl.textContent = String(stats.bearsZapped)
+  if (recapJamsEl) recapJamsEl.textContent = String(stats.studioJams)
   if (recapPetsEl) recapPetsEl.textContent = String(stats.dogPets)
 }
 
@@ -91,21 +89,15 @@ let avatarQuoteIdx = 0
 const PROP_TOOLTIPS = {
   dev: '☕ Click Dimitrios for dev wisdom',
   vinyl: '♪ Click vinyl turntable to spin the Forgot About Dre beat',
+  mpc: '▤ Click MPC beat machine to tap a drum chop',
+  hearth: '✦ Click fireplace to stoke the embers',
   dog: '♥ Click Yorkie for actions (Pet · Jump · Turn · Treat)',
   cat: '◉ Click cat for actions (Wake · Scratches · Hop · Nap)',
 }
 
 // ---------------- Background Atmospheric WebGL World ----------------
 const bgCanvas = document.getElementById('bg')
-const world = new PixelWorld(bgCanvas, {
-  onBearHit: ({ x, y, isManual }) => {
-    if (isManual) {
-      stats.bearsZapped++
-      addBonusXp(500, x, y, '+500 ZAP!')
-      audio.playZap()
-    }
-  },
-})
+const world = new PixelWorld(bgCanvas)
 
 // ---------------- Foreground High-DPI Photorealistic Cinemagraph Stage ----------------
 const stageCanvas = document.getElementById('stage3d')
@@ -196,7 +188,9 @@ function runCatAction(action, e) {
   propSpeechLockUntil = performance.now() + 2600
   catSpeechBubble.textContent = CAT_ACTION_QUOTES[action] || CAT_ACTION_QUOTES.wake
   catSpeechBubble.classList.add('visible')
-  setTimeout(() => catSpeechBubble.classList.remove('visible'), 2500)
+  setTimeout(() => {
+    if (!redBtnHoverActive) catSpeechBubble.classList.remove('visible')
+  }, 2500)
 
   if (action === 'wake') {
     audio.playClick()
@@ -226,11 +220,28 @@ function handlePropClick(propId, e) {
     avatarQuoteIdx++
     speechBubble.classList.add('visible')
     addBonusXp(75, cx, cy - 30, '+75 WISDOM')
-    setTimeout(() => speechBubble.classList.remove('visible'), 2700)
+    setTimeout(() => {
+      if (!redBtnHoverActive) speechBubble.classList.remove('visible')
+    }, 2700)
   } else if (propId === 'vinyl') {
     closePetDocks()
     toggleAudio()
+    stats.studioJams++
+    updateScoreDisplay()
     spawnFloatPop(cx, cy - 26, audio.enabled ? '♪ NOW SPINNING' : '♪ PAUSED')
+  } else if (propId === 'mpc') {
+    closePetDocks()
+    stage3d.triggerMpcTap()
+    audio.playMpcFill()
+    stats.studioJams++
+    addBonusXp(85, cx, cy - 28, '♪ MPC CHOP +85')
+  } else if (propId === 'hearth') {
+    closePetDocks()
+    stage3d.triggerFireStoke()
+    world.stokeFireplace(1.0)
+    audio.playFireStoke()
+    stats.studioJams++
+    addBonusXp(75, cx, cy - 30, '✦ STOKED +75')
   } else if (propId === 'dog') {
     audio.playClick()
     togglePetDock('dog')
@@ -401,11 +412,6 @@ if (deskRedBtn) {
 }
 
 // ---------------- Assets ----------------
-const bearSprites = Array.from(document.querySelectorAll('.bear-sprite'))
-bearSprites.forEach((img) => {
-  img.src = bearImgSrc
-})
-
 const yearEl = document.getElementById('year')
 if (yearEl) yearEl.textContent = new Date().getFullYear()
 
@@ -818,15 +824,6 @@ skillEls.forEach((el) => {
 skillModalClose.addEventListener('click', closeSkillModal)
 skillModal.addEventListener('click', (e) => {
   if (e.target === skillModal) closeSkillModal()
-})
-
-// Clickable Radiohead bears
-bearSprites.forEach((img) => {
-  img.addEventListener('click', () => {
-    const idx = Number(img.dataset.bearIndex)
-    audio.playLaser()
-    world.fireManualLaser(idx)
-  })
 })
 
 // ---------------- Interactive Capability Radar Chart (Section 1-2) ----------------
@@ -1400,10 +1397,6 @@ window.addEventListener('keydown', (e) => {
     toggleAudio()
   } else if (e.key.toLowerCase() === 'c') {
     toggleCrt()
-  } else if (e.code === 'Space') {
-    e.preventDefault()
-    audio.playLaser()
-    world.fireManualLaser()
   }
 })
 
@@ -1502,7 +1495,7 @@ function tick() {
       drawRadar()
     }
 
-    // Update only moving elements (dog hotspot, dog bubble/dock, cat sleep state, visible bears)
+    // Update only moving elements (dog hotspot, dog bubble/dock, cat sleep state)
     const dogHead = stage3d.getDogHeadScreen()
     const dogX = clampX(dogHead.x)
 
@@ -1535,18 +1528,6 @@ function tick() {
         dogHotspot.style.width = `${rect.width}px`
         dogHotspot.style.height = `${rect.height}px`
       }
-    }
-
-    if (!nukeSequence?.active) {
-      const bearAnchors = world.getBearAnchors()
-      bearSprites.forEach((img, i) => {
-        const anchor = bearAnchors[i]
-        img.style.opacity = anchor.opacity
-        img.style.pointerEvents = anchor.alive ? 'auto' : 'none'
-        if (anchor.opacity > 0.01) {
-          img.style.transform = `translate3d(${anchor.x.toFixed(1)}px, ${anchor.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${anchor.scale})`
-        }
-      })
     }
   }
 

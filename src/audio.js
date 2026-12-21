@@ -556,27 +556,75 @@ export class RetroAudio {
     this._playTone(830.61, now + 0.02, 0.055, 'sine', 0.08, 2800, this.sfxBus) // G#5 (in key!)
   }
 
-  playLaser() {
-    if (!this.enabled || !this.ctx) return
-    const now = this.ctx.currentTime
-    const osc = this.ctx.createOscillator()
-    const gain = this.ctx.createGain()
-    osc.type = 'square'
-    osc.frequency.setValueAtTime(830.61, now)
-    osc.frequency.exponentialRampToValueAtTime(207.65, now + 0.11)
-    gain.gain.setValueAtTime(0.075, now)
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12)
-    osc.connect(gain)
-    gain.connect(this.sfxBus)
-    osc.start(now)
-    osc.stop(now + 0.13)
+  // Punchy 3-hit West-Coast MPC drum-pad fill + G#m sample chop when clicking the floor beat machine!
+  playMpcFill() {
+    this._ensureContext()
+    if (!this.ctx) return
+    if (this.ctx.state === 'suspended') this.ctx.resume()
+    const now = this.ctx.currentTime + 0.01
+    // Temporarily lift master gently if vinyl track is paused so the tactile MPC fill is audible
+    if (!this.enabled && this.master) {
+      this.master.gain.cancelScheduledValues(now)
+      this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now)
+      this.master.gain.linearRampToValueAtTime(0.68, now + 0.02)
+      this.master.gain.setTargetAtTime(0.0001, now + 0.55, 0.14)
+    }
+    this._playKick(now, 0.95)
+    this._playSpiccatoPluck(415.3, now, 0.11, 0.95) // G#4 chop
+    this._playSnareClap(now + 0.14, 0.92)
+    this._playSpiccatoPluck(622.25, now + 0.14, 0.11, 0.9) // D#5 chop
+    this._playKick(now + 0.26, 0.85)
+    this._playSpiccatoPluck(830.61, now + 0.28, 0.16, 1.0) // G#5 chop
   }
 
-  playZap() {
-    if (!this.enabled || !this.ctx) return
-    const now = this.ctx.currentTime
-    this._playTone(493.88, now, 0.09, 'square', 0.065, 2000, this.sfxBus) // B4
-    this._playTone(830.61, now + 0.06, 0.12, 'triangle', 0.085, 2400, this.sfxBus) // G#5
+  // Cozy crackling wood-fire stoke burst when clicking the minimalist fireplace
+  playFireStoke() {
+    this._ensureContext()
+    if (!this.ctx || !this.noiseBuffer) return
+    if (this.ctx.state === 'suspended') this.ctx.resume()
+    const now = this.ctx.currentTime + 0.01
+    if (!this.enabled && this.master) {
+      this.master.gain.cancelScheduledValues(now)
+      this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now)
+      this.master.gain.linearRampToValueAtTime(0.62, now + 0.02)
+      this.master.gain.setTargetAtTime(0.0001, now + 0.65, 0.18)
+    }
+    // Warm low whoosh of air catching embers
+    const whoosh = this.ctx.createBufferSource()
+    whoosh.buffer = this.noiseBuffer
+    const lp = this.ctx.createBiquadFilter()
+    lp.type = 'bandpass'
+    lp.frequency.setValueAtTime(320, now)
+    lp.frequency.exponentialRampToValueAtTime(760, now + 0.18)
+    lp.frequency.exponentialRampToValueAtTime(240, now + 0.48)
+    lp.Q.value = 1.2
+    const wg = this.ctx.createGain()
+    wg.gain.setValueAtTime(0.0001, now)
+    wg.gain.linearRampToValueAtTime(0.22, now + 0.07)
+    wg.gain.exponentialRampToValueAtTime(0.0001, now + 0.5)
+    whoosh.connect(lp)
+    lp.connect(wg)
+    wg.connect(this.sfxBus)
+    whoosh.start(now)
+    whoosh.stop(now + 0.54)
+
+    // 4 tiny crisp wood-ember crackle pops
+    ;[0.04, 0.12, 0.23, 0.34].forEach((offset, idx) => {
+      const pop = this.ctx.createBufferSource()
+      pop.buffer = this.noiseBuffer
+      const hp = this.ctx.createBiquadFilter()
+      hp.type = 'bandpass'
+      hp.frequency.value = 2800 + idx * 650
+      hp.Q.value = 3.2
+      const pg = this.ctx.createGain()
+      pg.gain.setValueAtTime(0.18 - idx * 0.025, now + offset)
+      pg.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.024)
+      pop.connect(hp)
+      hp.connect(pg)
+      pg.connect(this.sfxBus)
+      pop.start(now + offset)
+      pop.stop(now + offset + 0.03)
+    })
   }
 
   playPet() {
