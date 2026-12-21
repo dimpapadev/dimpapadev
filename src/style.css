@@ -2941,8 +2941,8 @@ body.nuke-active .pet-dock {
 #vibe-coder-wrap {
   position: absolute;
   left: -10%;
-  bottom: 2%;
-  height: 40%;
+  bottom: 1%;
+  height: 46%;
   z-index: 2;
   opacity: 0;
   transform: translate(-50%, 0);

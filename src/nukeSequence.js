@@ -545,43 +545,53 @@ export class NukeSequence {
     const rect = this._syncWindowBounds()
 
     // =========================================================================
-    // ACT 2: GOOFY KID VIBE CODER STRUTTING OUTSIDE THE WINDOW (0.55s -> 6.55s)
+    // ACT 2: WHITE-COLLAR MATCHA VIBE CODER WALKING TO CENTER, THEN SPEAKING
+    //   0.55s -> 3.45s : Struts from left edge to dead center (NO bubbles yet!)
+    //   3.55s -> 6.00s : "SWARM IT!!" (2.45s clear read)
+    //   6.00s -> 8.85s : "ONLY NERDS KNOW WHAT GIT IS!!" (2.85s clear read)
+    //   8.85s -> 10.2s : "DEPLOY!!" (1.35s dramatic trigger before nuke drops!)
     // =========================================================================
-    if (t >= 0.55 && t < 6.75 && this.vibeWrap) {
+    if (t >= 0.55 && t < 12.15 && this.vibeWrap) {
       this._once('vibe-enter', () => {
         this.vibeWrap.classList.add('visible')
       })
 
-      if (t < 3.9) {
-        const walkProgress = Math.min(1, (t - 0.55) / 3.25)
+      if (t < 3.45) {
+        // Confident stride to dead-center of the panoramic Aegean window
+        const walkProgress = Math.min(1, (t - 0.55) / 2.9)
         const easeWalk = 1 - Math.pow(1 - walkProgress, 1.45)
-        const leftPct = -10 + easeWalk * 60 // -10% -> 50% dead-center of window!
-        const bobPx = Math.abs(Math.sin(t * 11.5)) * -11
-        const tiltDeg = Math.sin(t * 11.5) * 4.5
+        const leftPct = -10 + easeWalk * 60 // -10% -> 50% dead-center!
+        const bobPx = Math.abs(Math.sin(t * 8.5)) * -7
+        const tiltDeg = Math.sin(t * 8.5) * 2.2
         this.vibeWrap.style.left = `${leftPct}%`
         this.vibeWrap.style.transform = `translate(-50%, ${bobPx.toFixed(1)}px) rotate(${tiltDeg.toFixed(1)}deg)`
-      } else if (t < 6.5) {
-        // Arrived dead-center: excited triumphant hop on "DEPLOY!!"
-        const deployAge = t - 3.9
-        const hop = deployAge < 0.55 ? Math.sin((deployAge / 0.55) * Math.PI) * -22 : 0
-        const jitter = deployAge < 0.8 ? Math.sin(deployAge * 45) * 2.5 : 0
+      } else if (t < 8.85) {
+        // Planted smugly at dead-center delivering his pitch with subtle breathing sway
+        const idleBob = Math.sin((t - 3.45) * 2.8) * -2.2
+        this.vibeWrap.style.left = '50%'
+        this.vibeWrap.style.transform = `translate(-50%, ${idleBob.toFixed(1)}px)`
+      } else if (t < 11.95) {
+        // Excited triumphant hop on "DEPLOY!!"
+        const deployAge = t - 8.85
+        const hop = deployAge < 0.55 ? Math.sin((deployAge / 0.55) * Math.PI) * -18 : 0
+        const jitter = deployAge < 0.75 ? Math.sin(deployAge * 40) * 1.8 : 0
         this.vibeWrap.style.left = '50%'
         this.vibeWrap.style.transform = `translate(-50%, ${hop.toFixed(1)}px) rotate(${jitter.toFixed(1)}deg)`
       }
 
-      if (t >= 1.05) {
+      if (t >= 3.55) {
         this._once('shout-1', () => {
           this.audio.playVibeShout(1)
           this._showBubble('SWARM IT!!', false)
         })
       }
-      if (t >= 2.45) {
+      if (t >= 6.0) {
         this._once('shout-2', () => {
           this.audio.playVibeShout(2)
           this._showBubble('ONLY NERDS KNOW WHAT GIT IS!!', false)
         })
       }
-      if (t >= 3.92) {
+      if (t >= 8.85) {
         this._once('shout-3', () => {
           this.audio.playVibeShout(3)
           this._showBubble('DEPLOY!!', true)
@@ -590,14 +600,14 @@ export class NukeSequence {
     }
 
     // =========================================================================
-    // ACT 3A: NUKE FALLING FROM THE SKY INTO THE AEGEAN SEA (4.8s -> 6.5s)
+    // ACT 3A: NUKE FALLING FROM THE SKY INTO THE AEGEAN SEA (10.2s -> 11.95s)
     // =========================================================================
-    if (t >= 4.8 && t < 6.52 && this.nukeEl && rect) {
+    if (t >= 10.2 && t < 11.97 && this.nukeEl && rect) {
       this._once('nuke-drop', () => {
         this.nukeEl.classList.add('visible')
-        this.audio.playNukeWhistle(1.68)
+        this.audio.playNukeWhistle(1.72)
       })
-      const fallT = Math.min(1, (t - 4.8) / 1.7)
+      const fallT = Math.min(1, (t - 10.2) / 1.75)
       const accel = fallT * fallT // realistic gravitational plunge
       const startY = -rect.height * 0.2
       const endY = rect.horizonY + rect.height * 0.07
@@ -606,9 +616,9 @@ export class NukeSequence {
     }
 
     // =========================================================================
-    // ACT 3B: SEA IMPACT -> MUSHROOM CLOUD -> GRADUAL PURE WHITE LIGHT (6.5s -> 15.1s)
+    // ACT 3B: SEA IMPACT -> MUSHROOM CLOUD -> GRADUAL PURE WHITE LIGHT (11.95s -> 20.6s)
     // =========================================================================
-    if (t >= 6.5) {
+    if (t >= 11.95) {
       this._once('nuke-impact', () => {
         this.nukeEl?.classList.remove('visible')
         this.vibeWrap?.classList.add('blasted')
@@ -616,8 +626,8 @@ export class NukeSequence {
         this.audio.playNukeBoom()
       })
 
-      const impactAge = t - 6.5
-      if (rect && t < 11.4) {
+      const impactAge = t - 11.95
+      if (rect && t < 16.8) {
         this._drawMushroomCloud(rect, impactAge)
       }
 
@@ -631,13 +641,13 @@ export class NukeSequence {
         this._setShake(0, 0)
       }
 
-      // Gradual bloom into PURE BLINDING WHITE LIGHT (8.2s -> 10.6s), then HOLD 4.5s (10.6s -> 15.1s)!
-      if (t >= 8.1 && t < 15.1 && this.whiteoutEl) {
+      // Gradual bloom into PURE BLINDING WHITE LIGHT (13.6s -> 16.1s), then HOLD 4.5s (16.1s -> 20.6s)!
+      if (t >= 13.6 && t < 20.6 && this.whiteoutEl) {
         this._once('whiteout-start', () => {
           this.whiteoutEl.classList.add('active')
           this.fineOverlay?.classList.add('fade-out')
         })
-        const bloom = Math.min(1, (t - 8.1) / 2.4)
+        const bloom = Math.min(1, (t - 13.6) / 2.5)
         const easeBloom = bloom * bloom * (3 - 2 * bloom)
         this.whiteoutEl.style.opacity = String(easeBloom)
         // Warm golden-white -> pure blinding #ffffff light filling everything
@@ -648,15 +658,15 @@ export class NukeSequence {
     }
 
     // =========================================================================
-    // ACT 3C: FADE FROM PURE LIGHT TO PITCH BLACK (15.1s -> 16.4s)
+    // ACT 3C: FADE FROM PURE LIGHT TO PITCH BLACK (20.6s -> 21.85s)
     // =========================================================================
-    if (t >= 15.1 && this.ferrisOverlay) {
+    if (t >= 20.6 && this.ferrisOverlay) {
       this._once('blackout-start', () => {
         this.ferrisOverlay.classList.add('active')
         // Hide underlying window FX once fully covered
         this.fineOverlay?.classList.remove('visible')
       })
-      const blackT = Math.min(1, (t - 15.1) / 1.25)
+      const blackT = Math.min(1, (t - 20.6) / 1.25)
       const easeBlack = blackT * blackT * (3 - 2 * blackT)
       this.ferrisOverlay.style.opacity = String(easeBlack)
       if (blackT >= 1 && this.whiteoutEl) {
@@ -666,19 +676,19 @@ export class NukeSequence {
     }
 
     // =========================================================================
-    // ACT 4: FERRIS BUELLER RED-BATHROBE CRT-HEAD WALK & TERMINAL MONOLOGUE (16.5s+)
+    // ACT 4: FERRIS BUELLER RED-BATHROBE CRT-HEAD WALK & TERMINAL MONOLOGUE (22.0s+)
     // =========================================================================
-    if (t >= 16.5 && this.ferrisActor) {
+    if (t >= 22.0 && this.ferrisActor) {
       this._once('ferris-walk-start', () => {
         this.audio.playFootsteps(5, 0.46)
       })
 
-      if (t < 19.0) {
+      if (t < 24.45) {
         // Walking steadily forward toward the viewer out of the pitch-black darkness!
-        const w = Math.min(1, (t - 16.5) / 2.45)
+        const w = Math.min(1, (t - 22.0) / 2.45)
         const easeW = 1 - Math.pow(1 - w, 2.0)
         const scale = 0.46 + easeW * 0.56 // 0.46 -> 1.02
-        const yPct = 14 - easeW * 12 // rises gently from deeper background to centered stance
+        const yPct = 14 - easeW * 12
         const stepBob = Math.abs(Math.sin(w * Math.PI * 5)) * -7 * (1 - w * 0.25)
         const stepSway = Math.sin(w * Math.PI * 5) * 1.4 * (1 - w * 0.35)
         const op = Math.min(1, w * 2.2)
@@ -687,16 +697,16 @@ export class NukeSequence {
         this.ferrisActor.style.transform = `translate3d(0, calc(${yPct.toFixed(1)}% + ${stepBob.toFixed(1)}px), 0) scale(${scale.toFixed(3)}) rotate(${stepSway.toFixed(2)}deg)`
       } else {
         // Stops facing viewer, then smooth cinematic Ferris Bueller close-up focusing on his red robe & PC monitor head!
-        const zoomT = Math.min(1, (t - 19.0) / 1.15)
+        const zoomT = Math.min(1, (t - 24.45) / 1.15)
         const easeZoom = zoomT * zoomT * (3 - 2 * zoomT)
         const scale = 1.02 + easeZoom * 0.62 // 1.02 -> 1.64 crisp close-up of CRT head + red bathrobe shoulders!
-        const yPct = 2 + easeZoom * 20 // centers CRT head cleanly in the upper-middle of the viewport
-        const idleBreath = Math.sin((t - 19.0) * 1.6) * 2.0
+        const yPct = 2 + easeZoom * 20
+        const idleBreath = Math.sin((t - 24.45) * 1.6) * 2.0
 
         this.ferrisActor.style.opacity = '1'
         this.ferrisActor.style.transform = `translate3d(0, calc(${yPct.toFixed(1)}% + ${idleBreath.toFixed(1)}px), 0) scale(${scale.toFixed(3)})`
 
-        if (t >= 19.55) {
+        if (t >= 25.0) {
           this._once('ferris-crt-on', () => {
             this.audio.playCrtPowerOn()
             this.ferrisCrt?.classList.add('powered-on')
