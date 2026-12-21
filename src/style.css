@@ -110,6 +110,18 @@ h1.glitch,
   transition: opacity 0.4s ease;
 }
 
+.yt-ambient-wrap {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 240px;
+  height: 135px;
+  z-index: -10;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .cat-zzz-overlay {
   position: fixed;
   left: 0;
@@ -572,7 +584,87 @@ body.crt-mode .glass-panel {
 
 .hud-controls {
   display: flex;
+  align-items: center;
   gap: 6px;
+}
+
+.hud-vol-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(255, 248, 236, 0.035);
+  border: 1px solid rgba(255, 248, 236, 0.11);
+  color: var(--ink-muted);
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.hud-vol-wrap:hover,
+.hud-vol-wrap:focus-within {
+  border-color: rgba(114, 214, 182, 0.42);
+  background: rgba(114, 214, 182, 0.06);
+  color: var(--ink);
+}
+
+.hud-vol-icon {
+  flex-shrink: 0;
+  color: var(--accent-cyan);
+  opacity: 0.88;
+}
+
+.hud-vol-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 64px;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--accent-cyan) 0%,
+    var(--accent-cyan) var(--vol-fill, 18%),
+    rgba(255, 248, 236, 0.16) var(--vol-fill, 18%),
+    rgba(255, 248, 236, 0.16) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.hud-vol-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #e9f9f2;
+  border: 1.5px solid var(--accent-cyan);
+  box-shadow: 0 0 8px rgba(114, 214, 182, 0.55);
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+.hud-vol-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+.hud-vol-slider::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #e9f9f2;
+  border: 1.5px solid var(--accent-cyan);
+  box-shadow: 0 0 8px rgba(114, 214, 182, 0.55);
+  cursor: pointer;
+}
+
+.hud-vol-pct {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  min-width: 28px;
+  text-align: right;
+  letter-spacing: 0.02em;
 }
 
 .hud-icon-btn {

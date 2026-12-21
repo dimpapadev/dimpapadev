@@ -16,6 +16,8 @@ export class RetroAudio {
     this.crackleNode = null
     this.step = 0
     this.nextNoteTime = 0
+    this._beatPulse = 0
+    this._lastBeatCheckMs = performance.now()
     // 134 BPM (half-time West-Coast groove: snare on beat 3, relentless 16th-note spiccato string arpeggio)
     this.bpm = 134
 
@@ -24,6 +26,28 @@ export class RetroAudio {
     this.galvanizeEl = null
     this.galvanizeFadeTimer = null
     this._wasDrePlayingBeforeGalvanize = false
+    this.masterVolume = 0.18 // Synced with HUD volume slider (0..1)
+  }
+
+  setMasterVolume(norm01) {
+    this.masterVolume = Math.max(0, Math.min(1, norm01))
+    const targetGain = this._scaledMasterGain()
+    if (this.ctx && this.master && this.enabled) {
+      const now = this.ctx.currentTime
+      this.master.gain.cancelScheduledValues(now)
+      this.master.gain.setTargetAtTime(Math.max(0.0001, targetGain), now, 0.04)
+    }
+    if (this.cineBus && this.ctx) {
+      this.cineBus.gain.setTargetAtTime(Math.max(0.0001, targetGain), this.ctx.currentTime, 0.04)
+    }
+    if (this.galvanizeEl && this.galvanizeActive) {
+      this.galvanizeEl.volume = Math.max(0, Math.min(1, this.masterVolume * 0.92))
+    }
+  }
+
+  _scaledMasterGain() {
+    if (this.masterVolume <= 0.001) return 0.0001
+    return Math.min(0.95, Math.pow(this.masterVolume, 0.85) * 0.95)
   }
 
   _ensureContext() {
@@ -93,7 +117,7 @@ export class RetroAudio {
     const now = this.ctx.currentTime
     this.master.gain.cancelScheduledValues(now)
     this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now)
-    this.master.gain.exponentialRampToValueAtTime(0.72, now + 0.18)
+    this.master.gain.exponentialRampToValueAtTime(Math.max(0.0001, this._scaledMasterGain()), now + 0.18)
 
     this.step = 0
     this.nextNoteTime = now + 0.04
@@ -208,8 +232,10 @@ export class RetroAudio {
       // Heavy head-nodding 2001 pocket: 1 (0), syncopated pickups (11, 14), Bar 2 1 (16), bounce (20), turnaround (30)
       if (sub === 0 || sub === 16) {
         this._playKick(t, 1.0)
+        this._triggerVisualBeat(0.95)
       } else if (sub === 14 || sub === 20) {
         this._playKick(t, 0.88)
+        this._triggerVisualBeat(0.75)
       } else if (sub === 11 && cycle % 2 === 1) {
         this._playKick(t, 0.68)
       } else if (sub === 30) {
@@ -219,6 +245,7 @@ export class RetroAudio {
       // --- 3. CRISP LAYERED DR. DRE SNARE + STUDIO HANDCLAP ON HALF-TIME BACKBEATS (steps 8 & 24) ---
       if (sub === 8 || sub === 24) {
         this._playSnareClap(t, 1.0)
+        this._triggerVisualBeat(0.82)
       }
 
       // --- 4. TIGHT WEST-COAST HI-HAT GROOVE (crisp 8ths + 16th-note pickups + open hat shimmer) ---
@@ -269,6 +296,25 @@ export class RetroAudio {
         this.step++
       }
     }, 20)
+  }
+
+  _triggerVisualBeat(strength) {
+    this._beatPulse = Math.max(this._beatPulse, strength)
+  }
+
+  // Returns live 0..1 beat energy when either the vinyl beat ("Forgot About Dre") or "Galvanize" is playing
+  getBeatEnergy() {
+    const now = performance.now()
+    const dt = Math.min(0.05, Math.max(0.001, (now - this._lastBeatCheckMs) / 1000))
+    this._lastBeatCheckMs = now
+    this._beatPulse *= Math.exp(-dt * 5.2)
+
+    if (this.galvanizeActive && this.galvanizeEl && !this.galvanizeEl.paused) {
+      const t = this.galvanizeEl.currentTime || 0
+      const beatFrac = ((t * 104) / 60) % 1
+      return Math.min(1, Math.exp(-beatFrac * 4.5) * 0.95)
+    }
+    return this.enabled ? Math.min(1, this._beatPulse) : 0
   }
 
   // Razor-sharp spiccato violin + harpsichord/clavinet single-note pluck for the 134 BPM Forgot About Dre ostinato
@@ -564,9 +610,10 @@ export class RetroAudio {
     const now = this.ctx.currentTime + 0.01
     // Temporarily lift master gently if vinyl track is paused so the tactile MPC fill is audible
     if (!this.enabled && this.master) {
+      const peak = Math.max(0.0001, this._scaledMasterGain())
       this.master.gain.cancelScheduledValues(now)
       this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now)
-      this.master.gain.linearRampToValueAtTime(0.68, now + 0.02)
+      this.master.gain.linearRampToValueAtTime(peak, now + 0.02)
       this.master.gain.setTargetAtTime(0.0001, now + 0.55, 0.14)
     }
     this._playKick(now, 0.95)
@@ -584,9 +631,10 @@ export class RetroAudio {
     if (this.ctx.state === 'suspended') this.ctx.resume()
     const now = this.ctx.currentTime + 0.01
     if (!this.enabled && this.master) {
+      const peak = Math.max(0.0001, this._scaledMasterGain())
       this.master.gain.cancelScheduledValues(now)
       this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now)
-      this.master.gain.linearRampToValueAtTime(0.62, now + 0.02)
+      this.master.gain.linearRampToValueAtTime(peak, now + 0.02)
       this.master.gain.setTargetAtTime(0.0001, now + 0.65, 0.18)
     }
     // Warm low whoosh of air catching embers
@@ -691,10 +739,11 @@ export class RetroAudio {
       try {
         el.currentTime = CUE_SEC
       } catch {}
-      el.volume = 0.05
+      const targetVol = Math.max(0, Math.min(1, this.masterVolume * 0.92))
+      el.volume = targetVol * 0.12
       const p = el.play()
       if (p && typeof p.catch === 'function') p.catch(() => {})
-      // Smooth 180ms vinyl fade-in
+      // Smooth 180ms vinyl fade-in scaled to HUD master volume
       let step = 0
       this.galvanizeFadeTimer = setInterval(() => {
         step++
@@ -703,7 +752,8 @@ export class RetroAudio {
           this.galvanizeFadeTimer = null
           return
         }
-        el.volume = Math.min(0.78, 0.05 + (step / 6) * 0.73)
+        const liveTarget = Math.max(0, Math.min(1, this.masterVolume * 0.92))
+        el.volume = Math.min(liveTarget, liveTarget * (0.12 + (step / 6) * 0.88))
         if (step >= 6) {
           clearInterval(this.galvanizeFadeTimer)
           this.galvanizeFadeTimer = null
@@ -737,7 +787,7 @@ export class RetroAudio {
         const now = this.ctx.currentTime
         this.master.gain.cancelScheduledValues(now)
         this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now)
-        this.master.gain.exponentialRampToValueAtTime(0.72, now + 0.22)
+        this.master.gain.exponentialRampToValueAtTime(Math.max(0.0001, this._scaledMasterGain()), now + 0.22)
         this.nextNoteTime = now + 0.05
         this._startDreBeatScheduler()
       }
@@ -754,7 +804,7 @@ export class RetroAudio {
     if (this.ctx.state === 'suspended') this.ctx.resume()
     if (!this.cineBus) {
       this.cineBus = this.ctx.createGain()
-      this.cineBus.gain.value = 0.72
+      this.cineBus.gain.value = Math.max(0.0001, this._scaledMasterGain())
       this.cineBus.connect(this.ctx.destination)
     }
     return this.cineBus

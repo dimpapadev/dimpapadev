@@ -196,6 +196,14 @@ export class PixelWorld {
     this.curtainSway = 0
     this.curtainsForcedOpen = false
     this.fireStokeBoost = 0
+    this.sunBeatTarget = 0
+    this.sunBeat = 0
+    this._beatRising = false
+    this._beatStep = 0
+    this._beatColorPhase = 0
+    this._beatPaletteColor = new THREE.Color(THEMES[0].sunEdge)
+    this._targetBeatColor = new THREE.Color(THEMES[0].sunEdge)
+    this._tmpBeatHarmonic = new THREE.Color()
 
     this.pointer = { x: 0, y: 0 }
     this.smoothPointer = { x: 0, y: 0 }
@@ -249,6 +257,10 @@ export class PixelWorld {
     this.fireStokeBoost = Math.max(this.fireStokeBoost, boost)
   }
 
+  setSunBeat(energy = 0) {
+    this.sunBeatTarget = Math.max(0, Math.min(1, energy))
+  }
+
   forceCurtainsOpen(enabled) {
     this.curtainsForcedOpen = !!enabled
   }
@@ -294,6 +306,9 @@ export class PixelWorld {
         uSunEdge: { value: new THREE.Color(THEMES[0].sunEdge) },
         uSeaDeep: { value: new THREE.Color(THEMES[0].seaDeep) },
         uSeaLit: { value: new THREE.Color(THEMES[0].seaLit) },
+        uSunBeat: { value: 0.0 },
+        uBeatColor: { value: new THREE.Color(THEMES[0].sunEdge) },
+        uBeatPhase: { value: 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -315,6 +330,9 @@ export class PixelWorld {
         uniform vec3 uSunEdge;
         uniform vec3 uSeaDeep;
         uniform vec3 uSeaLit;
+        uniform float uSunBeat;
+        uniform vec3 uBeatColor;
+        uniform float uBeatPhase;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -381,16 +399,22 @@ export class PixelWorld {
             col = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.45, h));
             col = mix(col, uSkyTop, smoothstep(0.40, 1.0, h));
 
-            // Warm solar atmospheric glow
-            float mie = exp(-sunDist * 2.5) * 0.42 + exp(-sunDist * 7.0) * 0.32;
-            col += mix(uSunEdge, uSunCore, 0.35) * mie;
+            // Warm solar atmospheric glow (breathes & shifts gently across palette-connected harmonics on each beat!)
+            float beatHalo = 1.0 + uSunBeat * 0.56;
+            float mie = (exp(-sunDist * (2.5 - uSunBeat * 0.42)) * 0.42 + exp(-sunDist * 7.0) * 0.34) * beatHalo;
+            vec3 beatTint = mix(mix(uSunEdge, uSunCore, 0.35), uBeatColor, 0.28 + uSunBeat * 0.26);
+            col += beatTint * mie;
 
-            // Gentle drifting Mediterranean dusk clouds
+            // Subtle radial atmospheric light ring drifting gracefully outward from the sun on each beat
+            float ringWave = exp(-pow((sunDist - (0.21 + fract(uBeatPhase) * 0.46)) / 0.095, 2.0));
+            col += mix(uBeatColor, uSunCore, 0.35) * ringWave * uSunBeat * 0.14 * smoothstep(0.0, 0.18, h);
+
+            // Gentle drifting Mediterranean dusk clouds catching subtle harmonic beat tint
             vec2 cuv = vec2(uv.x * 3.8 + uTime * 0.008 + px, uv.y * 5.2);
             float cl = fbm(cuv);
             float cloudBand = smoothstep(0.46, 0.78, cl) * smoothstep(0.04, 0.25, h) * smoothstep(0.92, 0.45, h);
-            vec3 cloudCol = mix(uSkyHorizon * 1.15, uSunCore, exp(-sunDist * 2.2) * 0.6);
-            col = mix(col, cloudCol, cloudBand * 0.24);
+            vec3 cloudCol = mix(uSkyHorizon * 1.15, mix(uSunCore, uBeatColor, 0.35), exp(-sunDist * 2.2) * (0.6 + uSunBeat * 0.32));
+            col = mix(col, cloudCol, cloudBand * 0.26);
 
             // Quiet stars emerging high in the upper twilight sky
             vec2 starGrid = floor(uv * vec2(170.0, 100.0));
@@ -400,12 +424,13 @@ export class PixelWorld {
               col += vec3(0.92, 0.96, 1.0) * tw * smoothstep(0.38, 0.78, h) * 0.75;
             }
 
-            // === GLOWING RETRO-CUT SUN ===
-            float sunR = 0.195;
+            // === GLOWING RETRO-CUT SUN (beat-reactive radiance & subtle corona swell!) ===
+            float sunR = 0.195 + uSunBeat * 0.008;
             float disc = 1.0 - smoothstep(sunR - 0.006, sunR + 0.004, sunDist);
             if (disc > 0.001) {
               float gradT = clamp((uv.y - (sunPos.y - sunR)) / (sunR * 2.0), 0.0, 1.0);
               vec3 sunCol = mix(uSunEdge, uSunCore, pow(gradT, 0.7));
+              sunCol += uSunCore * uSunBeat * (0.22 + 0.14 * gradT);
               // Clean subtle retro horizontal cuts on lower half of sun
               float cutMask = 1.0;
               if (uv.y < sunPos.y + 0.015) {
@@ -452,13 +477,13 @@ export class PixelWorld {
             // Gentle moonlight/skyline highlight on wave crests
             water += uSeaLit * smoothstep(0.35, 0.95, ripple) * 0.16 * (1.0 - seaDepth * 0.4);
 
-            // Shimmering golden sunset path across the calm Aegean water!
-            float spread = mix(0.055, 0.24, pow(seaDepth, 0.75));
+            // Shimmering golden sunset path across the calm Aegean water (harmonics shift gently with each beat!)
+            float spread = mix(0.055, 0.24, pow(seaDepth, 0.75)) * (1.0 + uSunBeat * 0.16);
             float reflCenter = 0.5 + px * 0.6 + ripple * 0.012 * seaDepth;
             float sunPath = exp(-pow((uv.x - reflCenter) / spread, 2.0));
             float sparkle = smoothstep(-0.1, 0.72, ripple + 0.18 * (1.0 - seaDepth));
-            vec3 reflCol = mix(uSunEdge, uSunCore, 0.45 + 0.35 * (1.0 - seaDepth));
-            water += reflCol * sunPath * (0.28 + sparkle * 0.68) * smoothstep(0.0, 0.04, seaDepth);
+            vec3 reflCol = mix(mix(uSunEdge, uSunCore, 0.45 + 0.35 * (1.0 - seaDepth)), uBeatColor, 0.22 + uSunBeat * 0.22);
+            water += reflCol * sunPath * (0.28 + sparkle * 0.68) * (1.0 + uSunBeat * 0.44) * smoothstep(0.0, 0.04, seaDepth);
 
             // Subtle island reflection darkening near left/right edges
             float islH = islandHeight(uv.x);
@@ -507,6 +532,8 @@ export class PixelWorld {
         uCurtainOpen: { value: 0.0 },
         uFireFlicker: { value: 1.0 },
         uFireScreenU: { value: 0.5 },
+        uSunBeat: { value: 0.0 },
+        uBeatColor: { value: new THREE.Color(THEMES[0].accent) },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -525,6 +552,8 @@ export class PixelWorld {
         uniform float uCurtainOpen;
         uniform float uFireFlicker;
         uniform float uFireScreenU;
+        uniform float uSunBeat;
+        uniform vec3 uBeatColor;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -600,9 +629,10 @@ export class PixelWorld {
           float beamSpread = mix(effectiveWin * 0.72, effectiveWin * 1.12, 1.0 - uv.y);
           float windowPool = smoothstep(beamSpread + 0.16, beamSpread - 0.14, distFromCenter)
                            * smoothstep(0.0, 0.82, uv.y);
-          // Subtle satin specular sheen on the oiled wood planks
+          // Subtle satin specular sheen on the oiled wood planks (pulses softly with sunset beat & harmonic color!)
           float satin = (0.7 + 0.3 * sin(px * 2.5)) * smoothstep(0.12, 0.95, uv.y);
-          col += mix(uSunEdge, uAccent, 0.5) * windowPool * satin * mix(0.18, 0.25, uCurtainOpen);
+          vec3 poolCol = mix(mix(uSunEdge, uAccent, 0.5), uBeatColor, 0.32);
+          col += poolCol * windowPool * satin * mix(0.18, 0.25, uCurtainOpen) * (1.0 + uSunBeat * 0.38);
 
           // Live warm flickering firelight radiating forward from the centered built-in wall fireplace across planks & rug!
           vec2 fireDelta = vec2((uv.x - uFireScreenU) * 2.5, (uv.y - 0.92) * 1.35);
@@ -644,11 +674,13 @@ export class PixelWorld {
     this.wallGroup.position.z = -2.2
     this.scene.add(this.wallGroup)
 
-    // Subtle Venetian matte-plaster studio walls with warm dusk light falloff & soft ceiling depth
+    // Subtle Venetian matte-plaster studio walls with warm dusk light falloff & beat-reactive ambient bounce
     this.wallMat = new THREE.ShaderMaterial({
       uniforms: {
         uWallColor: { value: new THREE.Color(THEMES[0].wallTint) },
         uSunEdge: { value: new THREE.Color(THEMES[0].sunEdge) },
+        uBeatColor: { value: new THREE.Color(THEMES[0].accent) },
+        uSunBeat: { value: 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -661,14 +693,17 @@ export class PixelWorld {
         varying vec2 vUv;
         uniform vec3 uWallColor;
         uniform vec3 uSunEdge;
+        uniform vec3 uBeatColor;
+        uniform float uSunBeat;
         void main() {
           // Subtle soft matte plaster vertical gradient (richer near ceiling, gently warmed mid-wall)
           float topShade = smoothstep(1.0, 0.62, vUv.y);
           float botShade = smoothstep(0.0, 0.28, vUv.y);
           vec3 col = uWallColor * (0.78 + 0.28 * topShade * (0.72 + 0.28 * botShade));
-          // Whisper-thin warm ambient bounce from the Aegean window & brass picture lights
+          // Whisper-thin warm ambient bounce from the Aegean window & harmonic beat light wash
           float midGlow = exp(-pow((vUv.y - 0.56) / 0.34, 2.0));
-          col += uSunEdge * midGlow * 0.028;
+          vec3 bounceCol = mix(uSunEdge, uBeatColor, 0.42);
+          col += bounceCol * midGlow * (0.028 + uSunBeat * 0.026);
           // Ultra-fine matte architectural plaster grain
           float grain = fract(sin(dot(floor(vUv * 420.0), vec2(12.9898, 78.233))) * 43758.5453) * 0.01;
           col += grain - 0.005;
@@ -774,6 +809,9 @@ export class PixelWorld {
         uSunCore: { value: new THREE.Color(THEMES[0].sunCore) },
         uAccent: { value: new THREE.Color(THEMES[0].accent) },
         uFireFlicker: { value: 1.0 },
+        uSunBeat: { value: 0.0 },
+        uBeatColor: { value: new THREE.Color(THEMES[0].sunEdge) },
+        uBeatPhase: { value: 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -792,6 +830,9 @@ export class PixelWorld {
         uniform vec3 uSunCore;
         uniform vec3 uAccent;
         uniform float uFireFlicker;
+        uniform float uSunBeat;
+        uniform vec3 uBeatColor;
+        uniform float uBeatPhase;
 
         vec4 renderPanel(vec2 uv, float edge, float sideSign) {
           // sideSign: +1.0 for left panel (fabric covers uv.x <= edge), -1.0 for right panel (uv.x >= edge)
@@ -839,31 +880,32 @@ export class PixelWorld {
           vec3 col = mix(blackDeep, blackMid, smoothstep(0.08, 0.68, crest));
           col = mix(col, blackCrest, smoothstep(0.62, 1.0, crest) * 0.62);
 
-          // Directional Aegean dusk light grazing the center-facing side of each fold (symmetrical on L & R)
+          // Directional Aegean dusk light grazing the center-facing side of each fold (harmonic beat tint!)
           float facingSun = clamp(-foldNormal, 0.0, 1.0);
           float nearWindowGap = smoothstep(0.08, 1.0, p);
           float sunHeightBand = exp(-pow((y - 0.36) / 0.44, 2.0));
-          vec3 paletteLight = mix(uSunEdge, uAccent, 0.42);
-          col += mix(paletteLight, uSunCore, 0.25) * facingSun * nearWindowGap * (0.065 + 0.095 * sunHeightBand);
+          vec3 paletteLight = mix(mix(uSunEdge, uAccent, 0.42), uBeatColor, 0.35 + uSunBeat * 0.28);
+          col += mix(paletteLight, uSunCore, 0.25) * facingSun * nearWindowGap * (0.065 + 0.095 * sunHeightBand) * (1.0 + uSunBeat * 0.32);
 
           // Crisp palette-reactive rim-light & delicate sunlit translucency along the inner vertical drape edge
           float innerRim = exp(-signedDist * 74.0);
           float innerBleed = exp(-signedDist * 22.0) * sunHeightBand;
-          col += mix(uSunEdge, uSunCore, 0.45) * innerRim * (0.20 + 0.28 * sunHeightBand);
-          col += paletteLight * innerBleed * (0.045 + 0.055 * crest);
+          float beatLift = 1.0 + uSunBeat * 0.46;
+          col += mix(uBeatColor, uSunCore, 0.42) * innerRim * (0.20 + 0.28 * sunHeightBand) * beatLift;
+          col += paletteLight * innerBleed * (0.045 + 0.055 * crest) * beatLift;
 
-          // Subtle architectural palette-sheen woven trim bands near lower hem (y ~ 0.095) & upper header (y ~ 0.915)
+          // Subtle architectural palette-sheen woven trim bands with a traveling rhythmic wave shimmer!
           float hemBandA = exp(-pow((y - 0.092) / 0.0055, 2.0));
           float hemBandB = exp(-pow((y - 0.072) / 0.0028, 2.0)) * 0.65;
           float topBand  = exp(-pow((y - 0.918) / 0.0042, 2.0)) * 0.72;
           float trimMask = clamp(hemBandA + hemBandB + topBand, 0.0, 1.0);
-          // Metallic thread catches light strictly on forward-facing fold crests & sun-lit slopes!
-          float trimSheen = (0.32 + 0.68 * smoothstep(0.25, 0.92, crest) + 0.45 * facingSun);
-          col += mix(uAccent, uSunCore, 0.38) * trimMask * trimSheen * 0.24;
+          float pleatWave = 0.55 + 0.45 * sin(p * 10.0 - uBeatPhase * 6.28318);
+          float trimSheen = (0.32 + 0.68 * smoothstep(0.25, 0.92, crest) + 0.45 * facingSun) * (0.85 + uSunBeat * 0.48 * pleatWave);
+          col += mix(uAccent, uBeatColor, 0.52) * trimMask * trimSheen * 0.26;
 
-          // Warm recessed ceiling-cove grazing downlight washing softly down the upper 26% of the pleated folds
-          float coveWash = exp(-pow((1.0 - y) / 0.20, 1.65)) * (0.45 + 0.55 * smoothstep(0.2, 0.95, crest));
-          col += mix(uSunCore, uAccent, 0.35) * coveWash * 0.105;
+          // Warm recessed ceiling-cove grazing downlight shifting subtly with each beat's harmonic pattern
+          float coveWash = exp(-pow((1.0 - y) / 0.22, 1.65)) * (0.45 + 0.55 * smoothstep(0.2, 0.95, crest));
+          col += mix(uSunCore, uBeatColor, 0.45) * coveWash * (0.105 + uSunBeat * 0.055);
 
           // Subtle live warm amber firelight bounce grazing the lower inner curtain folds
           float fireBounce = exp(-pow(y / 0.28, 1.7)) * smoothstep(0.18, 1.0, p) * (0.45 + 0.55 * facingSun);
@@ -1492,6 +1534,34 @@ export class PixelWorld {
       this._curWall.lerp(tc.wallTint, lerpAmt)
     }
 
+    // Smooth beat-reactive Aegean sunset radiance + 4-step palette-connected ambient color pattern cycling on each beat!
+    const beatRate = this.sunBeatTarget > this.sunBeat ? 11.0 : 4.2
+    this.sunBeat += (this.sunBeatTarget - this.sunBeat) * Math.min(1, dt * beatRate)
+    if (this.sunBeatTarget > 0.54 && !this._beatRising) {
+      this._beatRising = true
+      this._beatStep = (this._beatStep + 1) % 4
+    } else if (this.sunBeatTarget < 0.32) {
+      this._beatRising = false
+    }
+    this._beatColorPhase += dt * (0.22 + this.sunBeat * 0.95)
+
+    // Derive 4 restrained, cohesive ambient lighting harmonics directly from the active CV level's palette!
+    const pat = this._beatStep
+    if (pat === 0) {
+      // Solar warm amber-gold
+      this._targetBeatColor.copy(this._curSunEdge).lerp(this._curSunCore, 0.28)
+    } else if (pat === 1) {
+      // Cycladic horizon dusk blush
+      this._targetBeatColor.copy(this._curSkyHor).lerp(this._curSunEdge, 0.55)
+    } else if (pat === 2) {
+      // Aegean palette accent & sea-glass shimmer
+      this._targetBeatColor.copy(this._curAccent).lerp(this._curSeaLit, 0.25)
+    } else {
+      // Velvet twilight amber-accent blend
+      this._targetBeatColor.copy(this._curSunEdge).lerp(this._curAccent, 0.52)
+    }
+    this._beatPaletteColor.lerp(this._targetBeatColor, Math.min(1, dt * 2.4))
+
     // Update Aegean panoramic window shader
     const vu = this.vistaMat.uniforms
     vu.uTime.value = t
@@ -1503,6 +1573,9 @@ export class PixelWorld {
     vu.uSunEdge.value.copy(this._curSunEdge)
     vu.uSeaDeep.value.copy(this._curSeaDeep)
     vu.uSeaLit.value.copy(this._curSeaLit)
+    vu.uSunBeat.value = this.sunBeat
+    vu.uBeatColor.value.copy(this._beatPaletteColor)
+    vu.uBeatPhase.value = this._beatColorPhase
 
     // Smoothly open matte-black window curtains as user scrolls down (or forced wide open during nuke Easter egg!)
     const rawOpen = this.curtainsForcedOpen ? 1 : Math.min(1, Math.max(0, this.progress / 0.28))
@@ -1532,6 +1605,9 @@ export class PixelWorld {
       this.curtainMat.uniforms.uSunCore.value.copy(this._curSunCore)
       this.curtainMat.uniforms.uAccent.value.copy(this._curAccent)
       this.curtainMat.uniforms.uFireFlicker.value = fireFlicker
+      this.curtainMat.uniforms.uSunBeat.value = this.sunBeat
+      this.curtainMat.uniforms.uBeatColor.value.copy(this._beatPaletteColor)
+      this.curtainMat.uniforms.uBeatPhase.value = this._beatColorPhase
     }
 
     // Update hardwood studio floor sunlight & live hearth firelight pool
@@ -1540,12 +1616,22 @@ export class PixelWorld {
     this.floorMat.uniforms.uSunEdge.value.copy(this._curSunEdge)
     this.floorMat.uniforms.uCurtainOpen.value = this.curtainOpen
     this.floorMat.uniforms.uFireFlicker.value = fireFlicker
+    this.floorMat.uniforms.uSunBeat.value = this.sunBeat
+    this.floorMat.uniforms.uBeatColor.value.copy(this._beatPaletteColor)
 
-    // Update recessed ceiling cove light & warm architectural wall sconces harmoniously with active palette
+    // Update recessed ceiling cove light & warm architectural wall sconces harmoniously with active beat pattern
     if (this.coveWashMat && this.coveStripMat) {
-      this.coveWashMat.color.copy(this._curSunCore).lerp(this._curAccent, 0.35)
-      this.coveStripMat.color.copy(this._curSunCore).lerp(this._curAccent, 0.25)
-      this.coveWashMat.opacity = 0.14 + 0.03 * Math.sin(t * 0.9)
+      this.coveWashMat.color.copy(this._curSunCore).lerp(this._beatPaletteColor, 0.55)
+      this.coveStripMat.color.copy(this._curSunCore).lerp(this._beatPaletteColor, 0.42)
+      this.coveWashMat.opacity = 0.14 + 0.03 * Math.sin(t * 0.9) + this.sunBeat * 0.08
+    }
+    if (this.sconces) {
+      this.sconces.forEach((g, idx) => {
+        const altWave = 0.5 + 0.5 * Math.sin(this._beatColorPhase * Math.PI + idx * Math.PI)
+        g.userData.upWashMat.color.copy(this._tmpBeatHarmonic.setHex(0xf4c78a).lerp(this._beatPaletteColor, 0.25 + this.sunBeat * 0.2))
+        g.userData.upWashMat.opacity = 0.16 + this.sunBeat * 0.06 * altWave
+        g.userData.downWashMat.opacity = 0.13 + this.sunBeat * 0.05 * (1 - altWave)
+      })
     }
     if (this.candleGlowMat && this.candleFlame) {
       const cFlick = 0.88 + 0.12 * Math.sin(t * 8.4 + 0.6) + 0.06 * Math.sin(t * 15.1)
@@ -1556,7 +1642,10 @@ export class PixelWorld {
     // Subtle ambient plaster wall color & window reveal bounce
     this.wallMat.uniforms.uWallColor.value.copy(this._curWall)
     this.wallMat.uniforms.uSunEdge.value.copy(this._curSunEdge)
-    this.revealGlowMat.color.copy(this._curSunEdge)
+    this.wallMat.uniforms.uBeatColor.value.copy(this._beatPaletteColor)
+    this.wallMat.uniforms.uSunBeat.value = this.sunBeat
+    this.revealGlowMat.color.copy(this._beatPaletteColor)
+    this.revealGlowMat.opacity = 0.14 + this.sunBeat * 0.10
 
     // Peaceful drifting sunbeam dust motes
     this.motesMat.uniforms.color.value.copy(this._curSunCore)

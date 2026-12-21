@@ -2,6 +2,7 @@ import './style.css'
 import { PixelWorld } from './scene.js'
 import { ForegroundStage } from './stage3d.js'
 import { RetroAudio } from './audio.js'
+import { AmbientTrack } from './ambientTrack.js'
 import {
   RADAR_ATTRIBUTES,
   LIFECYCLE_STAGES,
@@ -21,7 +22,75 @@ const stats = {
   dogPets: 0,
 }
 
+const DEFAULT_MASTER_VOL = 18
+let initialVol = DEFAULT_MASTER_VOL
+try {
+  const rawSaved = localStorage.getItem('dimpapadev_vol')
+  if (rawSaved !== null && rawSaved !== '') {
+    const saved = Number(rawSaved)
+    if (!Number.isNaN(saved) && saved >= 0 && saved <= 100) initialVol = Math.round(saved)
+  }
+} catch {}
+
 const audio = new RetroAudio()
+audio.setMasterVolume(initialVol / 100)
+
+const toggleAmbientBtn = document.getElementById('toggle-ambient')
+const volumeSlider = document.getElementById('hud-volume')
+const volumePctEl = document.getElementById('hud-vol-pct')
+
+const ambient = new AmbientTrack({
+  initialVolume: initialVol,
+  onStateChange: ({ playing, muted }) => {
+    if (!toggleAmbientBtn) return
+    const active = !muted && ambient.targetVolume > 0
+    toggleAmbientBtn.classList.toggle('active', active)
+    toggleAmbientBtn.setAttribute('aria-pressed', String(active))
+    toggleAmbientBtn.title = muted
+      ? 'Background Ambient Muted — Click to resume Moby'
+      : playing
+        ? `Now Playing (${ambient.targetVolume}%): Moby — A Dark Cloud Is Coming (Quiet Remix)`
+        : `Background Ambient Ready (${ambient.targetVolume}%) — Moby`
+  },
+})
+
+function applyMasterVolume(val, persist = true) {
+  const v = Math.max(0, Math.min(100, Math.round(val)))
+  if (volumeSlider) {
+    volumeSlider.value = String(v)
+    volumeSlider.style.setProperty('--vol-fill', `${v}%`)
+  }
+  if (volumePctEl) volumePctEl.textContent = `${v}%`
+  ambient.setMasterVolume(v)
+  audio.setMasterVolume(v / 100)
+  if (persist) {
+    try {
+      localStorage.setItem('dimpapadev_vol', String(v))
+    } catch {}
+  }
+}
+applyMasterVolume(initialVol, false)
+
+if (volumeSlider) {
+  volumeSlider.addEventListener('input', (e) => {
+    applyMasterVolume(Number(e.target.value), true)
+  })
+}
+
+if (toggleAmbientBtn) {
+  toggleAmbientBtn.addEventListener('click', () => {
+    if (ambient.targetVolume === 0) {
+      applyMasterVolume(DEFAULT_MASTER_VOL, true)
+      if (ambient.userMuted) ambient.toggleUserMute()
+      audio.playClick()
+      showToast(`♪ Ambient ON (${DEFAULT_MASTER_VOL}%) — Moby`)
+      return
+    }
+    const on = ambient.toggleUserMute()
+    audio.playClick()
+    showToast(on ? `♪ Ambient ON (${ambient.targetVolume}%) — Moby` : '♪ Background Ambient Muted')
+  })
+}
 
 const fxLayer = document.getElementById('fx-layer')
 const toastContainer = document.getElementById('toast-container')
@@ -231,12 +300,14 @@ function handlePropClick(propId, e) {
     spawnFloatPop(cx, cy - 26, audio.enabled ? '♪ NOW SPINNING' : '♪ PAUSED')
   } else if (propId === 'mpc') {
     closePetDocks()
+    ambient.duckBriefly(950)
     stage3d.triggerMpcTap()
     audio.playMpcFill()
     stats.studioJams++
     addBonusXp(85, cx, cy - 28, '♪ MPC CHOP +85')
   } else if (propId === 'hearth') {
     closePetDocks()
+    ambient.duckBriefly(900)
     stage3d.triggerFireStoke()
     world.stokeFireplace(1.0)
     audio.playFireStoke()
@@ -338,6 +409,7 @@ function clearRedButtonHover(restoreMusic = true) {
   document.body.classList.toggle('audio-on', musicStillOn)
   stage3d.setAudioPlaying(musicStillOn)
   stage3d.setGesture(false)
+  if (restoreMusic) ambient.setDucked(musicStillOn)
 }
 
 // Lazy-loaded Red-Button Easter Egg module (0 KB of Easter egg JS/images fetched until hover/click!)
@@ -354,6 +426,7 @@ function ensureNukeSequence() {
         audio,
         onStart: () => {
           clearRedButtonHover(false)
+          ambient.setDucked(true)
           closePetDocks()
           stageTooltip?.classList.remove('visible')
           if (audio.enabled) {
@@ -368,6 +441,7 @@ function ensureNukeSequence() {
           world.resetTimer()
           stage3d.resetTimer()
           syncStaticStageLayout()
+          ambient.setDucked(false)
         },
       })
       return nukeSequence
@@ -395,6 +469,7 @@ if (deskRedBtn) {
       b.classList.add('galvanize-chant', 'visible')
     })
     // Spin up Chemical Brothers "Galvanize" directly from the vinyl turntable!
+    ambient.setDucked(true)
     audio.startGalvanize()
     document.body.classList.add('audio-on')
     stage3d.setAudioPlaying(true)
@@ -501,6 +576,7 @@ requestAnimationFrame(() => positionNavSlider(navButtons[0]))
 const toggleAudioBtn = document.getElementById('toggle-audio')
 function toggleAudio() {
   const isOn = audio.toggle()
+  ambient.setDucked(isOn)
   document.body.classList.toggle('audio-on', isOn)
   stage3d.setAudioPlaying(isOn)
   toggleAudioBtn.classList.toggle('active', isOn)
@@ -1479,6 +1555,8 @@ function tick() {
 
   // Pause both WebGL scenes completely while the pitch-black Ferris Bueller finale covers the viewport!
   if (!nukeSequence?.isCoveringViewport()) {
+    const beatEnergy = Math.max(ambient.getBeatEnergy(), audio.getBeatEnergy())
+    world.setSunBeat(beatEnergy)
     world.update()
 
     const accentHex = world.getCurrentAccentHex()
