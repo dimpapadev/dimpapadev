@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import signImgLeftSrc from './assets/image.png'
 import signImgRightSrc from './assets/images.jpg'
+import portisheadImgSrc from './assets/portishead-dummy.jpg'
+import mezzanineImgSrc from './assets/massive-attack-mezzanine.png'
 
 // ============================================================================
 // PixelWorld — Architectural 8-Bit × Photorealistic Aegean Home Studio
@@ -840,14 +842,16 @@ export class PixelWorld {
     const lampTex = makeSoftGlowTex()
 
     const configs = [
-      { side: 'left', imgSrc: signImgLeftSrc },
-      { side: 'right', imgSrc: signImgRightSrc },
+      { side: 'left', row: 'top', imgSrc: signImgLeftSrc },
+      { side: 'left', row: 'bottom', imgSrc: portisheadImgSrc },
+      { side: 'right', row: 'top', imgSrc: signImgRightSrc },
+      { side: 'right', row: 'bottom', imgSrc: mezzanineImgSrc },
     ]
 
-    configs.forEach(({ side, imgSrc }) => {
+    configs.forEach(({ side, row, imgSrc }) => {
       const group = new THREE.Group()
-      group.position.set(0, 0.34, -2.05)
-      group.userData = { side, artAspect: 1 }
+      group.position.set(0, row === 'top' ? 0.49 : 0.03, -2.05)
+      group.userData = { side, row, artAspect: 1 }
       this.scene.add(group)
       this.artFrames.push(group)
 
@@ -1015,24 +1019,27 @@ export class PixelWorld {
       this.curtainCapR.position.set(rodW / 2 + 0.006, curtainTopY + 0.004, 0.026)
     }
 
-    // Center each framed gallery print cleanly on the left & right studio walls!
-    const maxFrameW = Math.max(0.14, wallWidth * 0.68)
-    const maxFrameH = 0.44
+    // Center each vertical gallery pair cleanly on the left & right studio walls!
+    // Left wall: Kendrick Lamar (top) + Portishead Dummy (bottom)
+    // Right wall: J. Cole (top) + Massive Attack Mezzanine (bottom)
+    const maxFrameW = Math.max(0.14, wallWidth * 0.64)
+    const maxFrameH = 0.34
     this.artFrames.forEach((group) => {
-      const { side, artAspect, imgPlane, matBoard, innerBevel, outerFrame, shadow, wallWash, lightBar } =
+      const { side, row, artAspect, imgPlane, matBoard, innerBevel, outerFrame, shadow, wallWash, lightBar } =
         group.userData
       const wallCenterX = side === 'left' ? -(this.winHalfW + wallWidth / 2) : this.winHalfW + wallWidth / 2
-      group.position.set(wallCenterX, 0.33, -2.05)
+      const frameY = row === 'top' ? 0.49 : 0.03
+      group.position.set(wallCenterX, frameY, -2.05)
 
-      let artW = maxFrameW - 0.06
+      let artW = maxFrameW - 0.05
       let artH = artW / Math.max(0.4, artAspect)
-      if (artH > maxFrameH - 0.06) {
-        artH = maxFrameH - 0.06
+      if (artH > maxFrameH - 0.05) {
+        artH = maxFrameH - 0.05
         artW = artH * artAspect
       }
 
-      const matPad = 0.022
-      const framePad = 0.016
+      const matPad = 0.018
+      const framePad = 0.014
       const matW = artW + matPad * 2
       const matH = artH + matPad * 2
       const outW = matW + framePad * 2
@@ -1040,13 +1047,13 @@ export class PixelWorld {
 
       imgPlane.scale.set(artW / 0.28, artH / 0.28, 1)
       matBoard.scale.set(matW / 0.33, matH / 0.33, 1)
-      innerBevel.scale.set((matW + 0.007) / 0.34, (matH + 0.007) / 0.34, 1)
+      innerBevel.scale.set((matW + 0.006) / 0.34, (matH + 0.006) / 0.34, 1)
       outerFrame.scale.set(outW / 0.36, outH / 0.36, 1)
       shadow.scale.set((outW * 1.18) / 0.4, (outH * 1.18) / 0.4, 1)
-      wallWash.scale.set(outW * 2.2, outH * 1.9, 1)
+      wallWash.scale.set(outW * 2.1, outH * 1.75, 1)
       wallWash.position.set(0, outH * 0.42, -0.04)
-      lightBar.position.set(0, outH / 2 + 0.026, 0.01)
-      lightBar.scale.set(Math.min(1.2, outW / 0.26), 1, 1)
+      lightBar.position.set(0, outH / 2 + 0.022, 0.01)
+      lightBar.scale.set(Math.min(1.1, outW / 0.26), 1, 1)
 
       // Hide gracefully on ultra-narrow mobile screens where wall pillars shrink
       group.visible = wallWidth > 0.24

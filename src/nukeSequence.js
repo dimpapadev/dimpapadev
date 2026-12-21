@@ -1,6 +1,7 @@
 import thisIsFineSrc from './assets/this-is-fine.png'
 import vibeCoderSrc from './assets/vibe-coder.png'
 import devBathrobeSrc from './assets/dev-bathrobe.png'
+import nukeMushroomSrc from './assets/nuke-mushroom.png'
 
 // ============================================================================
 // NukeSequence — "DO NOT PRESS" Desk Red Button Cinematic Easter Egg
@@ -75,6 +76,10 @@ export class NukeSequence {
     if (this.fineImg) this.fineImg.src = thisIsFineSrc
     if (this.vibeImg) this.vibeImg.src = vibeCoderSrc
     if (this.ferrisImg) this.ferrisImg.src = devBathrobeSrc
+
+    // Preload photorealistic nuclear mushroom cloud VFX sprite
+    this.mushroomImg = new Image()
+    this.mushroomImg.src = nukeMushroomSrc
   }
 
   _bindEvents() {
@@ -419,124 +424,118 @@ export class NukeSequence {
     if (impactAge <= 0) return
 
     const cx = cw * 0.5
-    // Sea impact sits slightly below the Aegean horizon line inside the window!
-    const impactY = Math.min(ch * 0.88, (rect.horizonY + rect.height * 0.08) * dpr)
-    const growth = Math.min(1, impactAge / 2.6)
-    const ease = 1 - Math.pow(1 - growth, 2.6)
+    // Sea impact sits cleanly on the Aegean Sea just below the horizon line inside the window!
+    const impactY = Math.min(ch * 0.90, (rect.horizonY + rect.height * 0.11) * dpr)
+    const growth = Math.min(1, impactAge / 2.2)
+    const ease = 1 - Math.pow(1 - growth, 2.5)
 
-    // 1. Expanding incandescent atmospheric sky illumination
-    const skyGlowR = cw * (0.3 + ease * 0.85)
-    const skyGrad = ctx.createRadialGradient(cx, impactY - ch * 0.25 * ease, 0, cx, impactY - ch * 0.25 * ease, skyGlowR)
-    skyGrad.addColorStop(0, `rgba(255, 248, 224, ${Math.min(0.95, 0.72 + ease * 0.25)})`)
-    skyGrad.addColorStop(0.28, `rgba(255, 166, 72, ${0.58 * (1 - Math.max(0, impactAge - 2.4) * 0.15)})`)
-    skyGrad.addColorStop(0.62, `rgba(186, 62, 32, ${0.32})`)
-    skyGrad.addColorStop(1, 'rgba(20, 8, 6, 0)')
+    // 1. Expanding incandescent atmospheric sky illumination backlighting the Aegean sky
+    const skyGlowR = cw * (0.28 + ease * 0.85)
+    const skyGrad = ctx.createRadialGradient(
+      cx,
+      impactY - ch * 0.34 * ease,
+      0,
+      cx,
+      impactY - ch * 0.34 * ease,
+      skyGlowR
+    )
+    skyGrad.addColorStop(0, `rgba(255, 242, 206, ${Math.min(0.85, 0.45 + ease * 0.35)})`)
+    skyGrad.addColorStop(0.32, `rgba(255, 148, 52, ${0.44 * (0.6 + 0.4 * ease)})`)
+    skyGrad.addColorStop(0.68, `rgba(176, 52, 24, ${0.24})`)
+    skyGrad.addColorStop(1, 'rgba(18, 8, 6, 0)')
     ctx.fillStyle = skyGrad
     ctx.fillRect(0, 0, cw, ch)
 
-    // 2. Fast horizontal shockwave / condensation ring skimming across the Aegean Sea
-    const ringProgress = Math.min(1, impactAge / 1.45)
+    // 2. Fast horizontal shockwave & sea-spray ring skimming across the Aegean Sea
+    const ringProgress = Math.min(1, impactAge / 1.55)
     if (ringProgress < 1) {
-      const ringAlpha = (1 - ringProgress) * 0.85
-      const rx = cw * (0.06 + ringProgress * 0.62)
-      const ry = ch * (0.015 + ringProgress * 0.065)
+      const ringAlpha = Math.pow(1 - ringProgress, 1.2) * 0.82
+      const rx = cw * (0.05 + ringProgress * 0.64)
+      const ry = ch * (0.012 + ringProgress * 0.055)
       ctx.save()
       ctx.beginPath()
       ctx.ellipse(cx, impactY, rx, ry, 0, 0, Math.PI * 2)
-      ctx.strokeStyle = `rgba(255, 245, 225, ${ringAlpha})`
-      ctx.lineWidth = (4 + (1 - ringProgress) * 10) * dpr
+      ctx.strokeStyle = `rgba(255, 244, 224, ${ringAlpha})`
+      ctx.lineWidth = (3 + (1 - ringProgress) * 9) * dpr
       ctx.stroke()
+
+      // Subtle inner secondary shock ring
+      if (ringProgress > 0.15) {
+        const r2 = (ringProgress - 0.15) / 0.85
+        ctx.beginPath()
+        ctx.ellipse(cx, impactY, cw * (0.04 + r2 * 0.44), ch * (0.01 + r2 * 0.036), 0, 0, Math.PI * 2)
+        ctx.strokeStyle = `rgba(255, 198, 130, ${(1 - r2) * 0.45})`
+        ctx.lineWidth = (2 + (1 - r2) * 4) * dpr
+        ctx.stroke()
+      }
       ctx.restore()
     }
 
-    // 3. Rising glowing mushroom stem column lifting Aegean sea spray
-    const stemH = ch * (0.12 + ease * 0.56)
-    const stemBaseW = cw * (0.045 + ease * 0.055)
-    const stemTopW = cw * (0.028 + ease * 0.032)
-    const capY = impactY - stemH
+    // 3. Photorealistic Oppenheimer-style mushroom cloud emerging out of the Aegean Sea!
+    const img = this.mushroomImg
+    if (img && img.complete && img.naturalWidth > 0) {
+      const aspect = img.naturalWidth / img.naturalHeight
+      const targetH = ch * 0.90
+      // Smooth billowing rise + subtle continuous slow expansion
+      const slowDrift = Math.max(0, impactAge - 2.2) * 0.035
+      const curH = targetH * (0.24 + ease * 0.76 + slowDrift)
+      const curW = curH * aspect * (0.94 + ease * 0.08)
 
-    const stemGrad = ctx.createLinearGradient(cx - stemBaseW, impactY, cx + stemBaseW, capY)
-    stemGrad.addColorStop(0, 'rgba(65, 34, 24, 0.92)')
-    stemGrad.addColorStop(0.35, 'rgba(225, 118, 46, 0.94)')
-    stemGrad.addColorStop(0.55, 'rgba(255, 228, 168, 0.98)')
-    stemGrad.addColorStop(0.75, 'rgba(196, 84, 34, 0.92)')
-    stemGrad.addColorStop(1, 'rgba(54, 26, 20, 0.9)')
-
-    ctx.save()
-    ctx.beginPath()
-    ctx.moveTo(cx - stemBaseW * 1.35, impactY + ch * 0.04)
-    ctx.quadraticCurveTo(cx - stemBaseW * 0.55, impactY - stemH * 0.45, cx - stemTopW, capY + ch * 0.04)
-    ctx.lineTo(cx + stemTopW, capY + ch * 0.04)
-    ctx.quadraticCurveTo(cx + stemBaseW * 0.55, impactY - stemH * 0.45, cx + stemBaseW * 1.35, impactY + ch * 0.04)
-    ctx.closePath()
-    ctx.fillStyle = stemGrad
-    ctx.fill()
-
-    // Base sea-spray skirt collar
-    const skirtGrad = ctx.createRadialGradient(cx, impactY, 0, cx, impactY, stemBaseW * 2.6)
-    skirtGrad.addColorStop(0, 'rgba(255, 244, 215, 0.92)')
-    skirtGrad.addColorStop(0.5, 'rgba(230, 140, 75, 0.65)')
-    skirtGrad.addColorStop(1, 'rgba(90, 52, 42, 0)')
-    ctx.fillStyle = skirtGrad
-    ctx.beginPath()
-    ctx.ellipse(cx, impactY, stemBaseW * 2.5, ch * 0.055 * (0.5 + ease * 0.7), 0, 0, Math.PI * 2)
-    ctx.fill()
-
-    // Mid-stem condensation collar ring
-    if (ease > 0.25) {
-      const collarY = impactY - stemH * 0.46
+      // Sea-surface molten reflection shimmering underneath the base skirt
+      ctx.save()
       ctx.beginPath()
-      ctx.ellipse(cx, collarY, stemBaseW * (1.2 + ease * 0.7), ch * 0.022, 0, 0, Math.PI * 2)
-      ctx.fillStyle = `rgba(255, 238, 214, ${0.42 * ease})`
-      ctx.fill()
+      ctx.rect(0, impactY - 2 * dpr, cw, ch - impactY + 4 * dpr)
+      ctx.clip()
+      ctx.globalAlpha = 0.28 * Math.min(1, impactAge * 1.4)
+      ctx.translate(cx, impactY)
+      ctx.scale(1.06, -0.26)
+      ctx.drawImage(img, -curW * 0.5, -curH, curW, curH)
+      ctx.restore()
+
+      // Main photorealistic mushroom cloud rising above the sea plane
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(0, 0, cw, impactY + ch * 0.025)
+      ctx.clip()
+      // Subtle upward emergence offset so the skirt stays grounded on the Aegean Sea
+      const sinkOffset = (1 - ease) * curH * 0.16
+      const drawX = cx - curW * 0.5
+      const drawY = impactY - curH + sinkOffset + ch * 0.012
+      ctx.globalAlpha = Math.min(1, impactAge / 0.22)
+      ctx.drawImage(img, drawX, drawY, curW, curH)
+
+      // Subtle living thermal ember shimmer inside the molten stem & cap
+      const emberPulse = 0.16 + 0.07 * Math.sin(impactAge * 9.5)
+      const coreGlow = ctx.createRadialGradient(
+        cx,
+        impactY - curH * 0.62,
+        curW * 0.04,
+        cx,
+        impactY - curH * 0.52,
+        curW * 0.42
+      )
+      coreGlow.addColorStop(0, `rgba(255, 240, 190, ${emberPulse})`)
+      coreGlow.addColorStop(0.55, `rgba(255, 140, 42, ${emberPulse * 0.65})`)
+      coreGlow.addColorStop(1, 'rgba(255, 90, 20, 0)')
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.fillStyle = coreGlow
+      ctx.fillRect(drawX, drawY, curW, curH)
+      ctx.restore()
     }
 
-    // 4. Volumetric billowing multi-puff Mushroom Cap!
-    const capW = cw * (0.09 + ease * 0.27)
-    const capH = ch * (0.075 + ease * 0.19)
-    const puffs = [
-      { ox: -0.68, oy: 0.14, r: 0.52, phase: 0.3 },
-      { ox: 0.68, oy: 0.14, r: 0.52, phase: 1.7 },
-      { ox: -0.42, oy: -0.22, r: 0.62, phase: 2.4 },
-      { ox: 0.42, oy: -0.22, r: 0.62, phase: 3.1 },
-      { ox: 0.0, oy: -0.36, r: 0.72, phase: 0.9 },
-      { ox: -0.22, oy: 0.2, r: 0.48, phase: 4.1 },
-      { ox: 0.22, oy: 0.2, r: 0.48, phase: 5.0 },
-      { ox: 0.0, oy: 0.02, r: 0.64, phase: 2.0 },
-    ]
-
-    puffs.forEach((pf) => {
-      const churn = Math.sin(impactAge * 2.4 + pf.phase) * 0.04
-      const px = cx + pf.ox * capW * (1 + churn)
-      const py = capY + pf.oy * capH
-      const pr = capH * pf.r * (1.05 + ease * 0.18)
-
-      const pg = ctx.createRadialGradient(px, py + pr * 0.28, pr * 0.08, px, py, pr)
-      // Hot glowing amber/white underside transitioning to deep smoky crimson-charcoal top!
-      pg.addColorStop(0, 'rgba(255, 246, 212, 0.95)')
-      pg.addColorStop(0.38, 'rgba(248, 134, 48, 0.92)')
-      pg.addColorStop(0.72, 'rgba(138, 44, 28, 0.88)')
-      pg.addColorStop(1, 'rgba(34, 20, 22, 0)')
-      ctx.fillStyle = pg
-      ctx.beginPath()
-      ctx.arc(px, py, pr, 0, Math.PI * 2)
-      ctx.fill()
-    })
-
-    // 5. Incandescent initial flash core right at impact (0s -> 1.1s)
-    if (impactAge < 1.2) {
-      const flashA = Math.pow(1 - impactAge / 1.2, 1.5)
-      const flashR = cw * (0.14 + (1 - flashA) * 0.35)
+    // 4. Initial white-hot nuclear detonation flash dome at sea impact (0s -> 0.95s)
+    if (impactAge < 0.95) {
+      const flashA = Math.pow(1 - impactAge / 0.95, 1.7)
+      const flashR = cw * (0.12 + (1 - flashA) * 0.34)
       const fg = ctx.createRadialGradient(cx, impactY, 0, cx, impactY, flashR)
       fg.addColorStop(0, `rgba(255, 255, 255, ${flashA})`)
-      fg.addColorStop(0.45, `rgba(255, 244, 204, ${flashA * 0.78})`)
-      fg.addColorStop(1, 'rgba(255, 190, 90, 0)')
+      fg.addColorStop(0.42, `rgba(255, 244, 208, ${flashA * 0.78})`)
+      fg.addColorStop(1, 'rgba(255, 185, 85, 0)')
       ctx.fillStyle = fg
       ctx.beginPath()
       ctx.arc(cx, impactY, flashR, 0, Math.PI * 2)
       ctx.fill()
     }
-    ctx.restore()
   }
 
   _tick() {
@@ -627,7 +626,7 @@ export class NukeSequence {
       })
 
       const impactAge = t - 11.95
-      if (rect && t < 16.8) {
+      if (rect && t < 17.4) {
         this._drawMushroomCloud(rect, impactAge)
       }
 
@@ -641,13 +640,13 @@ export class NukeSequence {
         this._setShake(0, 0)
       }
 
-      // Gradual bloom into PURE BLINDING WHITE LIGHT (13.6s -> 16.1s), then HOLD 4.5s (16.1s -> 20.6s)!
-      if (t >= 13.6 && t < 20.6 && this.whiteoutEl) {
+      // Gradual bloom into PURE BLINDING WHITE LIGHT (14.2s -> 16.6s), then HOLD 4.5s (16.6s -> 21.1s)!
+      if (t >= 14.2 && t < 21.1 && this.whiteoutEl) {
         this._once('whiteout-start', () => {
           this.whiteoutEl.classList.add('active')
           this.fineOverlay?.classList.add('fade-out')
         })
-        const bloom = Math.min(1, (t - 13.6) / 2.5)
+        const bloom = Math.min(1, (t - 14.2) / 2.4)
         const easeBloom = bloom * bloom * (3 - 2 * bloom)
         this.whiteoutEl.style.opacity = String(easeBloom)
         // Warm golden-white -> pure blinding #ffffff light filling everything
@@ -658,15 +657,15 @@ export class NukeSequence {
     }
 
     // =========================================================================
-    // ACT 3C: FADE FROM PURE LIGHT TO PITCH BLACK (20.6s -> 21.85s)
+    // ACT 3C: FADE FROM PURE LIGHT TO PITCH BLACK (21.1s -> 22.35s)
     // =========================================================================
-    if (t >= 20.6 && this.ferrisOverlay) {
+    if (t >= 21.1 && this.ferrisOverlay) {
       this._once('blackout-start', () => {
         this.ferrisOverlay.classList.add('active')
         // Hide underlying window FX once fully covered
         this.fineOverlay?.classList.remove('visible')
       })
-      const blackT = Math.min(1, (t - 20.6) / 1.25)
+      const blackT = Math.min(1, (t - 21.1) / 1.25)
       const easeBlack = blackT * blackT * (3 - 2 * blackT)
       this.ferrisOverlay.style.opacity = String(easeBlack)
       if (blackT >= 1 && this.whiteoutEl) {
@@ -676,16 +675,16 @@ export class NukeSequence {
     }
 
     // =========================================================================
-    // ACT 4: FERRIS BUELLER RED-BATHROBE CRT-HEAD WALK & TERMINAL MONOLOGUE (22.0s+)
+    // ACT 4: FERRIS BUELLER RED-BATHROBE CRT-HEAD WALK & TERMINAL MONOLOGUE (22.5s+)
     // =========================================================================
-    if (t >= 22.0 && this.ferrisActor) {
+    if (t >= 22.5 && this.ferrisActor) {
       this._once('ferris-walk-start', () => {
         this.audio.playFootsteps(5, 0.46)
       })
 
-      if (t < 24.45) {
+      if (t < 24.95) {
         // Walking steadily forward toward the viewer out of the pitch-black darkness!
-        const w = Math.min(1, (t - 22.0) / 2.45)
+        const w = Math.min(1, (t - 22.5) / 2.45)
         const easeW = 1 - Math.pow(1 - w, 2.0)
         const scale = 0.46 + easeW * 0.56 // 0.46 -> 1.02
         const yPct = 14 - easeW * 12
@@ -697,16 +696,16 @@ export class NukeSequence {
         this.ferrisActor.style.transform = `translate3d(0, calc(${yPct.toFixed(1)}% + ${stepBob.toFixed(1)}px), 0) scale(${scale.toFixed(3)}) rotate(${stepSway.toFixed(2)}deg)`
       } else {
         // Stops facing viewer, then smooth cinematic Ferris Bueller close-up focusing on his red robe & PC monitor head!
-        const zoomT = Math.min(1, (t - 24.45) / 1.15)
+        const zoomT = Math.min(1, (t - 24.95) / 1.15)
         const easeZoom = zoomT * zoomT * (3 - 2 * zoomT)
         const scale = 1.02 + easeZoom * 0.62 // 1.02 -> 1.64 crisp close-up of CRT head + red bathrobe shoulders!
         const yPct = 2 + easeZoom * 20
-        const idleBreath = Math.sin((t - 24.45) * 1.6) * 2.0
+        const idleBreath = Math.sin((t - 24.95) * 1.6) * 2.0
 
         this.ferrisActor.style.opacity = '1'
         this.ferrisActor.style.transform = `translate3d(0, calc(${yPct.toFixed(1)}% + ${idleBreath.toFixed(1)}px), 0) scale(${scale.toFixed(3)})`
 
-        if (t >= 25.0) {
+        if (t >= 25.5) {
           this._once('ferris-crt-on', () => {
             this.audio.playCrtPowerOn()
             this.ferrisCrt?.classList.add('powered-on')
