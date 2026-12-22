@@ -41,16 +41,24 @@ const volumePctEl = document.getElementById('hud-vol-pct')
 
 const ambient = new AmbientTrack({
   initialVolume: initialVol,
-  onStateChange: ({ playing, muted }) => {
+  onStateChange: ({ playing, muted, track }) => {
+    if (track && typeof PROP_TOOLTIPS !== 'undefined') {
+      PROP_TOOLTIPS.vinyl = `♪ Jukebox: ${track.shortLabel} (${track.vibe}) — Click for next record`
+    }
+    if (typeof stage3d !== 'undefined' && stage3d) {
+      stage3d.setAudioPlaying(playing || audio.enabled)
+    }
     if (!toggleAmbientBtn) return
     const active = !muted && ambient.targetVolume > 0
     toggleAmbientBtn.classList.toggle('active', active)
     toggleAmbientBtn.setAttribute('aria-pressed', String(active))
     toggleAmbientBtn.title = muted
-      ? 'Background Ambient Muted — Click to resume Moby'
-      : playing
-        ? `Now Playing (${ambient.targetVolume}%): Moby — A Dark Cloud Is Coming (Quiet Remix)`
-        : `Background Ambient Ready (${ambient.targetVolume}%) — Moby`
+      ? 'Jukebox Ambient Muted — Click to resume'
+      : playing && track
+        ? `Now Playing (${ambient.targetVolume}%): ${track.title}`
+        : track
+          ? `Jukebox Ready (${ambient.targetVolume}%) — ${track.title}`
+          : 'Background Ambient Jukebox'
   },
 })
 
@@ -79,16 +87,17 @@ if (volumeSlider) {
 
 if (toggleAmbientBtn) {
   toggleAmbientBtn.addEventListener('click', () => {
+    const tr = ambient.getCurrentTrack()
     if (ambient.targetVolume === 0) {
       applyMasterVolume(DEFAULT_MASTER_VOL, true)
       if (ambient.userMuted) ambient.toggleUserMute()
       audio.playClick()
-      showToast(`♪ Ambient ON (${DEFAULT_MASTER_VOL}%) — Moby`)
+      showToast(`♪ Jukebox ON (${DEFAULT_MASTER_VOL}%) — ${tr.shortLabel}`)
       return
     }
     const on = ambient.toggleUserMute()
     audio.playClick()
-    showToast(on ? `♪ Ambient ON (${ambient.targetVolume}%) — Moby` : '♪ Background Ambient Muted')
+    showToast(on ? `♪ Jukebox ON (${ambient.targetVolume}%) — ${tr.shortLabel}` : '♪ Jukebox Ambient Muted')
   })
 }
 
@@ -157,7 +166,7 @@ let avatarQuoteIdx = 0
 
 const PROP_TOOLTIPS = {
   dev: '☕ Click Dimitrios for dev wisdom',
-  vinyl: '♪ Click vinyl turntable to spin the Forgot About Dre beat',
+  vinyl: '♪ Jukebox: MOBY (70 BPM · Balloonerism) — Click for next record',
   mpc: '▤ Click MPC beat machine to tap a drum chop',
   hearth: '✦ Click fireplace to stoke the embers',
   dog: '♥ Click Yorkie for actions (Pet · Jump · Turn · Treat)',
@@ -294,10 +303,22 @@ function handlePropClick(propId, e) {
     }, 2700)
   } else if (propId === 'vinyl') {
     closePetDocks()
-    toggleAudio()
+    // Stop synth Dre beat if active so the vinyl jukebox YouTube record plays cleanly
+    if (audio.enabled) {
+      audio.stop()
+      document.body.classList.remove('audio-on')
+      toggleAudioBtn?.classList.remove('active')
+      toggleAudioBtn?.setAttribute('aria-pressed', 'false')
+    }
+    if (ambient.targetVolume === 0) applyMasterVolume(DEFAULT_MASTER_VOL, true)
+    const next = ambient.nextTrack()
+    world.setJukeboxVisual(next.visualKey)
+    stage3d.setAudioPlaying(true)
+    if (stageTooltip && PROP_TOOLTIPS.vinyl) stageTooltip.textContent = PROP_TOOLTIPS.vinyl
+    audio.playClick()
     stats.studioJams++
-    updateScoreDisplay()
-    spawnFloatPop(cx, cy - 26, audio.enabled ? '♪ NOW SPINNING' : '♪ PAUSED')
+    addBonusXp(65, cx, cy - 28, `♪ ${next.shortLabel}`)
+    showToast(`♪ JUKEBOX [${ambient.getTrackIndex() + 1}/${ambient.getTrackCount()}] — ${next.title}`)
   } else if (propId === 'mpc') {
     closePetDocks()
     ambient.duckBriefly(950)

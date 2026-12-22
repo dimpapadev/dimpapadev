@@ -1,21 +1,53 @@
 // ============================================================================
-// AmbientTrack — Background YouTube Ambient Audio ("Moby - A Dark Cloud Is Coming (Quiet Remix)")
-//   • Plays automatically at a gentle 30% volume on entry (with instant first-gesture
-//     unlock whenever the browser's autoplay policy defers unmuted playback)
-//   • Automatically ducks/pauses when the vinyl turntable ("Forgot About Dre"),
-//     red-button hover ("Galvanize"), or Red Button Nuke sequence plays, then
-//     smoothly fades back to 30% afterward
-//   • Exposes a phase-locked 70 BPM beat energy envelope driven from live YouTube
-//     playback time so the Aegean sunset sun & studio lighting breathe with the beat
+// AmbientTrack — Interactive Vinyl Jukebox (Real YouTube Tracks + Live BPM Engine)
+//   • Cycles cleanly across curated YouTube tracks each time the user clicks
+//     the vinyl turntable credenza, restarting both track and window animation:
+//       [0] Moby — A Dark Cloud Is Coming (Quiet Remix)  (70 BPM · Balloonerism)
+//       [1] Solti ft. Taf Lathos & Asarkos — Me Lene Zoi (88 BPM · Taf Lathos & Dog)
+//       [2] Active Member — Άστεγη Μπαλάντα              (78 BPM · Active Member)
+//   • Plays at the user's HUD volume slider level (18% headphone-friendly default)
+//   • Automatically ducks/pauses on interactive studio SFX (Dre vinyl synth,
+//     MPC chops, fireplace stoke, Galvanize hover, Nuke sequence)
+//   • Drives a phase-locked beat energy envelope from YouTube getCurrentTime()
+//     so the glowing sun, cosmic aurora, raining stars & window visual breathe on BPM
 // ============================================================================
 
-const VIDEO_ID = 'phvfF0AOlhY' // Moby - A Dark Cloud Is Coming (Quiet Remix)
-const DEFAULT_VOLUME = 18      // Gentle headphone-friendly default background presence
-const TRACK_BPM = 70           // Authentic 70 BPM downtempo pulse
+export const JUKEBOX_TRACKS = [
+  {
+    id: 'moby',
+    visualKey: 'balloonerism',
+    videoId: 'phvfF0AOlhY',
+    bpm: 70,
+    title: 'Moby — A Dark Cloud Is Coming (Quiet Remix)',
+    shortLabel: 'MOBY',
+    vibe: '70 BPM · Balloonerism',
+  },
+  {
+    id: 'taflathos',
+    visualKey: 'taflathos',
+    videoId: 'lFofA1cu1xE',
+    bpm: 88,
+    title: 'Solti ft. Taf Lathos & Asarkos — Me Lene Zoi',
+    shortLabel: 'TAF LATHOS',
+    vibe: '88 BPM · Me Lene Zoi',
+  },
+  {
+    id: 'activemember',
+    visualKey: 'activemember',
+    videoId: '9kFVCa1OQhk',
+    bpm: 78,
+    title: 'Active Member — Άστεγη Μπαλάντα',
+    shortLabel: 'ACTIVE MEMBER',
+    vibe: '78 BPM · Άστεγη Μπαλάντα',
+  },
+]
+
+const DEFAULT_VOLUME = 18
 
 export class AmbientTrack {
   constructor({ initialVolume = DEFAULT_VOLUME, onStateChange } = {}) {
     this.onStateChange = onStateChange
+    this.trackIndex = 0
     this.player = null
     this.ready = false
     this.playing = false
@@ -28,9 +60,22 @@ export class AmbientTrack {
     this.hasInteracted = false
     this._lastYtTime = 0
     this._lastYtPollMs = performance.now()
+    this._localFallbackStartMs = performance.now()
 
     this._loadYouTubeApi()
     this._bindUnlockGesture()
+  }
+
+  getCurrentTrack() {
+    return JUKEBOX_TRACKS[this.trackIndex] || JUKEBOX_TRACKS[0]
+  }
+
+  getTrackCount() {
+    return JUKEBOX_TRACKS.length
+  }
+
+  getTrackIndex() {
+    return this.trackIndex
   }
 
   _loadYouTubeApi() {
@@ -56,10 +101,11 @@ export class AmbientTrack {
     const host = document.getElementById('yt-ambient-host')
     if (!host) return
 
+    const initialTrack = this.getCurrentTrack()
     this.player = new window.YT.Player(host, {
       width: '240',
       height: '135',
-      videoId: VIDEO_ID,
+      videoId: initialTrack.videoId,
       playerVars: {
         autoplay: 1,
         controls: 0,
@@ -68,7 +114,7 @@ export class AmbientTrack {
         iv_load_policy: 3,
         loop: 1,
         modestbranding: 1,
-        playlist: VIDEO_ID,
+        playlist: initialTrack.videoId,
         playsinline: 1,
         rel: 0,
         origin: window.location.origin,
@@ -95,7 +141,7 @@ export class AmbientTrack {
             } catch {}
             this._notify()
           } else if (e.data === YTState.ENDED) {
-            // Seamless infinite loop
+            // Seamless infinite loop on the active jukebox record
             try {
               this.player.seekTo(0, true)
               if (!this.userMuted && !this.ducked) this.player.playVideo()
@@ -141,6 +187,44 @@ export class AmbientTrack {
       this.currentVolume = this.targetVolume
       this.player.playVideo()
     } catch {}
+  }
+
+  // Advance to the next record in the vinyl jukebox and restart playback from 0:00!
+  nextTrack() {
+    return this.selectTrack((this.trackIndex + 1) % JUKEBOX_TRACKS.length)
+  }
+
+  selectTrack(index) {
+    this.trackIndex = ((index % JUKEBOX_TRACKS.length) + JUKEBOX_TRACKS.length) % JUKEBOX_TRACKS.length
+    const track = this.getCurrentTrack()
+
+    if (this.briefDuckTimer) {
+      clearTimeout(this.briefDuckTimer)
+      this.briefDuckTimer = null
+    }
+    if (this.fadeTimer) {
+      clearInterval(this.fadeTimer)
+      this.fadeTimer = null
+    }
+
+    this.userMuted = false
+    this.ducked = false
+    this.hasInteracted = true
+    this._lastYtTime = 0
+    this._lastYtPollMs = performance.now()
+    this._localFallbackStartMs = performance.now()
+
+    if (this.ready && this.player && this.targetVolume > 0) {
+      try {
+        this.player.unMute()
+        this.player.setVolume(this.targetVolume)
+        this.currentVolume = this.targetVolume
+        this.player.loadVideoById({ videoId: track.videoId, startSeconds: 0 })
+      } catch {}
+    }
+
+    this._notify()
+    return track
   }
 
   setMasterVolume(pct) {
@@ -200,7 +284,7 @@ export class AmbientTrack {
     }, 35)
   }
 
-  // Smoothly duck/pause while vinyl beat, Galvanize, or Nuke sequence takes over audio
+  // Smoothly duck/pause while Dr. Dre synth beat, Galvanize, or Nuke sequence takes over audio
   setDucked(shouldDuck) {
     if (this.briefDuckTimer) {
       clearTimeout(this.briefDuckTimer)
@@ -230,10 +314,10 @@ export class AmbientTrack {
     }
   }
 
-  // Briefly stop/pause Moby when the user triggers a short interactive studio sound (MPC chop, fireplace stoke)
+  // Briefly pause background jukebox when the user triggers a short interactive studio sound (MPC chop, fireplace stoke)
   duckBriefly(durationMs = 900) {
     if (this.userMuted || !this.ready || !this.player) return
-    if (this.ducked && !this.briefDuckTimer) return // Already ducked by vinyl/nuke
+    if (this.ducked && !this.briefDuckTimer) return
     if (this.briefDuckTimer) clearTimeout(this.briefDuckTimer)
     this.ducked = true
     try {
@@ -291,41 +375,54 @@ export class AmbientTrack {
         playing: this.isActive(),
         muted: this.userMuted,
         ready: this.ready,
+        track: this.getCurrentTrack(),
+        trackIndex: this.trackIndex,
       })
     }
   }
 
-  // Returns a smooth 0..1 musical beat energy envelope locked to YouTube playback time at 70 BPM!
+  // Returns a smooth 0..1 musical beat energy envelope locked to the active jukebox track's BPM!
   getBeatEnergy() {
-    if (!this.isActive() || !this.player) return 0
+    if (this.userMuted || this.ducked || this.targetVolume <= 0) return 0
 
-    // Interpolate smoothly between YouTube's ~250ms getCurrentTime() updates for buttery 60fps sun pulsing
+    const track = this.getCurrentTrack()
     const nowMs = performance.now()
-    let ytTime = this._lastYtTime
-    if (nowMs - this._lastYtPollMs > 180) {
-      try {
-        const polled = this.player.getCurrentTime()
-        if (typeof polled === 'number' && !Number.isNaN(polled)) {
-          ytTime = polled
-          this._lastYtTime = polled
-          this._lastYtPollMs = nowMs
+    let playTimeSec = 0
+
+    if (this.playing && this.player) {
+      if (nowMs - this._lastYtPollMs > 180) {
+        try {
+          const polled = this.player.getCurrentTime()
+          if (typeof polled === 'number' && !Number.isNaN(polled)) {
+            playTimeSec = polled
+            this._lastYtTime = polled
+            this._lastYtPollMs = nowMs
+          } else {
+            playTimeSec = this._lastYtTime + (nowMs - this._lastYtPollMs) / 1000
+          }
+        } catch {
+          playTimeSec = this._lastYtTime + (nowMs - this._lastYtPollMs) / 1000
         }
-      } catch {}
+      } else {
+        playTimeSec = this._lastYtTime + (nowMs - this._lastYtPollMs) / 1000
+      }
+    } else if (this.hasInteracted) {
+      // Gentle BPM fallback pulse while YouTube buffers or when embedded offline
+      playTimeSec = (nowMs - this._localFallbackStartMs) / 1000
     } else {
-      ytTime = this._lastYtTime + (nowMs - this._lastYtPollMs) / 1000
+      return 0
     }
 
-    const beatPos = (ytTime * TRACK_BPM) / 60 // fractional beat index at 70 BPM
-    const beatFrac = beatPos - Math.floor(beatPos) // 0..1 within each 0.857s beat
+    const beatPos = (playTimeSec * track.bpm) / 60
+    const beatFrac = beatPos - Math.floor(beatPos)
 
-    // Organic trip-hop pulse: warm rapid swell on beat attack, silky exponential decay
     const kickPulse = Math.exp(-beatFrac * 4.2) * (0.65 + 0.35 * Math.sin(beatFrac * Math.PI))
-    // Subtle secondary off-beat & 2-bar atmospheric pad swell
     const halfBeat = Math.exp(-((beatFrac + 0.5) % 1) * 6.5) * 0.28
     const phraseSwell = 0.5 + 0.5 * Math.sin((beatPos * Math.PI) / 4)
 
-    // Keep sun visibly responsive even at quiet headphone volumes (10-25%)
-    const volScale = this.currentVolume <= 0 ? 0 : Math.min(1, 0.45 + (this.currentVolume / 35) * 0.55)
+    const volScale = this.playing
+      ? Math.min(1, 0.48 + (this.currentVolume / 35) * 0.52)
+      : 0.42
     return Math.min(1, (kickPulse * 0.72 + halfBeat + phraseSwell * 0.22) * volScale)
   }
 }

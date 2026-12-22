@@ -4,6 +4,8 @@ import signImgRightSrc from './assets/wall-jcole.webp'
 import portisheadImgSrc from './assets/portishead-dummy.webp'
 import mezzanineImgSrc from './assets/massive-attack-mezzanine.webp'
 import balloonerismImgSrc from './assets/balloonerism.webp'
+import tafLathosImgSrc from './assets/taf-lathos-dog.webp'
+import activeMemberImgSrc from './assets/active-member-girl.webp'
 
 // ============================================================================
 // PixelWorld — Architectural 8-Bit × Photorealistic Aegean Home Studio
@@ -197,6 +199,8 @@ export class PixelWorld {
     this.curtainSway = 0
     this.curtainsForcedOpen = false
     this.sceneViewOpen = false
+    this.jukeboxVisualKey = 'balloonerism'
+    this.jukeboxVisualStart = 0
     this.fireStokeBoost = 0
     this.sunBeatTarget = 0
     this.sunBeat = 0
@@ -225,7 +229,7 @@ export class PixelWorld {
     this.camera.position.z = 10
 
     this._buildAegeanVista()
-    this._buildBalloonerismAscent()
+    this._buildJukeboxWindowVisuals()
     this._buildWoodFloor()
     this._buildArchitecturalWalls()
     this._buildWindowCurtains()
@@ -272,6 +276,14 @@ export class PixelWorld {
 
   setSceneViewOpen(enabled) {
     this.sceneViewOpen = !!enabled
+  }
+
+  // Switch & restart the twilight window animation when the user clicks the vinyl jukebox!
+  setJukeboxVisual(visualKey) {
+    const valid = visualKey === 'taflathos' || visualKey === 'activemember' ? visualKey : 'balloonerism'
+    this.jukeboxVisualKey = valid
+    this.jukeboxVisualStart = this._elapsed
+    this._applyJukeboxVisualSpec(valid)
   }
 
   _projectToScreen(x, y) {
@@ -625,17 +637,33 @@ export class PixelWorld {
   }
 
   // ==========================================================================
-  // 1B. MAC MILLER "BALLOONERISM" — PALETTE-LIT VERTICAL ASCENT FROM AEGEAN SEA
-  //     Rises slowly & poetically out of the shimmering Aegean Sea straight up
-  //     along the glowing sunset sun into the twilight sky, strictly monochrome-
-  //     relieved and lit by the active palette & beat-synced solar glow!
+  // 1B. INTERACTIVE JUKEBOX TWILIGHT WINDOW VISUALS
+  //     Each vinyl jukebox record pairs its YouTube track + BPM with a bespoke
+  //     palette-lit twilight animation outside the panoramic Aegean window:
+  //       • 'balloonerism' — Mac Miller Balloonerism rising slowly from the Aegean Sea
+  //                          straight up past the sun into a serene sky hover
+  //       • 'taflathos'    — Taf Lathos & shepherd dog strolling slowly across the
+  //                          shimmering Aegean horizon in front of the glowing sun
+  //       • 'activemember' — Active Member vocalist ascending softly out of the
+  //                          golden sunset mist into an ethereal twilight hover
   // ==========================================================================
-  _buildBalloonerismAscent() {
+  _buildJukeboxWindowVisuals() {
     const loader = new THREE.TextureLoader()
+    this.jukeboxTextures = {}
+    this.jukeboxSpecs = {
+      balloonerism: { src: balloonerismImgSrc, aspect: 363 / 520, h: 0.37, mode: 0, bottomMist: 0.0 },
+      taflathos:    { src: tafLathosImgSrc,    aspect: 384 / 540, h: 0.47, mode: 1, bottomMist: 0.14 },
+      activemember: { src: activeMemberImgSrc, aspect: 388 / 540, h: 0.44, mode: 2, bottomMist: 0.28 },
+    }
+
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         uMap: { value: null },
         uTexel: { value: new THREE.Vector2(1 / 363, 1 / 520) },
+        uTime: { value: 0 },
+        uVisualMode: { value: 0 },
+        uWalkFactor: { value: 0 },
+        uBottomMist: { value: 0 },
         uSkyTop: { value: new THREE.Color(THEMES[0].skyTop) },
         uSkyHorizon: { value: new THREE.Color(THEMES[0].skyHorizon) },
         uSunEdge: { value: new THREE.Color(THEMES[0].sunEdge) },
@@ -644,7 +672,7 @@ export class PixelWorld {
         uSunBeat: { value: 0.0 },
         uSunProximity: { value: 0.0 },
         uFade: { value: 1.0 },
-        uSeaClipY: { value: SILL_Y + 0.04 },
+        uSeaClipY: { value: SILL_Y + 0.03 },
         uTopClipY: { value: WIN_TOP_Y - 0.01 },
       },
       vertexShader: `
@@ -660,6 +688,10 @@ export class PixelWorld {
       fragmentShader: `
         uniform sampler2D uMap;
         uniform vec2 uTexel;
+        uniform float uTime;
+        uniform int uVisualMode;
+        uniform float uWalkFactor;
+        uniform float uBottomMist;
         uniform vec3 uSkyTop;
         uniform vec3 uSkyHorizon;
         uniform vec3 uSunEdge;
@@ -680,40 +712,64 @@ export class PixelWorld {
           float boundsAlpha = seaMask * topMask;
           if (boundsAlpha < 0.005) discard;
 
-          vec4 tex = texture2D(uMap, vUv);
+          // Subtle organic per-subject twilight living motion
+          vec2 uv = vUv;
+          if (uVisualMode == 1) {
+            // Taf Lathos & shepherd dog: gentle leg stride pendulum & fluffy dog tail wag!
+            float legZone = smoothstep(0.42, 0.06, uv.y);
+            uv.x += sin(uTime * 3.1 + uv.y * 5.0) * 0.0085 * legZone * uWalkFactor;
+            float tailZone = smoothstep(0.58, 0.78, uv.x) * smoothstep(0.42, 0.20, uv.y);
+            uv.y += sin(uTime * 5.2) * 0.009 * tailZone;
+          } else if (uVisualMode == 2) {
+            // Active Member vocalist: delicate Aegean night-breeze hair shimmer & slow breathing
+            float hairZone = smoothstep(0.52, 0.88, uv.y);
+            uv.x += sin(uTime * 1.45 + uv.y * 8.0) * 0.0045 * hairZone;
+            uv.y -= sin(uTime * 1.15) * 0.003 * (1.0 - hairZone * 0.4);
+          }
+          uv = clamp(uv, 0.002, 0.998);
+
+          vec4 tex = texture2D(uMap, uv);
           if (tex.a < 0.04) discard;
 
-          // Pure tonal luminance + subtle local relief clarity (keeps every iconic brushstroke sharp
-          // while removing raw paint colors so it harmonizes 100% with the twilight studio palette!)
+          // Pure tonal luminance + crisp local relief clarity (keeps every likeness, hair strand,
+          // hoodie fold & dog fur razor-sharp while harmonizing 100% with the twilight studio palette!)
           float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-          float lumL = dot(texture2D(uMap, clamp(vUv - vec2(uTexel.x * 1.6, 0.0), 0.0, 1.0)).rgb, vec3(0.299, 0.587, 0.114));
-          float lumR = dot(texture2D(uMap, clamp(vUv + vec2(uTexel.x * 1.6, 0.0), 0.0, 1.0)).rgb, vec3(0.299, 0.587, 0.114));
-          float lumU = dot(texture2D(uMap, clamp(vUv + vec2(0.0, uTexel.y * 1.6), 0.0, 1.0)).rgb, vec3(0.299, 0.587, 0.114));
-          float relief = clamp((lum - (lumL + lumR + lumU) / 3.0) * 1.45, -0.18, 0.24);
-          float tone = clamp(pow(lum, 0.92) + relief, 0.0, 1.0);
+          float lumL = dot(texture2D(uMap, clamp(uv - vec2(uTexel.x * 1.6, 0.0), 0.0, 1.0)).rgb, vec3(0.299, 0.587, 0.114));
+          float lumR = dot(texture2D(uMap, clamp(uv + vec2(uTexel.x * 1.6, 0.0), 0.0, 1.0)).rgb, vec3(0.299, 0.587, 0.114));
+          float lumU = dot(texture2D(uMap, clamp(uv + vec2(0.0, uTexel.y * 1.6), 0.0, 1.0)).rgb, vec3(0.299, 0.587, 0.114));
+          float relief = clamp((lum - (lumL + lumR + lumU) / 3.0) * 1.5, -0.18, 0.26);
+          float tone = clamp(pow(lum, 0.88) + relief, 0.0, 1.0);
+          // Subtle warm portrait face/eye lift on Mode 2 so her expression stays luminous against the sunset
+          if (uVisualMode == 2) {
+            float faceLift = smoothstep(0.56, 0.72, uv.y) * smoothstep(0.92, 0.76, uv.y) * smoothstep(0.05, 0.35, lum);
+            tone = clamp(tone + faceLift * 0.14, 0.0, 1.0);
+          }
 
           // 3-stop twilight studio palette grade (deep indigo shadows -> warm dusk midtones -> solar ivory highlights)
           vec3 shadowCol = mix(uSkyTop * 0.65, vec3(0.04, 0.05, 0.09), 0.45);
-          vec3 midCol    = mix(uSkyHorizon, mix(uSunEdge, uBeatColor, 0.35), 0.52);
-          vec3 hiCol     = mix(uSunCore, uBeatColor, 0.22);
+          vec3 midCol    = mix(uSkyHorizon, mix(uSunEdge, uBeatColor, 0.35), 0.54);
+          vec3 hiCol     = mix(uSunCore, uBeatColor, 0.24);
 
-          vec3 col = mix(shadowCol, midCol, smoothstep(0.06, 0.58, tone));
-          col = mix(col, hiCol, smoothstep(0.52, 0.96, tone) * (0.82 + uSunProximity * 0.22));
+          vec3 col = mix(shadowCol, midCol, smoothstep(0.05, 0.56, tone));
+          col = mix(col, hiCol, smoothstep(0.48, 0.94, tone) * (0.84 + uSunProximity * 0.22));
 
-          // Luminous backlit golden sunset rim-light hugging the outer balloon silhouette!
-          float aL = texture2D(uMap, clamp(vUv - vec2(uTexel.x * 3.0, 0.0), 0.0, 1.0)).a;
-          float aR = texture2D(uMap, clamp(vUv + vec2(uTexel.x * 3.0, 0.0), 0.0, 1.0)).a;
-          float aD = texture2D(uMap, clamp(vUv - vec2(0.0, uTexel.y * 3.0), 0.0, 1.0)).a;
-          float aU = texture2D(uMap, clamp(vUv + vec2(0.0, uTexel.y * 3.0), 0.0, 1.0)).a;
+          // Luminous backlit golden sunset rim-light hugging the outer silhouette!
+          float aL = texture2D(uMap, clamp(uv - vec2(uTexel.x * 3.0, 0.0), 0.0, 1.0)).a;
+          float aR = texture2D(uMap, clamp(uv + vec2(uTexel.x * 3.0, 0.0), 0.0, 1.0)).a;
+          float aD = texture2D(uMap, clamp(uv - vec2(0.0, uTexel.y * 3.0), 0.0, 1.0)).a;
+          float aU = texture2D(uMap, clamp(uv + vec2(0.0, uTexel.y * 3.0), 0.0, 1.0)).a;
           float rim = clamp(tex.a - min(min(aL, aR), min(aD, aU)), 0.0, 1.0);
-          vec3 rimCol = mix(uSunEdge, uSunCore, 0.55 + uSunBeat * 0.25);
-          col += rimCol * rim * (0.48 + uSunProximity * 0.52 + uSunBeat * 0.34);
+          vec3 rimCol = mix(uSunEdge, uSunCore, 0.55 + uSunBeat * 0.28);
+          col += rimCol * rim * (0.52 + uSunProximity * 0.54 + uSunBeat * 0.38);
 
-          // Warm bottom solar under-glow as it floats right above & across the glowing sun
-          float sunWash = (0.10 + uSunProximity * 0.16 + uSunBeat * 0.08) * smoothstep(0.15, 0.85, tone);
-          col += mix(uSunEdge, uSunCore, 0.4) * sunWash;
+          // Warm solar atmospheric wash syncing softly with the active BPM beat
+          float sunWash = (0.10 + uSunProximity * 0.16 + uSunBeat * 0.10) * smoothstep(0.14, 0.86, tone);
+          col += mix(uSunEdge, uSunCore, 0.42) * sunWash;
 
-          float outAlpha = tex.a * boundsAlpha * uFade * 0.86;
+          // Optional bottom mist dissolve (dissolves jacket waist or shoes smoothly into twilight haze!)
+          float mistFade = uBottomMist > 0.01 ? smoothstep(0.0, uBottomMist, vUv.y) : 1.0;
+
+          float outAlpha = tex.a * boundsAlpha * mistFade * uFade * 0.88;
           gl_FragColor = vec4(col, outAlpha);
         }
       `,
@@ -721,9 +777,7 @@ export class PixelWorld {
       depthWrite: false,
     })
 
-    const h = 0.37
-    const w = h * (363 / 520)
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat)
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat)
     mesh.position.set(0, SILL_Y, -3.6)
     mesh.visible = false
     this.scene.add(mesh)
@@ -731,14 +785,33 @@ export class PixelWorld {
     this.balloonMat = mat
     this.balloonMesh = mesh
 
-    loader.load(balloonerismImgSrc, (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace
-      tex.minFilter = THREE.LinearMipmapLinearFilter
-      tex.magFilter = THREE.LinearFilter
-      mat.uniforms.uMap.value = tex
-      mat.uniforms.uTexel.value.set(1 / tex.image.width, 1 / tex.image.height)
-      mesh.visible = true
+    Object.entries(this.jukeboxSpecs).forEach(([key, spec]) => {
+      loader.load(spec.src, (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace
+        tex.minFilter = THREE.LinearMipmapLinearFilter
+        tex.magFilter = THREE.LinearFilter
+        this.jukeboxTextures[key] = tex
+        spec.aspect = tex.image.width / tex.image.height
+        if (this.jukeboxVisualKey === key) {
+          this._applyJukeboxVisualSpec(key)
+        }
+      })
     })
+  }
+
+  _applyJukeboxVisualSpec(key) {
+    const spec = this.jukeboxSpecs?.[key]
+    const tex = this.jukeboxTextures?.[key]
+    if (!spec || !this.balloonMat || !this.balloonMesh) return
+    const w = spec.h * spec.aspect
+    this.balloonMesh.scale.set(w, spec.h, 1)
+    this.balloonMat.uniforms.uVisualMode.value = spec.mode
+    this.balloonMat.uniforms.uBottomMist.value = spec.bottomMist
+    if (tex) {
+      this.balloonMat.uniforms.uMap.value = tex
+      this.balloonMat.uniforms.uTexel.value.set(1 / tex.image.width, 1 / tex.image.height)
+      this.balloonMesh.visible = !this.curtainsForcedOpen
+    }
   }
 
   // ==========================================================================
@@ -1882,34 +1955,68 @@ export class PixelWorld {
     this.revealGlowMat.color.copy(this._beatPaletteColor)
     this.revealGlowMat.opacity = 0.14 + this.sunBeat * 0.10
 
-    // Update Mac Miller "Balloonerism" vertical ascent rising smoothly from the Aegean Sea
-    // straight up past the glowing sun, then settling into a peaceful floating hover inside the upper twilight sky!
+    // Update active Interactive Vinyl Jukebox Twilight Window Visual (restarts cleanly on every click!)
     if (this.balloonMesh && this.balloonMat && this.balloonMat.uniforms.uMap.value) {
       if (this.curtainsForcedOpen) {
         this.balloonMesh.visible = false
       } else {
         this.balloonMesh.visible = true
-        const riseDur = 30.0
-        // Slow, dreamy ease-out rise from sea surface (y = -0.44) up to serene upper-sky hover (y = +0.58)
-        // cleanly inside the window frame (top of balloon ~ +0.765, well below WIN_TOP_Y = 0.86!)
-        const rawP = Math.min(1.0, (t + 3.0) / riseDur)
-        const easeP = 1.0 - Math.pow(1.0 - rawP, 1.75)
-        const yStart = SILL_Y - 0.10
-        const yHover = WIN_TOP_Y - 0.28
-        const hoverBob = rawP >= 0.85 ? Math.sin(t * 0.72) * 0.022 * Math.min(1, (rawP - 0.85) / 0.15) : 0
-        const curY = yStart + (yHover - yStart) * easeP + hoverBob
-        const swayX = Math.sin(t * 0.48) * 0.042 + Math.sin(t * 0.21) * 0.016
-        const tiltZ = Math.sin(t * 0.48 + 0.5) * 0.044
+        const vt = Math.max(0, t - this.jukeboxVisualStart)
+        const sunWorldY = SILL_Y + (WIN_TOP_Y - SILL_Y) * 0.315
+        let curX = 0
+        let curY = sunWorldY
+        let tiltZ = 0
+        let fade = 1
+        let walkFactor = 0
 
-        this.balloonMesh.position.set(swayX, curY, -3.6)
+        if (this.jukeboxVisualKey === 'balloonerism') {
+          // Track 0 (Moby): Mac Miller Balloonerism rising slowly from the Aegean Sea up to upper-sky hover
+          const riseDur = 30.0
+          const rawP = Math.min(1.0, (vt + 3.0) / riseDur)
+          const easeP = 1.0 - Math.pow(1.0 - rawP, 1.75)
+          const yStart = SILL_Y - 0.10
+          const yHover = WIN_TOP_Y - 0.28
+          const hoverBob = rawP >= 0.85 ? Math.sin(t * 0.72) * 0.022 * Math.min(1, (rawP - 0.85) / 0.15) : 0
+          curY = yStart + (yHover - yStart) * easeP + hoverBob
+          curX = Math.sin(t * 0.48) * 0.042 + Math.sin(t * 0.21) * 0.016
+          tiltZ = Math.sin(t * 0.48 + 0.5) * 0.044
+          fade = Math.min(1, vt / 0.65)
+        } else if (this.jukeboxVisualKey === 'taflathos') {
+          // Track 1 (Solti ft. Taf Lathos): Singer & shepherd dog strolling slowly across the Aegean sunset horizon!
+          const walkDur = 24.0
+          const rawP = Math.min(1.0, vt / walkDur)
+          const easeP = 1.0 - Math.pow(1.0 - rawP, 1.85)
+          const xStart = Math.min(0.68, this.winHalfW * 0.62)
+          const xEnd = -0.02 // settles poetically right in front of the glowing Aegean sun!
+          walkFactor = 1.0 - Math.min(1, Math.max(0, (rawP - 0.82) / 0.18))
+          curX = xStart + (xEnd - xStart) * easeP
+          const strideBob = Math.abs(Math.sin(vt * 3.1)) * 0.012 * walkFactor
+          const idleBreath = Math.sin(t * 1.35) * 0.004 * (1 - walkFactor)
+          curY = SILL_Y + 0.31 + strideBob + idleBreath
+          tiltZ = Math.sin(vt * 3.1) * 0.012 * walkFactor
+          fade = Math.min(1, vt / 1.1)
+        } else {
+          // Track 2 (Active Member — Άστεγη Μπαλάντα): Ethereal vocalist ascending softly out of sunset mist!
+          const riseDur = 24.0
+          const rawP = Math.min(1.0, (vt + 1.5) / riseDur)
+          const easeP = 1.0 - Math.pow(1.0 - rawP, 1.9)
+          const yStart = SILL_Y + 0.08
+          const yHover = WIN_TOP_Y - 0.34
+          const hoverBob = Math.sin(t * 0.68) * 0.018 * Math.min(1, rawP * 1.4)
+          curY = yStart + (yHover - yStart) * easeP + hoverBob
+          curX = Math.sin(t * 0.38) * 0.028
+          tiltZ = Math.sin(t * 0.38 + 0.6) * 0.018
+          fade = Math.min(1, vt / 1.1)
+        }
+
+        this.balloonMesh.position.set(curX, curY, -3.6)
         this.balloonMesh.rotation.z = tiltZ
 
-        // Proximity to the glowing Aegean sun center (world y ~ SILL_Y + 0.315 * (WIN_TOP_Y - SILL_Y))
-        const sunWorldY = SILL_Y + (WIN_TOP_Y - SILL_Y) * 0.315
-        const sunProx = Math.exp(-Math.pow((curY - sunWorldY) / 0.32, 2.0))
-        const fadeIn = Math.min(1, rawP / 0.12)
+        const sunProx = Math.exp(-Math.pow((curY - sunWorldY) / 0.36, 2.0)) * Math.exp(-Math.pow(curX / 0.55, 2.0))
 
         const bu = this.balloonMat.uniforms
+        bu.uTime.value = t
+        bu.uWalkFactor.value = walkFactor
         bu.uSkyTop.value.copy(this._curSkyTop)
         bu.uSkyHorizon.value.copy(this._curSkyHor)
         bu.uSunEdge.value.copy(this._curSunEdge)
@@ -1917,7 +2024,7 @@ export class PixelWorld {
         bu.uBeatColor.value.copy(this._beatPaletteColor)
         bu.uSunBeat.value = this.sunBeat
         bu.uSunProximity.value = sunProx
-        bu.uFade.value = fadeIn
+        bu.uFade.value = fade
       }
     }
 
