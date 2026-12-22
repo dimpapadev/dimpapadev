@@ -1,10 +1,11 @@
 // ============================================================================
-// AmbientTrack — Interactive Vinyl Jukebox (Real YouTube Tracks + Live BPM Engine)
-//   • Cycles cleanly across curated YouTube tracks each time the user clicks
-//     the vinyl turntable credenza, restarting both track and window animation:
-//       [0] Moby — A Dark Cloud Is Coming (Quiet Remix)  (70 BPM · Balloonerism)
-//       [1] Solti ft. Taf Lathos & Asarkos — Me Lene Zoi (88 BPM · Taf Lathos & Dog)
-//       [2] Active Member — Άστεγη Μπαλάντα              (78 BPM · Active Member)
+// AmbientTrack — Background Ambient + Interactive Vinyl Jukebox (YouTube + BPM)
+//   • Entry default (before clicking the vinyl turntable):
+//       Moby — A Dark Cloud Is Coming (Quiet Remix)      (70 BPM · Balloonerism)
+//   • Clicking the vinyl turntable credenza activates the Jukebox & cycles:
+//       [1/3] Mac Miller — Diablo                        (80 BPM · Balloonerism)
+//       [2/3] Solti ft. Taf Lathos & Asarkos — Me Lene Zoi (88 BPM · Taf Lathos & Dog)
+//       [3/3] Active Member — Άστεγη Μπαλάντα            (78 BPM · Active Member)
 //   • Plays at the user's HUD volume slider level (18% headphone-friendly default)
 //   • Automatically ducks/pauses on interactive studio SFX (Dre vinyl synth,
 //     MPC chops, fireplace stoke, Galvanize hover, Nuke sequence)
@@ -12,15 +13,27 @@
 //     so the glowing sun, cosmic aurora, raining stars & window visual breathe on BPM
 // ============================================================================
 
+export const DEFAULT_AMBIENT_TRACK = {
+  id: 'moby',
+  visualKey: 'balloonerism',
+  videoId: 'phvfF0AOlhY',
+  bpm: 70,
+  title: 'Moby — A Dark Cloud Is Coming (Quiet Remix)',
+  shortLabel: 'MOBY',
+  vibe: '70 BPM · Ambient',
+  isJukebox: false,
+}
+
 export const JUKEBOX_TRACKS = [
   {
-    id: 'moby',
+    id: 'macmiller',
     visualKey: 'balloonerism',
-    videoId: 'phvfF0AOlhY',
-    bpm: 70,
-    title: 'Moby — A Dark Cloud Is Coming (Quiet Remix)',
-    shortLabel: 'MOBY',
-    vibe: '70 BPM · Balloonerism',
+    videoId: 'KlQESTshOPw',
+    bpm: 80,
+    title: 'Mac Miller — Diablo',
+    shortLabel: 'MAC MILLER',
+    vibe: '80 BPM · Diablo',
+    isJukebox: true,
   },
   {
     id: 'taflathos',
@@ -30,6 +43,7 @@ export const JUKEBOX_TRACKS = [
     title: 'Solti ft. Taf Lathos & Asarkos — Me Lene Zoi',
     shortLabel: 'TAF LATHOS',
     vibe: '88 BPM · Me Lene Zoi',
+    isJukebox: true,
   },
   {
     id: 'activemember',
@@ -39,6 +53,7 @@ export const JUKEBOX_TRACKS = [
     title: 'Active Member — Άστεγη Μπαλάντα',
     shortLabel: 'ACTIVE MEMBER',
     vibe: '78 BPM · Άστεγη Μπαλάντα',
+    isJukebox: true,
   },
 ]
 
@@ -47,7 +62,9 @@ const DEFAULT_VOLUME = 18
 export class AmbientTrack {
   constructor({ initialVolume = DEFAULT_VOLUME, onStateChange } = {}) {
     this.onStateChange = onStateChange
-    this.trackIndex = 0
+    // -1 = initial entry ambient (Moby); 0..N-1 = vinyl jukebox tracks
+    this.trackIndex = -1
+    this._loadedVideoId = null
     this.player = null
     this.ready = false
     this.playing = false
@@ -67,7 +84,12 @@ export class AmbientTrack {
   }
 
   getCurrentTrack() {
+    if (this.trackIndex < 0) return DEFAULT_AMBIENT_TRACK
     return JUKEBOX_TRACKS[this.trackIndex] || JUKEBOX_TRACKS[0]
+  }
+
+  isJukeboxActive() {
+    return this.trackIndex >= 0
   }
 
   getTrackCount() {
@@ -102,6 +124,7 @@ export class AmbientTrack {
     if (!host) return
 
     const initialTrack = this.getCurrentTrack()
+    this._loadedVideoId = initialTrack.videoId
     this.player = new window.YT.Player(host, {
       width: '240',
       height: '135',
@@ -126,7 +149,15 @@ export class AmbientTrack {
             this.player.setVolume(this.targetVolume)
             this.currentVolume = this.targetVolume
           } catch {}
-          if (!this.userMuted && !this.ducked && this.targetVolume > 0) {
+          const desired = this.getCurrentTrack()
+          if (desired.videoId !== this._loadedVideoId && !this.userMuted && !this.ducked && this.targetVolume > 0) {
+            this._loadedVideoId = desired.videoId
+            try {
+              this.player.unMute()
+              this.player.setVolume(this.targetVolume)
+              this.player.loadVideoById({ videoId: desired.videoId, startSeconds: 0 })
+            } catch {}
+          } else if (!this.userMuted && !this.ducked && this.targetVolume > 0) {
             this._tryStartPlayback()
           }
         },
@@ -189,8 +220,10 @@ export class AmbientTrack {
     } catch {}
   }
 
-  // Advance to the next record in the vinyl jukebox and restart playback from 0:00!
+  // First click enters the vinyl jukebox at [0] (Mac Miller — Diablo);
+  // subsequent clicks cycle [0] -> [1] -> [2] -> [0] and restart from 0:00!
   nextTrack() {
+    if (this.trackIndex < 0) return this.selectTrack(0)
     return this.selectTrack((this.trackIndex + 1) % JUKEBOX_TRACKS.length)
   }
 
@@ -215,6 +248,7 @@ export class AmbientTrack {
     this._localFallbackStartMs = performance.now()
 
     if (this.ready && this.player && this.targetVolume > 0) {
+      this._loadedVideoId = track.videoId
       try {
         this.player.unMute()
         this.player.setVolume(this.targetVolume)

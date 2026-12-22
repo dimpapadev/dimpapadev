@@ -43,7 +43,9 @@ const ambient = new AmbientTrack({
   initialVolume: initialVol,
   onStateChange: ({ playing, muted, track }) => {
     if (track && typeof PROP_TOOLTIPS !== 'undefined') {
-      PROP_TOOLTIPS.vinyl = `♪ Jukebox: ${track.shortLabel} (${track.vibe}) — Click for next record`
+      PROP_TOOLTIPS.vinyl = track.isJukebox
+        ? `♪ Jukebox: ${track.shortLabel} (${track.vibe}) — Click for next record`
+        : '♪ Click vinyl jukebox to spin records (Mac Miller · Taf Lathos · Active Member)'
     }
     if (typeof stage3d !== 'undefined' && stage3d) {
       stage3d.setAudioPlaying(playing || audio.enabled)
@@ -53,12 +55,12 @@ const ambient = new AmbientTrack({
     toggleAmbientBtn.classList.toggle('active', active)
     toggleAmbientBtn.setAttribute('aria-pressed', String(active))
     toggleAmbientBtn.title = muted
-      ? 'Jukebox Ambient Muted — Click to resume'
+      ? 'Background Audio Muted — Click to resume'
       : playing && track
         ? `Now Playing (${ambient.targetVolume}%): ${track.title}`
         : track
-          ? `Jukebox Ready (${ambient.targetVolume}%) — ${track.title}`
-          : 'Background Ambient Jukebox'
+          ? `Ambient Ready (${ambient.targetVolume}%) — ${track.title}`
+          : 'Background Ambient Audio'
   },
 })
 
@@ -166,7 +168,7 @@ let avatarQuoteIdx = 0
 
 const PROP_TOOLTIPS = {
   dev: '☕ Click Dimitrios for dev wisdom',
-  vinyl: '♪ Jukebox: MOBY (70 BPM · Balloonerism) — Click for next record',
+  vinyl: '♪ Click vinyl jukebox to spin records (Mac Miller · Taf Lathos · Active Member)',
   mpc: '▤ Click MPC beat machine to tap a drum chop',
   hearth: '✦ Click fireplace to stoke the embers',
   dog: '♥ Click Yorkie for actions (Pet · Jump · Turn · Treat)',

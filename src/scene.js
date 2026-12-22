@@ -1970,7 +1970,7 @@ export class PixelWorld {
         let walkFactor = 0
 
         if (this.jukeboxVisualKey === 'balloonerism') {
-          // Track 0 (Moby): Mac Miller Balloonerism rising slowly from the Aegean Sea up to upper-sky hover
+          // Entry (Moby) & Jukebox Track 1/3 (Mac Miller — Diablo): Balloonerism rising slowly from the Aegean Sea up to upper-sky hover
           const riseDur = 30.0
           const rawP = Math.min(1.0, (vt + 3.0) / riseDur)
           const easeP = 1.0 - Math.pow(1.0 - rawP, 1.75)
