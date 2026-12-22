@@ -205,6 +205,7 @@ export class PixelWorld {
     this.sceneViewOpen = false
     this.jukeboxVisualKey = 'balloonerism'
     this.jukeboxVisualStart = 0
+    this.cloudNebula = 0
     this.hoveredWallArt = null
     this.activeWallArt = null
     this._defaultArtWashCol = new THREE.Color(0xf0cfa0)
@@ -368,6 +369,7 @@ export class PixelWorld {
         uBeatColor: { value: new THREE.Color(THEMES[0].sunEdge) },
         uBeatColor2: { value: new THREE.Color(THEMES[0].accent) },
         uBeatPhase: { value: 0.0 },
+        uCloudNebula: { value: 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -394,6 +396,7 @@ export class PixelWorld {
         uniform vec3 uBeatColor;
         uniform vec3 uBeatColor2;
         uniform float uBeatPhase;
+        uniform float uCloudNebula;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -514,6 +517,59 @@ export class PixelWorld {
             vec3 cloudCol = mix(uSkyHorizon * 1.15, mix(uSunCore, uBeatColor, 0.42), exp(-sunDist * 2.1) * (0.62 + uSunBeat * 0.36));
             col = mix(col, cloudCol, cloudBand * 0.26);
 
+            // 2B. J. COLE "cLOUDs" — SWARMING COSMIC CLOUD-NEBULA VORTEX AROUND THE SUN & SCENE!
+            //     Billowing volumetric clouds orbiting the sun & surrounding the panoramic window,
+            //     pulsing on the 85 BPM beat & shifting harmoniously across the scene's twilight palette!
+            float cloudSwarmVeil = 0.0;
+            vec3 cloudSwarmVeilCol = uSunCore;
+            if (uCloudNebula > 0.005) {
+              float cAng = atan(sunDelta.y, sunDelta.x);
+              float cRad = sunDist;
+
+              // Dual counter-swirling vortex UV fields orbiting smoothly around the sun
+              float swA = -uTime * 0.22 - cRad * 2.25;
+              mat2 rotA = mat2(cos(swA), -sin(swA), sin(swA), cos(swA));
+              vec2 pA = rotA * sunDelta;
+              float nA = fbm(pA * 3.1 + vec2(uTime * 0.08, -uTime * 0.05));
+
+              float swB = uTime * 0.13 - cRad * 1.45;
+              mat2 rotB = mat2(cos(swB), -sin(swB), sin(swB), cos(swB));
+              vec2 pB = rotB * sunDelta;
+              float nB = fbm(pB * 4.6 + vec2(nA * 1.9, -nA * 1.4) + vec2(-uTime * 0.06, uTime * 0.07));
+
+              // Layered billowing volumetric cloud density (swarming core around sun + surrounding sky banks)
+              float puff = smoothstep(0.30, 0.78, nA * 0.52 + nB * 0.48);
+              float fineWisp = smoothstep(0.42, 0.85, nB);
+              float solarRing = exp(-pow((cRad - (0.31 + uSunBeat * 0.06)) / 0.28, 2.0));
+              float surroundMask = smoothstep(0.16, 0.78, length((uv - vec2(0.5, 0.44)) * vec2(1.12, 0.95)));
+              float cloudMask = clamp(solarRing * (0.68 + 0.52 * puff) + surroundMask * puff * 0.72 + fineWisp * 0.26, 0.0, 1.0);
+              cloudMask *= smoothstep(0.0, 0.14, h);
+
+              // Flowing BPM-synced palette color waves cycling across the swirling cloud arms!
+              float colWave1 = 0.5 + 0.5 * sin(cAng * 2.0 - uTime * 0.42 + cRad * 4.2 - uBeatPhase * 3.14159 + nA * 2.4);
+              float colWave2 = 0.5 + 0.5 * cos(cAng * 3.0 + uTime * 0.31 - cRad * 3.1 + uBeatPhase * 3.14159 + nB * 2.2);
+              vec3 nebPalA = mix(uBeatColor, uSunEdge, 0.36);
+              vec3 nebPalB = mix(uBeatColor2, uAccent, 0.44);
+              vec3 nebPalC = mix(uSkyHorizon, uSunCore, 0.58);
+              vec3 nebCloudCol = mix(nebPalA, nebPalB, colWave1);
+              nebCloudCol = mix(nebCloudCol, nebPalC, colWave2 * 0.52);
+
+              // Deep sculpted twilight cloud under-shadow + luminous backlit golden/palette rim on beat!
+              vec3 deepCloud = mix(uSkyTop * 0.85, nebPalB * 0.55, 0.45);
+              float rimLit = smoothstep(0.32, 0.82, nB) * (0.45 + 0.55 * exp(-cRad * 1.45));
+              vec3 litCloud = mix(deepCloud, nebCloudCol * (0.92 + uSunBeat * 0.55), smoothstep(0.18, 0.78, puff));
+              litCloud += mix(uSunCore, uBeatColor, 0.45) * rimLit * (0.38 + uSunBeat * 0.52);
+
+              // Blend billowing nebula clouds richly into the sky + additive cosmic nebula glow
+              float strength = uCloudNebula * (0.58 + uSunBeat * 0.26);
+              col = mix(col, litCloud, clamp(cloudMask * strength * 0.82, 0.0, 0.84));
+              col += nebCloudCol * solarRing * fineWisp * uCloudNebula * (0.28 + uSunBeat * 0.44);
+
+              // Save translucent swirling wisp to drape softly over the sun's outer rim
+              cloudSwarmVeil = smoothstep(0.46, 0.82, nB) * smoothstep(0.06, 0.22, cRad) * uCloudNebula;
+              cloudSwarmVeilCol = mix(uSunCore, nebCloudCol, 0.55);
+            }
+
             // 3. TRUE CIRCULAR MULTI-LAYER TWINKLING STARFIELD (ZERO blocky square rectangles!)
             if (h > 0.20) {
               float starSkyMask = smoothstep(0.20, 0.62, h);
@@ -595,6 +651,10 @@ export class PixelWorld {
                 cutMask = smoothstep(gap - 0.03, gap + 0.03, phase);
               }
               col = mix(col, sunCol, disc * cutMask);
+              // When J. Cole "cLOUDs" is active, let translucent backlit cloud tendrils swarm gently across the sun rim!
+              if (cloudSwarmVeil > 0.005) {
+                col = mix(col, cloudSwarmVeilCol * (1.05 + uSunBeat * 0.28), cloudSwarmVeil * disc * 0.44);
+              }
             }
 
             // === DISTANT AEGEAN / CYCLADIC ISLANDS ===
@@ -639,9 +699,13 @@ export class PixelWorld {
             float sparkle = smoothstep(-0.1, 0.72, ripple + 0.18 * (1.0 - seaDepth));
             vec3 reflCol = mix(mix(uSunEdge, uSunCore, 0.45 + 0.35 * (1.0 - seaDepth)), uBeatColor, 0.25 + uSunBeat * 0.24);
             water += reflCol * sunPath * (0.28 + sparkle * 0.68) * (1.0 + uSunBeat * 0.48) * smoothstep(0.0, 0.04, seaDepth);
-            // Soft broad night-aurora reflection shimmering gently on the outer dark sea
+            // Soft broad night-aurora & cLOUDs nebula reflection shimmering gently on the outer dark sea
             float auroraWater = (0.5 + 0.5 * sin(uv.x * 5.0 + uTime * 0.3 + ripple * 0.6)) * (1.0 - seaDepth * 0.55);
-            water += uBeatColor2 * auroraWater * (0.04 + uSunBeat * 0.09) * smoothstep(0.0, 0.18, seaDepth);
+            water += uBeatColor2 * auroraWater * (0.04 + uSunBeat * 0.09 + uCloudNebula * (0.08 + uSunBeat * 0.14)) * smoothstep(0.0, 0.18, seaDepth);
+            if (uCloudNebula > 0.005) {
+              float cloudSea = 0.5 + 0.5 * sin(uv.x * 8.5 - uTime * 0.55 + ripple * 1.1);
+              water += mix(uBeatColor, uSunCore, 0.35) * cloudSea * uCloudNebula * (0.07 + uSunBeat * 0.12) * (1.0 - seaDepth * 0.5) * smoothstep(0.0, 0.12, seaDepth);
+            }
 
             // Subtle island reflection darkening near left/right edges
             float islH = islandHeight(uv.x);
@@ -1991,6 +2055,10 @@ export class PixelWorld {
     this._beatPaletteColor.lerp(this._targetBeatColor, Math.min(1, dt * 2.5))
     this._beatPaletteColor2.lerp(this._targetBeatColor2, Math.min(1, dt * 2.1))
 
+    // Smoothly bloom the swirling cloud-nebula vortex whenever J. Cole "cLOUDs" is active!
+    const cloudNebulaTarget = this.jukeboxVisualKey === 'jcole' && !this.curtainsForcedOpen ? 1.0 : 0.0
+    this.cloudNebula += (cloudNebulaTarget - this.cloudNebula) * Math.min(1, dt * 1.45)
+
     // Update Aegean panoramic window shader
     const vu = this.vistaMat.uniforms
     vu.uTime.value = t
@@ -2007,6 +2075,7 @@ export class PixelWorld {
     vu.uBeatColor.value.copy(this._beatPaletteColor)
     vu.uBeatColor2.value.copy(this._beatPaletteColor2)
     vu.uBeatPhase.value = this._beatColorPhase
+    vu.uCloudNebula.value = this.cloudNebula
 
     // Smoothly open matte-black window curtains as user scrolls down (or wide open in Scene Mode / Nuke Easter egg!)
     const openForced = this.curtainsForcedOpen || this.sceneViewOpen
