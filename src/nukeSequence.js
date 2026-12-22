@@ -27,12 +27,13 @@ const FERRIS_LINES = [
 ]
 
 export class NukeSequence {
-  constructor({ world, stage3d, audio, onStart, onEnd }) {
+  constructor({ world, stage3d, audio, onStart, onEnd, onRickRoll }) {
     this.world = world
     this.stage3d = stage3d
     this.audio = audio
     this.onStart = onStart
     this.onEnd = onEnd
+    this.onRickRoll = onRickRoll
 
     this.active = false
     this.coveringViewport = false
@@ -242,11 +243,78 @@ export class NukeSequence {
         this.ferrisCrt.classList.add('crt-snap')
       }
 
-      // 0s: Photo 1 (Melissanidis) static for 5s -> 5s: Photo 2 (Vieirinha) static for 5s -> 10s: Photo 3 (Savvidis)
+      // 0s: Photo 1 (Melissanidis) static 5s -> 5s: Photo 2 (Vieirinha) static 5s -> 10s: Photo 3 (Savvidis) static 5s -> 15s: Rick Roll!
       showCrtPhoto(madnessCrt0Src, false)
       this._schedule(() => showCrtPhoto(madnessCrt1Src, true), 5000)
       this._schedule(() => showCrtPhoto(madnessCrt2Src, true), 10000)
+      this._schedule(() => this._triggerRickRollEnding(), 15000)
     }
+  }
+
+  _triggerRickRollEnding() {
+    if (!this.active || !this.madnessCaught) return
+    if (this.onRickRoll) this.onRickRoll()
+
+    if (this.ferrisPhoto) {
+      this.ferrisPhoto.removeAttribute('src')
+    }
+    if (this.ferrisCrt) {
+      this.ferrisCrt.classList.remove('photo-mode', 'crt-snap')
+      this.ferrisCrt.classList.add('rickroll-mode')
+    }
+    if (!this.ferrisText) return
+
+    const lines = [
+      'Do you think you are safe little bitch',
+      'We are coming for you too!',
+    ]
+    this.ferrisText.classList.remove('plea-mode')
+    this.ferrisText.classList.add('rickroll-mode')
+
+    let lineIdx = 0
+    let charIdx = 0
+    const done = []
+
+    const render = (partial = '') => {
+      if (!this.ferrisText) return
+      if (lineIdx < lines.length) {
+        const rows = done
+          .map((l) => `<div class="crt-line crt-threat"><span class="crt-prompt">&gt;</span> ${l}</div>`)
+          .join('')
+        const activeRow = `<div class="crt-line crt-threat"><span class="crt-prompt">&gt;</span> ${partial}<span class="crt-cursor"></span></div>`
+        this.ferrisText.innerHTML = rows + activeRow
+      } else {
+        this.ferrisText.innerHTML = done
+          .map((l, idx) =>
+            idx === done.length - 1
+              ? `<div class="crt-line crt-threat"><span class="crt-prompt">&gt;</span> ${l}<span class="crt-cursor"></span></div>`
+              : `<div class="crt-line crt-threat"><span class="crt-prompt">&gt;</span> ${l}</div>`
+          )
+          .join('')
+      }
+    }
+
+    render('')
+    const step = () => {
+      if (!this.active || !this.madnessCaught) return
+      if (lineIdx >= lines.length) {
+        render('')
+        return
+      }
+      const line = lines[lineIdx]
+      charIdx++
+      render(line.slice(0, charIdx))
+      if (charIdx % 2 === 1) this.audio.playKeyTick()
+      if (charIdx < line.length) {
+        this._schedule(step, 36 + Math.random() * 18)
+      } else {
+        done.push(line)
+        lineIdx++
+        charIdx = 0
+        this._schedule(step, 620)
+      }
+    }
+    this._schedule(step, 120)
   }
 
   _schedule(fn, delayMs) {
@@ -332,12 +400,12 @@ export class NukeSequence {
       this.ferrisActor.style.transform = 'translate3d(0, 14%, 0) scale(0.46)'
       this.ferrisActor.style.opacity = '0'
     }
-    this.ferrisCrt?.classList.remove('powered-on', 'photo-mode', 'crt-snap')
+    this.ferrisCrt?.classList.remove('powered-on', 'photo-mode', 'crt-snap', 'rickroll-mode')
     if (this.ferrisPhoto) {
       this.ferrisPhoto.removeAttribute('src')
     }
     if (this.ferrisText) {
-      this.ferrisText.classList.remove('plea-mode')
+      this.ferrisText.classList.remove('plea-mode', 'rickroll-mode')
       this.ferrisText.innerHTML = ''
     }
     this.pleaShown = false
@@ -393,11 +461,11 @@ export class NukeSequence {
       this.ferrisOverlay.style.opacity = '0'
     }
     this.ferrisActor?.classList.remove('offer-hands')
-    this.ferrisCrt?.classList.remove('powered-on', 'photo-mode', 'crt-snap')
+    this.ferrisCrt?.classList.remove('powered-on', 'photo-mode', 'crt-snap', 'rickroll-mode')
     if (this.ferrisPhoto) {
       this.ferrisPhoto.removeAttribute('src')
     }
-    this.ferrisText?.classList.remove('plea-mode')
+    this.ferrisText?.classList.remove('plea-mode', 'rickroll-mode')
     this.palmLeft?.classList.remove('visible')
     this.palmRight?.classList.remove('visible', 'palm-empty')
     this.sensesBtn?.classList.remove('herded')

@@ -509,10 +509,23 @@ function ensureNukeSequence() {
             toggleAudioBtn?.setAttribute('aria-pressed', 'false')
           }
         },
+        onRickRoll: () => {
+          if (ambient.targetVolume === 0) applyMasterVolume(DEFAULT_MASTER_VOL, true)
+          ambient.playTemporaryTrack({
+            id: 'rickroll',
+            videoId: 'dQw4w9WgXcQ',
+            bpm: 113,
+            title: 'Rick Astley — Never Gonna Give You Up',
+            shortLabel: 'RICKROLL',
+            vibe: '113 BPM · Never Gonna Give You Up',
+            isJukebox: false,
+          })
+        },
         onEnd: () => {
           world.resetTimer()
           stage3d.resetTimer()
           syncStaticStageLayout()
+          ambient.restoreFromTemporaryTrack()
           ambient.setDucked(false)
         },
       })

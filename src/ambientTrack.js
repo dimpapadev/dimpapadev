@@ -121,6 +121,9 @@ export class AmbientTrack {
     // -1 = initial entry ambient (Moby); 0..N-1 = vinyl jukebox tracks
     this.trackIndex = -1
     this.customTrack = null
+    this.tempTrack = null
+    this._preTempCustomTrack = null
+    this._preTempUserMuted = false
     this._loadedVideoId = null
     this.player = null
     this.ready = false
@@ -141,6 +144,7 @@ export class AmbientTrack {
   }
 
   getCurrentTrack() {
+    if (this.tempTrack) return this.tempTrack
     if (this.customTrack) return this.customTrack
     if (this.trackIndex < 0) return DEFAULT_AMBIENT_TRACK
     return JUKEBOX_TRACKS[this.trackIndex] || JUKEBOX_TRACKS[0]
@@ -286,6 +290,7 @@ export class AmbientTrack {
   }
 
   selectTrack(index) {
+    this.tempTrack = null
     this.customTrack = null
     this.trackIndex = ((index % JUKEBOX_TRACKS.length) + JUKEBOX_TRACKS.length) % JUKEBOX_TRACKS.length
     const track = this.getCurrentTrack()
@@ -296,8 +301,44 @@ export class AmbientTrack {
   playPosterTrack(posterId) {
     const track = POSTER_TRACKS[posterId]
     if (!track) return null
+    this.tempTrack = null
     this.customTrack = track
     return this._startTrack(track)
+  }
+
+  // Play a temporary Easter-egg track (e.g. Rick Roll) and remember prior studio audio state
+  playTemporaryTrack(track) {
+    if (!track) return null
+    if (!this.tempTrack) {
+      this._preTempCustomTrack = this.customTrack
+      this._preTempUserMuted = this.userMuted
+    }
+    this.tempTrack = track
+    return this._startTrack(track)
+  }
+
+  restoreFromTemporaryTrack() {
+    if (!this.tempTrack) return
+    this.tempTrack = null
+    this.customTrack = this._preTempCustomTrack
+    this.userMuted = this._preTempUserMuted
+    const prev = this.getCurrentTrack()
+
+    if (this.ready && this.player) {
+      this._loadedVideoId = prev.videoId
+      try {
+        if (this.userMuted || this.targetVolume <= 0) {
+          this.player.cueVideoById({ videoId: prev.videoId, startSeconds: 0 })
+          this.player.pauseVideo()
+        } else {
+          this.player.unMute()
+          this.player.setVolume(this.targetVolume)
+          this.currentVolume = this.targetVolume
+          this.player.loadVideoById({ videoId: prev.videoId, startSeconds: 0 })
+        }
+      } catch {}
+    }
+    this._notify()
   }
 
   _startTrack(track) {
