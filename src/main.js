@@ -173,10 +173,12 @@ const PROP_TOOLTIPS = {
   hearth: '✦ Click fireplace to stoke the embers',
   dog: '♥ Click Yorkie for actions (Pet · Jump · Turn · Treat)',
   cat: '◉ Click cat for actions (Wake · Scratches · Hop · Nap)',
+  'poster-nickwaterhouse': '♪ Nick Waterhouse — Thought & Act · Click poster to play',
   'poster-portishead': '♪ Portishead — Mysterons (Roseland NYC) · Click poster to play',
   'poster-massiveattack': '♪ Massive Attack — Live With Me · Click poster to play',
   'poster-kendrick': '♪ Kendrick Lamar — HUMBLE. · Click poster to play',
   'poster-jcole': '♪ J. Cole — cLOUDs · Click poster to play',
+  'poster-fontainesdc': '♪ Fontaines D.C. — Starburster · Click poster to play',
 }
 
 // ---------------- Background Atmospheric WebGL World ----------------

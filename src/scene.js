@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import signImgLeftSrc from './assets/wall-kendrick.webp'
 import signImgRightSrc from './assets/wall-jcole.webp'
+import nickWaterhousePosterSrc from './assets/wall-nick-waterhouse.webp'
+import fontainesDcPosterSrc from './assets/wall-fontaines-dc.webp'
 import portisheadImgSrc from './assets/portishead-dummy.webp'
 import mezzanineImgSrc from './assets/massive-attack-mezzanine.webp'
 import balloonerismImgSrc from './assets/balloonerism.webp'
@@ -10,6 +12,8 @@ import portisheadBethImgSrc from './assets/portishead-beth.webp'
 import massiveAttackHeliImgSrc from './assets/massive-attack-heligoland.webp'
 import kendrickFlameImgSrc from './assets/kendrick-flame.webp'
 import jcoleLedgeImgSrc from './assets/jcole-ledge.webp'
+import nickWaterhouseGuitarSrc from './assets/nick-waterhouse-guitar.webp'
+import fontainesDcBandSrc from './assets/fontaines-dc-band.webp'
 
 // ============================================================================
 // PixelWorld — Architectural 8-Bit × Photorealistic Aegean Home Studio
@@ -214,6 +218,8 @@ export class PixelWorld {
       massiveattack: 0,
       kendrick: 0,
       jcole: 0,
+      nickwaterhouse: 0,
+      fontainesdc: 0,
     }
     this.hoveredWallArt = null
     this.activeWallArt = null
@@ -381,9 +387,11 @@ export class PixelWorld {
         uBeatPhase: { value: 0.0 },
         // Bespoke lyric-inspired track atmosphere cross-fade weights:
         // A: (macmiller/Diablo, taflathos/Me Lene Zoi, activemember/Astegi Balanta, portishead/Mysterons)
-        // B: (massiveattack/Live With Me, kendrick/HUMBLE., jcole/cLOUDs, unused)
+        // B: (massiveattack/Live With Me, kendrick/HUMBLE., jcole/cLOUDs, nickwaterhouse/Thought & Act)
+        // uFxStarburster: Fontaines D.C. — Starburster (Romance Supernova Fever Dream!)
         uFxWeightsA: { value: new THREE.Vector4(0, 0, 0, 0) },
         uFxWeightsB: { value: new THREE.Vector4(0, 0, 0, 0) },
+        uFxStarburster: { value: 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -412,6 +420,7 @@ export class PixelWorld {
         uniform float uBeatPhase;
         uniform vec4 uFxWeightsA;
         uniform vec4 uFxWeightsB;
+        uniform float uFxStarburster;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -542,6 +551,7 @@ export class PixelWorld {
             float fxMassive      = uFxWeightsB.x;
             float fxKendrick     = uFxWeightsB.y;
             float fxJCole        = uFxWeightsB.z;
+            float fxWaterhouse   = uFxWeightsB.w;
 
             // [1] MAC MILLER — "DIABLO" (Rap Diablo):
             //     Twin sweeping golden-crimson solar "Diablo" flame horns crowning the glowing sun
@@ -762,6 +772,91 @@ export class PixelWorld {
               cloudSwarmVeilCol = mix(uSunCore, nebCloudCol, 0.55);
             }
 
+            // [8] NICK WATERHOUSE — "THOUGHT & ACT" (Vintage 45-RPM Vinyl Grooves & Plucked Archtop Strings):
+            //     Concentric spinning 45-RPM vinyl record grooves with a rotating specular amber sheen
+            //     framing the glowing sun + 6 delicate luminous guitar strings vibrating on the 96 BPM pocket
+            //     + warm vintage jazz-club spotlight cone!
+            if (fxWaterhouse > 0.005) {
+              // Spinning vintage 45-RPM vinyl groove ring around the sun with rotating specular sheen
+              float vRad = sunDist;
+              float vAng = atan(sunDelta.y, sunDelta.x);
+              float vinylBand = smoothstep(0.20, 0.25, vRad) * smoothstep(0.58, 0.44, vRad);
+              float grooves = pow(0.5 + 0.5 * sin(vRad * 215.0 - uTime * 2.2), 3.0);
+              float specSheen = pow(abs(cos(vAng * 2.0 - uTime * 0.42)), 4.0) * 0.85 + 0.15;
+              vec3 vinylGold = mix(uSunEdge, uSunCore, 0.55 + uSunBeat * 0.30);
+              col += vinylGold * grooves * vinylBand * specSheen * fxWaterhouse * (0.34 + uSunBeat * 0.36);
+
+              // 6 delicate plucked archtop guitar strings vibrating across the twilight horizon on 96 BPM!
+              for (int gs = 0; gs < 6; gs++) {
+                float fgs = float(gs);
+                float strY = 0.29 + fgs * 0.036;
+                float pluckPhase = fract(uBeatPhase + fgs * 0.165);
+                float pluckDecay = exp(-pluckPhase * 5.2);
+                float vib = sin(uv.x * (18.0 + fgs * 4.5) + uTime * (16.0 + fgs * 3.0))
+                          * sin(uv.x * 3.14159) * 0.0065 * pluckDecay * (0.65 + uSunBeat * 0.65);
+                float sLine = exp(-abs(uv.y - (strY + vib)) * 310.0)
+                            * smoothstep(0.05, 0.22, uv.x) * smoothstep(0.95, 0.78, uv.x);
+                vec3 sCol = mix(uSunCore, uBeatColor, 0.32 + fgs * 0.06);
+                col += sCol * sLine * fxWaterhouse * (0.28 + pluckDecay * 0.55);
+              }
+
+              // Warm 1950s tube-amp amber jazz-club spotlight sweeping softly from top-right
+              vec2 nwSp = uv - vec2(0.76, 1.06);
+              float nwAng = atan(nwSp.y, nwSp.x);
+              float nwBeam = exp(-pow((nwAng + 1.88 + sin(uTime * 0.28) * 0.12) / 0.19, 2.0)) * smoothstep(0.0, 0.42, h);
+              col += mix(vec3(1.0, 0.72, 0.38), uSunCore, 0.45) * nwBeam * fxWaterhouse * (0.16 + uSunBeat * 0.14);
+            }
+
+            // [9] FONTAINES D.C. — "STARBURSTER" (Romance Fever-Dream Supernova Sky!!):
+            //     Detonating 8-point crystalline supernovas across the twilight sky,
+            //     pounding 100 BPM panic-breath solar starburst shock-beams, & Romance
+            //     neon-rose / acid-lime chromatic twilight aurora ribbons!
+            if (uFxStarburster > 0.005) {
+              vec3 romRose = vec3(1.0, 0.30, 0.56);
+              vec3 romLime = vec3(0.56, 0.98, 0.36);
+
+              // Fever-dream Romance rose-pink & acid-lime sky aurora swirling behind the band
+              float sbWave = fbm(vec2(uv.x * 2.8 - uTime * 0.16, h * 3.0 + uTime * 0.10));
+              float sbBand = smoothstep(0.10, 0.55, h) * (0.45 + 0.55 * sbWave);
+              vec3 sbTint = mix(romRose, romLime, 0.5 + 0.5 * sin(uv.x * 4.5 + uTime * 0.65 - uBeatPhase * 3.14159));
+              col += sbTint * sbBand * uFxStarburster * (0.16 + uSunBeat * 0.26);
+
+              // Pounding 100 BPM central solar STARBURST rays + double-inhale shockwave ring!
+              float sbAng = atan(sunDelta.y, sunDelta.x);
+              float sbRayA = pow(abs(cos(sbAng * 6.0 - uTime * 0.55)), 12.0);
+              float sbRayB = pow(abs(sin(sbAng * 6.0 + uTime * 0.35)), 16.0);
+              float sbRays = (sbRayA * 0.8 + sbRayB * 0.65) * exp(-sunDist * 1.15);
+              col += mix(uSunCore, romRose, 0.48) * sbRays * uFxStarburster * (0.28 + uSunBeat * 0.78);
+
+              float sbShockR = 0.19 + fract(uBeatPhase) * 0.82;
+              float sbShock = exp(-pow((sunDist - sbShockR) / (0.018 + uSunBeat * 0.015), 2.0)) * (1.0 - fract(uBeatPhase) * 0.7);
+              col += mix(romLime, uSunCore, 0.45) * sbShock * uFxStarburster * (0.34 + uSunBeat * 0.62) * smoothstep(0.0, 0.10, h);
+
+              // 5 staggered exploding crystalline 8-point SUPERNOVA STARBURSTS across the night sky!
+              for (int sb = 0; sb < 5; sb++) {
+                float fsb = float(sb);
+                float spSpd = 0.26 + 0.07 * fract(fsb * 0.618);
+                float sp = fract(uTime * spSpd + fsb * 0.213);
+                float sCyc = floor(uTime * spSpd + fsb * 0.213);
+                float bx = 0.12 + 0.76 * hash(vec2(fsb * 17.3, sCyc * 31.1));
+                float by = 0.42 + 0.48 * hash(vec2(fsb * 41.7, sCyc * 13.9));
+                vec2 bRel = (uv - vec2(bx, by)) * vec2(uAspect, 1.0);
+                float bDist = length(bRel);
+                float bAng = atan(bRel.y, bRel.x) + sp * 0.8 + fsb;
+
+                // Explosive flash peak right after ignition, blooming into sharp 8-point starburst spikes + plasma ring
+                float flashEnv = smoothstep(0.0, 0.06, sp) * exp(-sp * 3.1);
+                float spike4 = pow(abs(cos(bAng * 2.0)), 22.0) * exp(-bDist / (0.05 + sp * 0.24));
+                float spikeDiag = pow(abs(cos(bAng * 2.0 + 0.7854)), 28.0) * exp(-bDist / (0.03 + sp * 0.15));
+                float bCore = exp(-bDist * 65.0) * 1.85;
+                float bRing = exp(-pow((bDist - (0.02 + sp * 0.22)) / 0.011, 2.0)) * (1.0 - sp) * 0.95;
+
+                vec3 bCol = mod(fsb, 2.0) < 0.5 ? mix(romRose, uSunCore, 0.42) : mix(romLime, uSunCore, 0.46);
+                col += (uSunCore * bCore + bCol * (spike4 * 1.25 + spikeDiag * 0.95 + bRing))
+                     * flashEnv * uFxStarburster * (0.95 + uSunBeat * 0.65);
+              }
+            }
+
             // 3. TRUE CIRCULAR MULTI-LAYER TWINKLING STARFIELD (ZERO blocky square rectangles!)
             if (h > 0.20) {
               float starSkyMask = smoothstep(0.20, 0.62, h);
@@ -923,6 +1018,18 @@ export class PixelWorld {
               // Fiery golden-amber reflection pulsing on the Aegean waves beneath Kendrick's flaming head
               water += vec3(1.0, 0.48, 0.16) * sunPath * fxSeaKend * (0.16 + uSunBeat * 0.34) * smoothstep(0.0, 0.08, seaDepth);
             }
+            if (uFxWeightsB.w > 0.005) {
+              // Warm amber 1950s vinyl-club shimmer gliding across the Aegean water for Nick Waterhouse
+              float nwShim = pow(0.5 + 0.5 * sin(uv.x * 24.0 - uTime * 1.1 + ripple * 2.4), 3.0);
+              water += mix(vec3(1.0, 0.72, 0.38), uSunCore, 0.45) * nwShim * uFxWeightsB.w * (0.09 + uSunBeat * 0.16) * (1.0 - seaDepth * 0.48);
+            }
+            if (uFxStarburster > 0.005) {
+              // Electric Romance rose-pink & acid-lime starburst shimmers rippling across the dark Aegean Sea!
+              float sbSeaA = pow(0.5 + 0.5 * sin(uv.x * 22.0 - uTime * 2.4 + ripple * 3.0), 3.0);
+              float sbSeaB = pow(0.5 + 0.5 * cos(uv.x * 16.0 + uTime * 1.8 - ripple * 2.2), 3.0);
+              water += vec3(1.0, 0.30, 0.56) * sbSeaA * uFxStarburster * (0.14 + uSunBeat * 0.28) * (1.0 - seaDepth * 0.45);
+              water += vec3(0.56, 0.98, 0.36) * sbSeaB * uFxStarburster * (0.08 + uSunBeat * 0.20) * (1.0 - seaDepth * 0.52);
+            }
 
             // Subtle island reflection darkening near left/right edges
             float islH = islandHeight(uv.x);
@@ -968,13 +1075,15 @@ export class PixelWorld {
     const loader = new THREE.TextureLoader()
     this.jukeboxTextures = {}
     this.jukeboxSpecs = {
-      balloonerism:  { src: balloonerismImgSrc,      aspect: 363 / 520, h: 0.37, mode: 0, bottomMist: 0.0 },
-      taflathos:     { src: tafLathosImgSrc,         aspect: 384 / 540, h: 0.47, mode: 1, bottomMist: 0.14 },
-      activemember:  { src: activeMemberImgSrc,      aspect: 388 / 540, h: 0.44, mode: 2, bottomMist: 0.28 },
-      portishead:    { src: portisheadBethImgSrc,    aspect: 318 / 560, h: 0.56, mode: 3, bottomMist: 0.22 },
-      massiveattack: { src: massiveAttackHeliImgSrc, aspect: 445 / 540, h: 0.50, mode: 4, bottomMist: 0.12 },
-      kendrick:      { src: kendrickFlameImgSrc,     aspect: 255 / 580, h: 0.58, mode: 5, bottomMist: 0.22 },
-      jcole:         { src: jcoleLedgeImgSrc,        aspect: 357 / 560, h: 0.56, mode: 6, bottomMist: 0.0 },
+      balloonerism:   { src: balloonerismImgSrc,      aspect: 363 / 520, h: 0.37, mode: 0, bottomMist: 0.0 },
+      taflathos:      { src: tafLathosImgSrc,         aspect: 384 / 540, h: 0.47, mode: 1, bottomMist: 0.14 },
+      activemember:   { src: activeMemberImgSrc,      aspect: 388 / 540, h: 0.44, mode: 2, bottomMist: 0.28 },
+      portishead:     { src: portisheadBethImgSrc,    aspect: 318 / 560, h: 0.56, mode: 3, bottomMist: 0.22 },
+      massiveattack:  { src: massiveAttackHeliImgSrc, aspect: 445 / 540, h: 0.50, mode: 4, bottomMist: 0.12 },
+      kendrick:       { src: kendrickFlameImgSrc,     aspect: 255 / 580, h: 0.58, mode: 5, bottomMist: 0.22 },
+      jcole:          { src: jcoleLedgeImgSrc,        aspect: 357 / 560, h: 0.56, mode: 6, bottomMist: 0.0 },
+      nickwaterhouse: { src: nickWaterhouseGuitarSrc, aspect: 326 / 560, h: 0.56, mode: 7, bottomMist: 0.20 },
+      fontainesdc:    { src: fontainesDcBandSrc,      aspect: 640 / 371, h: 0.46, mode: 8, bottomMist: 0.24 },
     }
 
     const mat = new THREE.ShaderMaterial({
@@ -1070,6 +1179,17 @@ export class PixelWorld {
             uv.y += cos(uTime * 2.65) * 0.004 * legZone;
             float locZone = smoothstep(0.68, 0.92, uv.y);
             uv.x += sin(uTime * 1.35 + uv.y * 9.0) * 0.0038 * locZone;
+          } else if (uVisualMode == 7) {
+            // Nick Waterhouse — subtle 96 BPM vintage soul guitar-plucking rhythm & upper groove lean!
+            float pluckZone = smoothstep(0.42, 0.68, uv.x) * smoothstep(0.16, 0.48, uv.y) * smoothstep(0.60, 0.36, uv.y);
+            uv.y += sin(uTime * 10.05) * 0.0065 * pluckZone * (0.55 + uSunBeat * 0.75);
+            float bodyLean = smoothstep(0.15, 0.85, uv.y);
+            uv.x += sin(uTime * 2.5) * 0.004 * bodyLean;
+          } else if (uVisualMode == 8) {
+            // Fontaines D.C. — Starburster fever-dream hypnotic breathing sway on 100 BPM
+            float headWave = smoothstep(0.25, 0.90, uv.y);
+            uv.x += sin(uTime * 2.2 + uv.x * 4.5) * 0.0038 * headWave * (0.6 + uSunBeat * 0.8);
+            uv.y += sin(uTime * 3.14) * 0.0028 * uSunBeat;
           }
           uv = clamp(uv, 0.002, 0.998);
 
@@ -1126,6 +1246,14 @@ export class PixelWorld {
             // Warm portrait clarity lift on seated J. Cole's face & locs against the glowing sunset
             float faceLift = smoothstep(0.68, 0.77, uv.y) * smoothstep(0.92, 0.82, uv.y) * smoothstep(0.02, 0.36, lum);
             tone = clamp(tone + faceLift * 0.26, 0.0, 1.0);
+          } else if (uVisualMode == 7) {
+            // Crisp vintage film contrast + warm glasses & profile highlight for Nick Waterhouse
+            float profLift = smoothstep(0.56, 0.76, uv.y) * smoothstep(0.88, 0.72, uv.y) * smoothstep(0.04, 0.42, lum);
+            tone = clamp(tone + profLift * 0.14, 0.0, 1.0);
+          } else if (uVisualMode == 8) {
+            // Luminous portrait clarity across all 5 Fontaines D.C. band faces
+            float bandLift = smoothstep(0.32, 0.56, uv.y) * smoothstep(0.95, 0.74, uv.y) * smoothstep(0.04, 0.40, lum);
+            tone = clamp(tone + bandLift * 0.16, 0.0, 1.0);
           }
 
           // 3-stop twilight studio palette grade (deep indigo shadows -> warm dusk midtones -> solar ivory highlights)
@@ -1151,6 +1279,13 @@ export class PixelWorld {
             col = mix(col, fireHot * (1.08 + uSunBeat * 0.42), flameZone * smoothstep(0.18, 0.72, tone));
             float eyeRegion = smoothstep(0.57, 0.63, uv.y) * smoothstep(0.68, 0.63, uv.y) * smoothstep(0.75, 0.95, lum);
             col += uSunCore * eyeRegion * (0.35 + uSunBeat * 0.45);
+          } else if (uVisualMode == 8) {
+            // Starburster fever-dream Romance neon-rose & acid-lime chromatic double-exposure shimmer on beat!
+            float splitAmt = (0.0022 + uSunBeat * 0.0055);
+            float lumRShift = dot(texture2D(uMap, clamp(uv + vec2(splitAmt, 0.0), 0.0, 1.0)).rgb, vec3(0.299, 0.587, 0.114));
+            float lumLShift = dot(texture2D(uMap, clamp(uv - vec2(splitAmt, 0.0), 0.0, 1.0)).rgb, vec3(0.299, 0.587, 0.114));
+            col += vec3(1.0, 0.28, 0.54) * max(0.0, lumRShift - lum) * (0.85 + uSunBeat * 1.15);
+            col += vec3(0.54, 0.98, 0.36) * max(0.0, lumLShift - lum) * (0.65 + uSunBeat * 0.95);
           }
 
           // Luminous backlit golden sunset rim-light hugging the outer silhouette!
@@ -1669,15 +1804,18 @@ export class PixelWorld {
     const lampTex = makeSoftGlowTex()
 
     const configs = [
-      { id: 'poster-kendrick',      side: 'left',  row: 'top',    imgSrc: signImgLeftSrc },
-      { id: 'poster-portishead',    side: 'left',  row: 'bottom', imgSrc: portisheadImgSrc },
-      { id: 'poster-jcole',         side: 'right', row: 'top',    imgSrc: signImgRightSrc },
-      { id: 'poster-massiveattack', side: 'right', row: 'bottom', imgSrc: mezzanineImgSrc },
+      { id: 'poster-kendrick',       side: 'left',  row: 'top',    imgSrc: signImgLeftSrc },
+      { id: 'poster-nickwaterhouse', side: 'left',  row: 'middle', imgSrc: nickWaterhousePosterSrc },
+      { id: 'poster-portishead',     side: 'left',  row: 'bottom', imgSrc: portisheadImgSrc },
+      { id: 'poster-jcole',          side: 'right', row: 'top',    imgSrc: signImgRightSrc },
+      { id: 'poster-fontainesdc',    side: 'right', row: 'middle', imgSrc: fontainesDcPosterSrc },
+      { id: 'poster-massiveattack',  side: 'right', row: 'bottom', imgSrc: mezzanineImgSrc },
     ]
 
     configs.forEach(({ id, side, row, imgSrc }) => {
       const group = new THREE.Group()
-      group.position.set(0, row === 'top' ? 0.49 : 0.03, -2.05)
+      const initY = row === 'top' ? 0.62 : row === 'middle' ? 0.26 : -0.10
+      group.position.set(0, initY, -2.05)
       group.userData = { id, side, row, artAspect: 1, outW: 0.28, outH: 0.28 }
       this.scene.add(group)
       this.artFrames.push(group)
@@ -1846,22 +1984,22 @@ export class PixelWorld {
       this.curtainCapR.position.set(rodW / 2 + 0.006, curtainTopY + 0.004, 0.026)
     }
 
-    // Center each vertical gallery pair cleanly on the left & right studio walls!
-    // Left wall: Kendrick Lamar (top) + Portishead Dummy (bottom)
-    // Right wall: J. Cole (top) + Massive Attack Mezzanine (bottom)
+    // Symmetric 3x3 museum gallery columns on left & right studio walls!
+    // Left wall:  Kendrick Lamar (top) · Nick Waterhouse Never Twice (middle) · Portishead Dummy (bottom)
+    // Right wall: J. Cole (top)        · Fontaines D.C. Romance (middle)      · Massive Attack Mezzanine (bottom)
     const maxFrameW = Math.max(0.14, wallWidth * 0.64)
-    const maxFrameH = 0.34
+    const maxFrameH = 0.26
     this.artFrames.forEach((group) => {
       const { side, row, artAspect, imgPlane, matBoard, innerBevel, outerFrame, shadow, wallWash, lightBar } =
         group.userData
       const wallCenterX = side === 'left' ? -(this.winHalfW + wallWidth / 2) : this.winHalfW + wallWidth / 2
-      const frameY = row === 'top' ? 0.49 : 0.03
+      const frameY = row === 'top' ? 0.62 : row === 'middle' ? 0.26 : -0.10
       group.position.set(wallCenterX, frameY, -2.05)
 
-      let artW = maxFrameW - 0.05
+      let artW = Math.min(maxFrameW, 0.27) - 0.05
       let artH = artW / Math.max(0.4, artAspect)
-      if (artH > maxFrameH - 0.05) {
-        artH = maxFrameH - 0.05
+      if (artH > maxFrameH - 0.045) {
+        artH = maxFrameH - 0.045
         artW = artH * artAspect
       }
 
@@ -2307,8 +2445,9 @@ export class PixelWorld {
       this._fxWeights.massiveattack,
       this._fxWeights.kendrick,
       this._fxWeights.jcole,
-      0.0
+      this._fxWeights.nickwaterhouse
     )
+    vu.uFxStarburster.value = this._fxWeights.fontainesdc
 
     // Smoothly open matte-black window curtains as user scrolls down (or wide open in Scene Mode / Nuke Easter egg!)
     const openForced = this.curtainsForcedOpen || this.sceneViewOpen
@@ -2505,6 +2644,30 @@ export class PixelWorld {
           tiltZ = Math.sin(t * 0.85) * 0.012
           scalePulse = 1.0 + this.sunBeat * 0.014
           fade = Math.min(1, vt / 1.0)
+        } else if (this.jukeboxVisualKey === 'nickwaterhouse') {
+          // Wall Poster: Nick Waterhouse — Thought & Act — Gliding in from left into the golden sunset groove strumming his archtop!
+          const enterDur = 12.0
+          const rawP = Math.min(1.0, (vt + 1.0) / enterDur)
+          const easeP = 1.0 - Math.pow(1.0 - rawP, 2.2)
+          const xStart = -0.34
+          const xSettle = -0.02
+          curX = xStart + (xSettle - xStart) * easeP + Math.sin(t * 0.72) * 0.016
+          curY = SILL_Y + 0.42 + Math.sin(t * 1.6) * 0.009 + this.sunBeat * 0.008
+          tiltZ = Math.sin(t * 1.6 + 0.5) * 0.015
+          scalePulse = 1.0 + this.sunBeat * 0.018
+          fade = Math.min(1, vt / 1.05)
+        } else if (this.jukeboxVisualKey === 'fontainesdc') {
+          // Wall Poster: Fontaines D.C. — Starburster — Five-member fever-dream band rising boldly across the exploding supernova sun!
+          const riseDur = 10.0
+          const rawP = Math.min(1.0, (vt + 0.9) / riseDur)
+          const easeP = 1.0 - Math.pow(1.0 - rawP, 2.4)
+          const yStart = SILL_Y + 0.08
+          const ySettle = SILL_Y + 0.34
+          curY = yStart + (ySettle - yStart) * easeP + this.sunBeat * 0.016 + Math.sin(t * 1.2) * 0.006
+          curX = Math.sin(t * 0.65) * 0.014
+          tiltZ = Math.sin(t * 1.1) * 0.010 * (0.5 + this.sunBeat)
+          scalePulse = 1.0 + this.sunBeat * 0.036
+          fade = Math.min(1, vt / 0.85)
         }
 
         if (spec) {

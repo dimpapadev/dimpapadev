@@ -6,11 +6,13 @@
 //       [1/3] Mac Miller — Diablo                        (80 BPM · Balloonerism)
 //       [2/3] Solti ft. Taf Lathos & Asarkos — Me Lene Zoi (88 BPM · Taf Lathos & Dog)
 //       [3/3] Active Member — Άστεγη Μπαλάντα            (78 BPM · Active Member)
-//   • Clicking any of the 4 framed wall posters launches its dedicated record:
-//       • Portishead    — Mysterons (Roseland NYC)       (84 BPM)
-//       • Massive Attack — Live With Me                  (91 BPM)
-//       • Kendrick Lamar — HUMBLE.                       (75 BPM half-time)
-//       • J. Cole       — cLOUDs                         (85 BPM)
+//   • Clicking any of the 6 framed wall posters launches its dedicated record:
+//       • Portishead      — Mysterons (Roseland NYC)     (84 BPM)
+//       • Nick Waterhouse — Thought & Act                (96 BPM)
+//       • Fontaines D.C.  — Starburster                  (100 BPM)
+//       • Massive Attack  — Live With Me                 (91 BPM)
+//       • Kendrick Lamar  — HUMBLE.                      (75 BPM half-time)
+//       • J. Cole         — cLOUDs                       (85 BPM)
 //   • Plays at the user's HUD volume slider level (18% headphone-friendly default)
 //   • Automatically ducks/pauses on interactive studio SFX (Dre vinyl synth,
 //     MPC chops, fireplace stoke, Galvanize hover, Nuke sequence)
@@ -63,6 +65,18 @@ export const JUKEBOX_TRACKS = [
 ]
 
 export const POSTER_TRACKS = {
+  'poster-nickwaterhouse': {
+    id: 'nickwaterhouse',
+    posterId: 'poster-nickwaterhouse',
+    visualKey: 'nickwaterhouse',
+    videoId: '5uUZyRTKP6Y',
+    bpm: 96,
+    title: 'Nick Waterhouse — Thought & Act',
+    shortLabel: 'NICK WATERHOUSE',
+    vibe: '96 BPM · Thought & Act',
+    isJukebox: false,
+    isPoster: true,
+  },
   'poster-portishead': {
     id: 'portishead',
     posterId: 'poster-portishead',
@@ -72,6 +86,18 @@ export const POSTER_TRACKS = {
     title: 'Portishead — Mysterons (Roseland NYC)',
     shortLabel: 'PORTISHEAD',
     vibe: '84 BPM · Mysterons',
+    isJukebox: false,
+    isPoster: true,
+  },
+  'poster-fontainesdc': {
+    id: 'fontainesdc',
+    posterId: 'poster-fontainesdc',
+    visualKey: 'fontainesdc',
+    videoId: 'KHocVRUlvkk',
+    bpm: 100,
+    title: 'Fontaines D.C. — Starburster',
+    shortLabel: 'FONTAINES D.C.',
+    vibe: '100 BPM · Starburster',
     isJukebox: false,
     isPoster: true,
   },
