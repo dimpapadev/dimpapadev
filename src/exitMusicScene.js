@@ -18,25 +18,31 @@ import heartMaskSrc from './assets/exit-heart-mask.webp'
 //   • Soft starlight ember motes rising slowly from the heart's crown into the sky
 // ============================================================================
 
+// Exact official synced timestamps for Radiohead — "Exit Music (For a Film)" (OK Computer / YouTube eVUHlIato6o)
+//   0:00–0:23.5: Quiet acoustic intro (sun cracks & splits open -> heart arrives right on "WAKE FROM YOUR SLEEP"!)
+//   1:26.5:      Mellotron choir enters ("BREATHE, KEEP BREATHING")
+//   2:50.0:      Exact drum & fuzz-bass liftoff ("AND YOU CAN LAUGH")
+//   3:52.0:      Drums drop out into quiet whispered outro
 const EXIT_LYRICS_TIMELINE = [
-  { start: 0.0,   end: 7.8,   text: 'EXIT MUSIC (FOR A FILM)' },
-  { start: 7.8,   end: 15.0,  text: 'WAKE FROM YOUR SLEEP' },
-  { start: 15.0,  end: 22.8,  text: 'THE DRYING OF YOUR TEARS' },
-  { start: 22.8,  end: 39.2,  text: 'TODAY WE ESCAPE' },
-  { start: 39.2,  end: 46.8,  text: 'PACK AND GET DRESSED' },
-  { start: 46.8,  end: 54.8,  text: 'BEFORE YOUR FATHER HEARS US' },
-  { start: 54.8,  end: 69.5,  text: 'BEFORE ALL HELL BREAKS LOOSE' },
-  { start: 69.5,  end: 78.0,  text: 'BREATHE KEEP BREATHING' },
-  { start: 78.0,  end: 86.8,  text: "DON'T LOSE YOUR NERVE" },
-  { start: 86.8,  end: 94.8,  text: 'BREATHE KEEP BREATHING' },
-  { start: 94.8,  end: 104.5, text: "I CAN'T DO THIS ALONE" },
-  { start: 104.5, end: 112.8, text: 'SING US A SONG' },
-  { start: 112.8, end: 120.8, text: 'A SONG TO KEEP US WARM' },
-  { start: 120.8, end: 137.5, text: "THERE'S SUCH A CHILL" },
-  { start: 137.5, end: 146.8, text: 'YOU CAN LAUGH A SPINELESS LAUGH' },
-  { start: 146.8, end: 164.0, text: 'WE HOPE YOUR RULES AND WISDOM CHOKE YOU' },
-  { start: 164.0, end: 182.0, text: 'NOW WE ARE ONE IN EVERLASTING PEACE' },
-  { start: 182.0, end: 265.0, text: 'WE HOPE THAT YOU CHOKE' },
+  { start: 0.0,   end: 23.5,  text: 'EXIT MUSIC (FOR A FILM)' },
+  { start: 23.5,  end: 31.4,  text: 'WAKE FROM YOUR SLEEP' },
+  { start: 31.4,  end: 39.4,  text: 'THE DRYING OF YOUR TEARS' },
+  { start: 39.4,  end: 55.2,  text: 'TODAY WE ESCAPE' },
+  { start: 55.2,  end: 62.8,  text: 'PACK AND GET DRESSED' },
+  { start: 62.8,  end: 69.7,  text: 'BEFORE YOUR FATHER HEARS US' },
+  { start: 69.7,  end: 86.5,  text: 'BEFORE ALL HELL BREAKS LOOSE' },
+  { start: 86.5,  end: 96.4,  text: 'BREATHE, KEEP BREATHING' },
+  { start: 96.4,  end: 110.2, text: "DON'T LOSE YOUR NERVE" },
+  { start: 110.2, end: 120.1, text: 'BREATHE, KEEP BREATHING' },
+  { start: 120.1, end: 137.8, text: "I CAN'T DO THIS ALONE" },
+  { start: 137.8, end: 145.6, text: 'SING US A SONG' },
+  { start: 145.6, end: 154.0, text: 'A SONG TO KEEP US WARM' },
+  { start: 154.0, end: 169.7, text: "THERE'S SUCH A CHILL" },
+  { start: 169.7, end: 177.6, text: 'AND YOU CAN LAUGH' },
+  { start: 177.6, end: 185.5, text: 'A SPINELESS LAUGH' },
+  { start: 185.5, end: 201.3, text: 'WE HOPE YOUR RULES AND WISDOM CHOKE YOU' },
+  { start: 201.3, end: 216.8, text: 'NOW WE ARE ONE IN EVERLASTING PEACE' },
+  { start: 216.8, end: 270.0, text: 'WE HOPE THAT YOU CHOKE' },
 ]
 
 // Rich, slow-cycling jewel-toned studio twilight palette (no harsh disco flashes!)
@@ -196,35 +202,39 @@ export class ExitMusicScene {
     const h = this.height
     ctx.clearRect(0, 0, w, h)
 
-    // Smooth, unhurried lyric cross-fade synced live to the song's exact timestamp
-    const effectiveSec = Math.max(songSec, this.seqElapsed * 0.96)
-    const nextLine = this._getCurrentLyric(songSec > 0.1 ? songSec : this.seqElapsed)
+    // Strictly locked to real YouTube songSec (never races ahead while YouTube buffers!)
+    const tSong = Math.max(0, songSec)
+    const nextLine = this._getCurrentLyric(tSong)
     if (nextLine !== this.curText) {
       this.prevText = this.curText
       this.curText = nextLine
       this.textBlend = 0
     }
     if (this.textBlend < 1) {
-      this.textBlend = Math.min(1, this.textBlend + dt * 0.72)
+      this.textBlend = Math.min(1, this.textBlend + dt * 0.85)
     }
 
-    // 4-Act dramatic progression (quiet acoustic -> Mellotron choir -> 2:46 climax -> 3:52 quiet outro)
-    const outroCalm = 1 - Math.max(0, Math.min(1, (effectiveSec - 232) / 14))
-    const choir = Math.max(0, Math.min(1, (effectiveSec - 62) / 55)) * (0.22 + 0.78 * outroCalm)
-    const climax = Math.max(0, Math.min(1, (effectiveSec - 164) / 6)) * outroCalm
+    // 4-Act dramatic progression locked to exact real track cues:
+    //   0:00–1:26.5: Quiet acoustic intro & verses
+    //   1:26.5–2:49.8: Mellotron choir build
+    //   2:50.0–3:51.5: Exact drum & fuzz-bass liftoff crescendo!
+    //   3:51.5–4:24: Quiet whispered outro
+    const outroCalm = 1 - Math.max(0, Math.min(1, (tSong - 231.5) / 11))
+    const choir = Math.max(0, Math.min(1, (tSong - 86.0) / 68.0)) * (0.20 + 0.80 * outroCalm)
+    const climax = Math.max(0, Math.min(1, (tSong - 169.8) / 2.2)) * outroCalm
 
-    // Synchronized Sun-Crack (0..2.3s) -> Sun-Split & Heart Emergence (2.35..7.4s) -> Centerpiece (7.4s+)
-    // Smooth S-curve lift keeps the heart nestled lower right between the splitting sun halves before floating up!
-    const crackP = Math.max(0, Math.min(1, (this.seqElapsed - 0.15) / 2.15))
-    const emergeRaw = Math.max(0, Math.min(1, (this.seqElapsed - 2.35) / 5.05))
+    // Synchronized Sun-Crack (0:03.0..0:11.5) -> Sun-Split & Heart Emergence (0:11.5..0:23.5)
+    // Heart finishes rising into center stage right as Thom sings "WAKE FROM YOUR SLEEP" at 0:23.5!
+    const crackP = Math.max(0, Math.min(1, (tSong - 3.0) / 8.5))
+    const emergeRaw = Math.max(0, Math.min(1, (tSong - 11.5) / 12.0))
     const emergeEase = emergeRaw * emergeRaw * (3 - 2 * emergeRaw)
     const heartAlpha = Math.max(0, Math.min(1, emergeRaw / 0.22))
     const detailAlpha = Math.max(0, Math.min(1, (emergeRaw - 0.36) / 0.58))
-    const lyricReveal = Math.max(0, Math.min(1, (this.seqElapsed - 0.25) / 1.8))
+    const lyricReveal = Math.max(0, Math.min(1, (tSong - 0.6) / 2.4))
 
-    // Silky, weighted human heartbeat (~56 BPM lub-dub — deep & hypnotic!)
-    const heartBpm = 56 + choir * 4 + climax * 10
-    const beatFrac = ((songSec > 0.1 ? songSec : this.seqElapsed) * heartBpm / 60) % 1
+    // Silky, weighted human heartbeat (~56 BPM lub-dub -> intensifies cleanly on 2:50 liftoff!)
+    const heartBpm = 56 + choir * 4 + climax * 12
+    const beatFrac = ((tSong > 0.05 ? tSong : this.elapsed) * heartBpm / 60) % 1
     const lub = Math.exp(-Math.pow((beatFrac - 0.10) / 0.095, 2))
     const dub = Math.exp(-Math.pow((beatFrac - 0.30) / 0.085, 2)) * 0.58
     const cardiac = Math.min(1.15, lub + dub + beatEnergy * 0.16)

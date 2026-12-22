@@ -591,10 +591,11 @@ export class PixelWorld {
             col += mix(uSunCore, uBeatColor, 0.48) * rayPattern * rayAtten * (0.09 + uSunBeat * 0.24);
 
             // Warm solar atmospheric glow (breathes & shifts gently across palette-connected harmonics on each beat!)
-            // Smoothly dims & shifts crimson-silver as the sun cracks & splits apart during Exit Music (For a Film)!
+            // Smoothly cracks (3.0s..11.5s) & splits apart (11.5s..23.5s) in exact sync with Exit Music's acoustic intro
+            // so the heart rises into center stage right on "WAKE FROM YOUR SLEEP" (0:23.5)!
             float emActiveSun = smoothstep(0.01, 0.25, uFxExitMusic);
-            float emCrackP = smoothstep(0.15, 2.30, uExitTime) * emActiveSun;
-            float emSplitRaw = smoothstep(2.20, 6.60, uExitTime) * emActiveSun;
+            float emCrackP = smoothstep(3.0, 11.5, uExitTime) * emActiveSun;
+            float emSplitRaw = smoothstep(11.5, 23.5, uExitTime) * emActiveSun;
             float emSplitP = emSplitRaw * emSplitRaw * (3.0 - 2.0 * emSplitRaw);
 
             float beatHalo = 1.0 + uSunBeat * 0.62;
@@ -3008,31 +3009,29 @@ export class PixelWorld {
     vu.uFxStarburster.value = this._fxWeights.fontainesdc
     vu.uFxRadiohead.value = this._fxWeights.radiohead
     vu.uFxExitMusic.value = this._fxWeights.exitmusic
-    // Progressive sun-crack/split timer & 4-Act musical ocean/cinema envelope driven by Exit Music playback!
-    //   0:00–0:18 (Act I):   Glassy nocturnal swells (wave ~0.18)
-    //   0:18–1:05 (Verse):   Gentle building swells (wave 0.18 -> 0.42)
-    //   1:05–2:44 (Act II):  Mellotron choir storm build (choir 0 -> 1, wave 0.42 -> 0.72)
-    //   2:44–3:52 (Act III): 2:46 fuzz-bass/drum explosion — towering storm waves & lightning! (climax 0 -> 1, wave -> 1.0)
-    //   3:52–4:24 (Act IV):  Quiet whispered outro — storm exhales back to breathless midnight water!
+    // Progressive sun-crack/split timer & 4-Act ocean/cinema envelope STRICTLY locked to YouTube's real playback time!
+    //   0:00–0:23.5 (Intro):   Sun cracks (3–11.5s) & splits (11.5–23.5s) -> Heart arrives right on "Wake from your sleep"!
+    //   0:39–1:26.5 (Verse):   Calm midnight sea gradually deepens (wave 0.16 -> 0.38)
+    //   1:26.5–2:49.8 (Act II): Mellotron choir enters at 1:26.5 -> rolling swells & mist build (wave 0.38 -> 0.68)
+    //   2:50.0–3:51.5 (Act III): EXACT 2:50 drum & fuzz-bass liftoff -> storm waves, whitecaps & lightning erupt (wave -> 1.0)!
+    //   3:51.5–4:24 (Act IV):  Drums drop out -> storm exhales cleanly back to breathless midnight water!
     if (this.jukeboxEffectKey === 'exitmusic' && !this.curtainsForcedOpen) {
-      this.exitSeqElapsed += dt
+      this.exitSeqElapsed = this.exitMusicTime
     } else if (this._fxWeights.exitmusic < 0.01) {
       this.exitSeqElapsed = 0
     }
-    vu.uExitTime.value = this.exitSeqElapsed
-    const emSec = this.jukeboxEffectKey === 'exitmusic'
-      ? Math.max(this.exitMusicTime, this.exitSeqElapsed * 0.96)
-      : 0
-    const outroCalm = 1.0 - Math.max(0, Math.min(1, (emSec - 232) / 14))
-    const verseBuild = Math.max(0, Math.min(1, (emSec - 14) / 50))
-    const choirTarget = Math.max(0, Math.min(1, (emSec - 62) / 55)) * (0.22 + 0.78 * outroCalm)
-    const climaxTarget = Math.max(0, Math.min(1, (emSec - 164) / 6)) * outroCalm
+    const emSec = this.jukeboxEffectKey === 'exitmusic' ? this.exitMusicTime : 0
+    vu.uExitTime.value = emSec
+    const outroCalm = 1.0 - Math.max(0, Math.min(1, (emSec - 231.5) / 11.0))
+    const verseBuild = Math.max(0, Math.min(1, (emSec - 38.0) / 48.0))
+    const choirTarget = Math.max(0, Math.min(1, (emSec - 86.0) / 68.0)) * (0.20 + 0.80 * outroCalm)
+    const climaxTarget = Math.max(0, Math.min(1, (emSec - 169.8) / 2.2)) * outroCalm
     const waveTarget = this.jukeboxEffectKey === 'exitmusic'
-      ? Math.min(1, (0.18 + verseBuild * 0.24 + choirTarget * 0.30 + climaxTarget * 0.34) * (0.22 + 0.78 * outroCalm))
+      ? Math.min(1, (0.16 + verseBuild * 0.22 + choirTarget * 0.30 + climaxTarget * 0.38) * (0.20 + 0.80 * outroCalm))
       : 0
-    vu.uExitChoir.value += (choirTarget - vu.uExitChoir.value) * Math.min(1, dt * 1.2)
-    vu.uExitClimax.value += (climaxTarget - vu.uExitClimax.value) * Math.min(1, dt * 1.8)
-    vu.uExitWave.value += (waveTarget - vu.uExitWave.value) * Math.min(1, dt * 1.35)
+    vu.uExitChoir.value += (choirTarget - vu.uExitChoir.value) * Math.min(1, dt * 1.4)
+    vu.uExitClimax.value += (climaxTarget - vu.uExitClimax.value) * Math.min(1, dt * 3.8)
+    vu.uExitWave.value += (waveTarget - vu.uExitWave.value) * Math.min(1, dt * 1.8)
 
     // Update Radiohead Modified Bear Ferryman sailing & riding the growing 4-act Aegean Sea swells!
     if (this.ferrymanMesh && this.ferrymanMat) {

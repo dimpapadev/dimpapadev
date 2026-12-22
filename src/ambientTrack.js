@@ -403,11 +403,11 @@ export class AmbientTrack {
     return RADIOHEAD_TRACKS.length
   }
 
-  // Smooth real-time playback timestamp (seconds) synced to YouTube player for live sky lyrics & 3-act choreography
+  // Smooth real-time playback timestamp (seconds) strictly locked to YouTube player for exact lyric & 2:50 liftoff sync
   getPlaybackTimeSec() {
     const nowMs = performance.now()
     if (this.playing && this.player) {
-      if (nowMs - this._lastYtPollMs > 180) {
+      if (nowMs - this._lastYtPollMs > 90) {
         try {
           const polled = this.player.getCurrentTime()
           if (typeof polled === 'number' && !Number.isNaN(polled)) {
@@ -418,6 +418,11 @@ export class AmbientTrack {
         } catch {}
       }
       return this._lastYtTime + (nowMs - this._lastYtPollMs) / 1000
+    }
+    // While YouTube player is ready & buffering a newly loaded video (or paused), hold cleanly at last real YT time
+    // instead of rushing ahead of the audio! Only fall back to local timer if YouTube iframe API never became ready (offline).
+    if (this.ready && this.player) {
+      return Math.max(0, this._lastYtTime)
     }
     return Math.max(0, (nowMs - this._localFallbackStartMs) / 1000)
   }
