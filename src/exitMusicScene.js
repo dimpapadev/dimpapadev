@@ -233,10 +233,10 @@ export class ExitMusicScene {
     const rgbStr = `${heartRgb[0]}, ${heartRgb[1]}, ${heartRgb[2]}`
 
     const cx = w * 0.5
-    // Heart originates deeper INSIDE the cracking sun (y = h * 0.72) so it opens right between the split halves,
-    // then glides smoothly upward to claim center stage (h * 0.45)!
+    // Heart originates inside the cracking sun (y = h * 0.72) and settles lower (h * 0.51)
+    // so it blends gracefully into the twilight sky with room above for clouds, stars & flowing lyrics!
     const sunCy = h * 0.72
-    const targetCy = h * 0.45 + Math.sin(this.elapsed * 0.48) * 5 * emergeEase
+    const targetCy = h * 0.51 + Math.sin(this.elapsed * 0.48) * 4 * emergeEase
     const cy = lerp(sunCy, targetCy, emergeEase)
 
     ctx.save()
@@ -319,8 +319,8 @@ export class ExitMusicScene {
     // 2. FINE CELESTIAL ASTROLABE RINGS & DELICATE HORIZON ECG HEARTBEAT LINE
     //    Bloom open smoothly as the heart emerges from inside the split sun!
     // =========================================================================
-    const emergeScale = lerp(0.26, 1.0, emergeEase)
-    const heartBaseH = Math.min(h * 0.48, w * 0.31) * emergeScale
+    const emergeScale = lerp(0.28, 1.0, emergeEase)
+    const heartBaseH = Math.min(h * 0.36, w * 0.235) * emergeScale
     const heartAspect = 250 / 420
     const scaleX = 1.0 + cardiac * (0.048 + climax * 0.036) + choir * 0.03
     const scaleY = 1.0 + cardiac * (0.060 + climax * 0.044) + choir * 0.03
@@ -431,27 +431,27 @@ export class ExitMusicScene {
     // =========================================================================
     if (heartAlpha > 0.01) {
       if (this.heartMaskImg.complete && this.heartMaskImg.naturalWidth) {
-        // Punch crisp lyric occlusion behind the heart silhouette ("WAKE [HEART] SLEEP")
+        // Softly part the sky lyrics behind the heart silhouette while letting twilight sky breathe through
         ctx.save()
-        ctx.globalAlpha = this.opacity * heartAlpha
+        ctx.globalAlpha = this.opacity * heartAlpha * 0.78
         ctx.globalCompositeOperation = 'destination-out'
-        ctx.drawImage(this.heartMaskImg, cx - drawW * 0.55, cy - drawH * 0.54, drawW * 1.10, drawH * 1.08)
+        ctx.drawImage(this.heartMaskImg, cx - drawW * 0.54, cy - drawH * 0.53, drawW * 1.08, drawH * 1.06)
         ctx.restore()
 
-        // Rich dark velvet interior core so the heart reads as one unified luminous sculpture
+        // Translucent dark velvet interior core so clouds & moonlight bleed subtly through the heart!
         ctx.save()
-        ctx.globalAlpha = this.opacity * heartAlpha * 0.88
-        ctx.drawImage(this.heartMaskImg, cx - drawW * 0.51, cy - drawH * 0.51, drawW * 1.02, drawH * 1.02)
+        ctx.globalAlpha = this.opacity * heartAlpha * 0.48
+        ctx.drawImage(this.heartMaskImg, cx - drawW * 0.50, cy - drawH * 0.50, drawW * 1.00, drawH * 1.00)
         ctx.restore()
       }
 
-      // Soft internal & external cardiac luminescence
+      // Soft atmospheric internal & external cardiac luminescence
       ctx.save()
-      ctx.globalAlpha = this.opacity * heartAlpha
-      const auraR = drawH * (0.72 + cardiac * 0.22)
+      ctx.globalAlpha = this.opacity * heartAlpha * 0.85
+      const auraR = drawH * (0.74 + cardiac * 0.20)
       const aura = ctx.createRadialGradient(cx, cy, drawH * 0.03, cx, cy, auraR)
-      aura.addColorStop(0, `rgba(${rgbStr}, ${(0.26 + cardiac * 0.24 + climax * 0.12).toFixed(3)})`)
-      aura.addColorStop(0.45, `rgba(${rgbStr}, ${(0.10 + cardiac * 0.09).toFixed(3)})`)
+      aura.addColorStop(0, `rgba(${rgbStr}, ${(0.22 + cardiac * 0.20 + climax * 0.12).toFixed(3)})`)
+      aura.addColorStop(0.45, `rgba(${rgbStr}, ${(0.08 + cardiac * 0.08).toFixed(3)})`)
       aura.addColorStop(1, 'rgba(0, 0, 0, 0)')
       ctx.fillStyle = aura
       ctx.beginPath()
@@ -461,7 +461,7 @@ export class ExitMusicScene {
 
       // Gentle rising arterial starlight embers floating slowly upward from the split sun & heart's crown
       ctx.save()
-      ctx.globalAlpha = this.opacity * heartAlpha
+      ctx.globalAlpha = this.opacity * heartAlpha * 0.88
       ctx.globalCompositeOperation = 'lighter'
       for (let i = 0; i < this.sparks.length; i++) {
         const sp = this.sparks[i]
@@ -469,10 +469,10 @@ export class ExitMusicScene {
         const sx = cx + sp.spreadX * Math.max(drawW, w * 0.12) * 0.95 + Math.sin(this.elapsed * sp.swayFreq + i * 2.1) * sp.swayAmp
         const sy = cy - drawH * 0.08 - p * h * 0.34
         const life = Math.sin(p * Math.PI)
-        const sa = life * (0.48 + cardiac * 0.35)
+        const sa = life * (0.44 + cardiac * 0.32)
         const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, sp.size * 4.5)
-        g.addColorStop(0, `rgba(255, 248, 244, ${(sa * 0.9).toFixed(3)})`)
-        g.addColorStop(0.38, `rgba(${rgbStr}, ${(sa * 0.65).toFixed(3)})`)
+        g.addColorStop(0, `rgba(255, 248, 244, ${(sa * 0.85).toFixed(3)})`)
+        g.addColorStop(0.38, `rgba(${rgbStr}, ${(sa * 0.60).toFixed(3)})`)
         g.addColorStop(1, 'rgba(0,0,0,0)')
         ctx.fillStyle = g
         ctx.beginPath()
@@ -481,7 +481,7 @@ export class ExitMusicScene {
       }
       ctx.restore()
 
-      // Expanding silky cardiac echo-wave + crisp multi-pass glowing anatomical heart linework
+      // Expanding silky cardiac echo-wave + translucent blended glowing anatomical heart linework
       const tintedHeart = this._getTintedHeart(heartRgb)
       if (tintedHeart) {
         if (beatFrac < 0.68 && detailAlpha > 0.1) {
@@ -490,20 +490,20 @@ export class ExitMusicScene {
           const echoW = drawW * echoScale
           const echoH = drawH * echoScale
           ctx.save()
-          ctx.globalAlpha = this.opacity * heartAlpha * detailAlpha * Math.pow(1 - echoP, 2.2) * (0.28 + climax * 0.24)
+          ctx.globalAlpha = this.opacity * heartAlpha * detailAlpha * Math.pow(1 - echoP, 2.2) * (0.24 + climax * 0.22)
           ctx.globalCompositeOperation = 'lighter'
           ctx.drawImage(tintedHeart, cx - echoW * 0.5, cy - echoH * 0.5, echoW, echoH)
           ctx.restore()
         }
 
         ctx.save()
-        ctx.globalAlpha = this.opacity * heartAlpha
-        ctx.shadowColor = `rgba(${rgbStr}, ${(0.68 + cardiac * 0.30).toFixed(2)})`
-        ctx.shadowBlur = 16 + cardiac * 16 + climax * 12
+        ctx.globalAlpha = this.opacity * heartAlpha * 0.78
+        ctx.shadowColor = `rgba(${rgbStr}, ${(0.62 + cardiac * 0.28).toFixed(2)})`
+        ctx.shadowBlur = 14 + cardiac * 14 + climax * 10
         ctx.drawImage(tintedHeart, cx - drawW * 0.5, cy - drawH * 0.5, drawW, drawH)
-        // Subtle bright arterial core highlight on lub peak
+        // Subtle luminous arterial blend highlight on lub peak
         ctx.globalCompositeOperation = 'lighter'
-        ctx.globalAlpha = this.opacity * heartAlpha * (0.26 + cardiac * 0.38)
+        ctx.globalAlpha = this.opacity * heartAlpha * (0.20 + cardiac * 0.28)
         ctx.drawImage(tintedHeart, cx - drawW * 0.5, cy - drawH * 0.5, drawW, drawH)
         ctx.restore()
       }

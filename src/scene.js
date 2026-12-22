@@ -15,6 +15,7 @@ import jcoleLedgeImgSrc from './assets/jcole-ledge.webp'
 import nickWaterhouseGuitarSrc from './assets/nick-waterhouse-guitar.webp'
 import fontainesDcBandSrc from './assets/fontaines-dc-band.webp'
 import thomYorkeImgSrc from './assets/thom-yorke-jigsaw.webp'
+import radioheadFerrymanSrc from './assets/radiohead-ferryman.webp'
 
 // ============================================================================
 // PixelWorld — Architectural 8-Bit × Photorealistic Aegean Home Studio
@@ -213,6 +214,8 @@ export class PixelWorld {
     this.jukeboxVisualStart = 0
     this.exitMusicTime = 0
     this.exitSeqElapsed = 0
+    this.ferrymanU = 0.28
+    this.ferrymanPitch = 0
     this._fxWeights = {
       macmiller: 0,
       taflathos: 0,
@@ -259,6 +262,7 @@ export class PixelWorld {
 
     this._buildAegeanVista()
     this._buildJukeboxWindowVisuals()
+    this._buildExitFerryman()
     this._buildWoodFloor()
     this._buildArchitecturalWalls()
     this._buildWindowCurtains()
@@ -319,6 +323,8 @@ export class PixelWorld {
     this.jukeboxVisualStart = this._elapsed
     if (this.jukeboxEffectKey === 'exitmusic') {
       this.exitSeqElapsed = 0
+      this.ferrymanU = 0.28
+      this.ferrymanPitch = 0
     }
     if (valid !== 'exitmusic') {
       this._applyJukeboxVisualSpec(valid)
@@ -1756,6 +1762,148 @@ export class PixelWorld {
   }
 
   // ==========================================================================
+  // 1C. RADIOHEAD MODIFIED BEAR FERRYMAN RIDING THE 4-ACT AEGEAN WAVES
+  //     Sails across the nocturnal sea strictly BEHIND the window mullions
+  //     and curtains (z = -3.32), pitching & heaving in lockstep with the
+  //     growing ocean swells, graded into moonlit slate-indigo with glowing
+  //     arterial crimson eyes & churning waterline sea-foam wake!
+  // ==========================================================================
+  _buildExitFerryman() {
+    const loader = new THREE.TextureLoader()
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uMap: { value: null },
+        uTexel: { value: new THREE.Vector2(1 / 540, 1 / 460) },
+        uTime: { value: 0 },
+        uOpacity: { value: 0 },
+        uWaveEnergy: { value: 0.2 },
+        uClimax: { value: 0 },
+        uSunBeat: { value: 0 },
+        uWinHalfW: { value: 0.92 },
+        uSillY: { value: SILL_Y },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec2 vWorldPos;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xy;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uMap;
+        uniform vec2 uTexel;
+        uniform float uTime;
+        uniform float uOpacity;
+        uniform float uWaveEnergy;
+        uniform float uClimax;
+        uniform float uSunBeat;
+        uniform float uWinHalfW;
+        uniform float uSillY;
+        varying vec2 vUv;
+        varying vec2 vWorldPos;
+
+        void main() {
+          // Clip smoothly inside the architectural window aperture & above the walnut sill
+          float edgeX = smoothstep(uWinHalfW + 0.01, uWinHalfW - 0.14, abs(vWorldPos.x));
+          float aboveSill = smoothstep(uSillY - 0.005, uSillY + 0.035, vWorldPos.y);
+          float winMask = edgeX * aboveSill;
+          if (winMask < 0.005 || uOpacity < 0.005) discard;
+
+          // Subtle scythe/oar sway in storm wind
+          vec2 uv = vUv;
+          float upperSway = smoothstep(0.32, 0.92, uv.y);
+          uv.x += sin(uTime * (1.8 + uWaveEnergy * 1.6) + uv.y * 3.0) * (0.004 + uClimax * 0.007) * upperSway;
+          uv = clamp(uv, 0.002, 0.998);
+
+          vec4 tex = texture2D(uMap, uv);
+          if (tex.a < 0.05) discard;
+
+          // Dynamic waterline lap along the bottom of the boat hull so it sits PHYSICALLY IN the waves!
+          float waterLap = 0.065 + uWaveEnergy * 0.055 + sin(uv.x * 13.0 - uTime * (2.6 + uWaveEnergy * 2.4)) * (0.016 + uWaveEnergy * 0.018);
+          float aboveWater = smoothstep(waterLap - 0.035, waterLap + 0.055, uv.y);
+          if (aboveWater < 0.01) discard;
+
+          vec3 col = tex.rgb;
+          float isRedEye = smoothstep(0.45, 0.72, col.r) * smoothstep(0.35, 0.14, col.g) * smoothstep(0.35, 0.14, col.b) * smoothstep(0.42, 0.55, uv.y);
+          float isBoatBlue = smoothstep(0.48, 0.72, col.b) * smoothstep(0.30, 0.10, col.r) * smoothstep(0.36, 0.18, uv.y);
+          float isWhiteInk = smoothstep(0.70, 0.92, min(col.r, min(col.g, col.b)));
+
+          // Grade bright flat graphic into cohesive 35mm moonlit nocturnal Aegean cinema palette!
+          vec3 moonBoat = vec3(0.11, 0.24, 0.36) + vec3(0.08, 0.15, 0.22) * smoothstep(0.10, 0.24, uv.y);
+          vec3 moonWhite = vec3(0.76, 0.84, 0.93);
+          vec3 velvetCloak = vec3(0.025, 0.034, 0.062);
+
+          vec3 graded = mix(velvetCloak, col * 0.55, smoothstep(0.06, 0.35, dot(col, vec3(0.333))));
+          graded = mix(graded, moonBoat, isBoatBlue * 0.92);
+          graded = mix(graded, moonWhite, isWhiteInk * 0.88);
+
+          // Living glowing arterial crimson eyes synced to the beating heart & 60 BPM pulse!
+          vec3 eyeGlow = vec3(0.96, 0.18, 0.22) * (1.05 + uSunBeat * 0.55 + uClimax * 0.45);
+          graded = mix(graded, eyeGlow, isRedEye);
+
+          // Soft moonlit silver rim-light along the top edges of ears, scythe & bow
+          float aUp = texture2D(uMap, clamp(uv + vec2(0.0, uTexel.y * 3.0), 0.0, 1.0)).a;
+          float rimTop = clamp(tex.a - aUp, 0.0, 1.0);
+          graded += vec3(0.72, 0.86, 0.98) * rimTop * (0.48 + uSunBeat * 0.26 + uClimax * 0.28);
+
+          // Subtle crimson heart-light reflection grazing the scythe blade & upper hull
+          graded += vec3(0.85, 0.26, 0.32) * (isWhiteInk * 0.14 + isBoatBlue * 0.10) * (0.45 + uSunBeat * 0.45);
+
+          // Churning white sea-foam wake & dark water contact blend right at the moving waterline!
+          float foamBand = exp(-pow((uv.y - (waterLap + 0.022)) / (0.024 + uWaveEnergy * 0.018), 2.0));
+          float foamWave = 0.5 + 0.5 * sin(uv.x * 26.0 - uTime * (3.8 + uClimax * 3.0));
+          vec3 foamCol = mix(vec3(0.68, 0.82, 0.96), vec3(0.96, 0.98, 1.0), foamWave);
+          graded = mix(graded, foamCol, foamBand * (0.28 + uWaveEnergy * 0.48 + uClimax * 0.24) * smoothstep(0.02, 0.14, uv.x) * smoothstep(0.98, 0.86, uv.x));
+
+          // Blend softly into dark wet water shadow just below the foam line
+          graded = mix(vec3(0.018, 0.036, 0.075), graded, smoothstep(waterLap - 0.01, waterLap + 0.08, uv.y));
+
+          float outA = tex.a * aboveWater * winMask * uOpacity * 0.92;
+          gl_FragColor = vec4(graded, outA);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+    })
+
+    loader.load(radioheadFerrymanSrc, (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace
+      tex.minFilter = THREE.LinearMipmapLinearFilter
+      tex.magFilter = THREE.LinearFilter
+      tex.anisotropy = 4
+      mat.uniforms.uMap.value = tex
+      if (tex.image?.width && tex.image?.height) {
+        mat.uniforms.uTexel.value.set(1 / tex.image.width, 1 / tex.image.height)
+      }
+    })
+
+    this.ferrymanMat = mat
+    this.ferrymanMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat)
+    this.ferrymanMesh.position.set(0, SILL_Y + 0.18, -3.32)
+    this.ferrymanMesh.visible = false
+    this.scene.add(this.ferrymanMesh)
+  }
+
+  // Exact JS twin of vistaMat's mid-sea Gerstner wave crest (layerT = 0.50) so the Ferryman rides the live waves 1:1!
+  _evalExitWaveUvY(uX, t, waveEnergy, climax, sunBeat, vistaAspect) {
+    const horizon = 0.21
+    const layerT = 0.50
+    const baseY = horizon * (0.86 - layerT * 0.68) // ~0.1092
+    const swellSpeed = 0.78 + waveEnergy * 1.45 + climax * 1.15
+    const swellAmp = 0.008 + waveEnergy * 0.026 + climax * (0.024 + sunBeat * 0.012)
+    const depthAmp = swellAmp * (0.42 + layerT * 1.15)
+    const freq = 5.2 - layerT * 1.85
+    const ph = t * swellSpeed * (0.65 + layerT * 0.55) + 2.0 * 2.17
+    const s1 = Math.sin(uX * freq * vistaAspect + ph + Math.sin(uX * 3.1 - t * 0.45 + 2.0) * 0.65)
+    const s2 = Math.sin(uX * (freq * 1.85) * vistaAspect - ph * 1.28 + 2.8) * (0.35 + waveEnergy * 0.25)
+    const sharpPeak = Math.pow(Math.max(0, Math.min(1, 0.5 + 0.5 * s1)), 1.45 + waveEnergy * 0.85) * 2.0 - 1.0
+    return baseY + (sharpPeak * 0.72 + s2 * 0.28) * depthAmp
+  }
+
+  // ==========================================================================
   // 2. CLEAN WARM HARDWOOD STUDIO FLOOR (with Sunset Window Light Pool)
   // ==========================================================================
   _buildWoodFloor() {
@@ -2885,6 +3033,52 @@ export class PixelWorld {
     vu.uExitChoir.value += (choirTarget - vu.uExitChoir.value) * Math.min(1, dt * 1.2)
     vu.uExitClimax.value += (climaxTarget - vu.uExitClimax.value) * Math.min(1, dt * 1.8)
     vu.uExitWave.value += (waveTarget - vu.uExitWave.value) * Math.min(1, dt * 1.35)
+
+    // Update Radiohead Modified Bear Ferryman sailing & riding the growing 4-act Aegean Sea swells!
+    if (this.ferrymanMesh && this.ferrymanMat) {
+      const fAlpha = this.curtainsForcedOpen ? 0 : this._fxWeights.exitmusic
+      const showFerry = fAlpha > 0.01 && Boolean(this.ferrymanMat.uniforms.uMap.value)
+      this.ferrymanMesh.visible = showFerry
+      if (showFerry) {
+        const waveE = vu.uExitWave.value
+        const climE = vu.uExitClimax.value
+        const winH = WIN_TOP_Y - SILL_Y
+        const winW = this.winHalfW * 2
+        const vistaAspect = winW / winH
+
+        // Unhurried haunting drift from left bay across the dark Aegean waves (accelerates slightly in storm!)
+        this.ferrymanU += dt * (0.016 + waveE * 0.014 + climE * 0.018)
+        if (this.ferrymanU > 1.08) this.ferrymanU = -0.08
+
+        const uX = this.ferrymanU
+        const eps = 0.018
+        const wyC = this._evalExitWaveUvY(uX, t, waveE, climE, this.sunBeat, vistaAspect)
+        const wyL = this._evalExitWaveUvY(uX - eps, t, waveE, climE, this.sunBeat, vistaAspect)
+        const wyR = this._evalExitWaveUvY(uX + eps, t, waveE, climE, this.sunBeat, vistaAspect)
+
+        // Coupled wave heave + buoyant bow pitch locked to real wave slope!
+        const slopeWorld = ((wyR - wyL) * winH) / (2 * eps * winW)
+        const targetPitch = Math.max(-0.34, Math.min(0.34, Math.atan(slopeWorld) * (1.15 + waveE * 0.45 + climE * 0.35)))
+        this.ferrymanPitch += (targetPitch - this.ferrymanPitch) * Math.min(1, dt * 5.2)
+
+        const boatH = Math.min(0.24, winW * 0.118)
+        const boatW = boatH * (540 / 460)
+        const worldX = -this.winHalfW + uX * winW
+        const worldY = SILL_Y + wyC * winH + boatH * 0.36
+
+        this.ferrymanMesh.scale.set(boatW, boatH, 1)
+        this.ferrymanMesh.position.set(worldX, worldY, -3.32)
+        this.ferrymanMesh.rotation.z = this.ferrymanPitch
+
+        const fu = this.ferrymanMat.uniforms
+        fu.uTime.value = t
+        fu.uOpacity.value = fAlpha * Math.min(1, this.exitSeqElapsed / 1.4)
+        fu.uWaveEnergy.value = waveE
+        fu.uClimax.value = climE
+        fu.uSunBeat.value = this.sunBeat
+        fu.uWinHalfW.value = this.winHalfW
+      }
+    }
 
     // Smoothly open matte-black window curtains as user scrolls down (or wide open in Scene Mode / Nuke Easter egg!)
     const openForced = this.curtainsForcedOpen || this.sceneViewOpen
