@@ -3,6 +3,7 @@ import { PixelWorld } from './scene.js'
 import { ForegroundStage } from './stage3d.js'
 import { RetroAudio } from './audio.js'
 import { AmbientTrack, POSTER_TRACKS } from './ambientTrack.js'
+import { ExitMusicScene } from './exitMusicScene.js'
 import {
   RADAR_ATTRIBUTES,
   LIFECYCLE_STAGES,
@@ -179,6 +180,8 @@ const PROP_TOOLTIPS = {
   'poster-kendrick': '♪ Kendrick Lamar — HUMBLE. · Click poster to play',
   'poster-jcole': '♪ J. Cole — cLOUDs · Click poster to play',
   'poster-fontainesdc': '♪ Fontaines D.C. — Starburster · Click poster to play',
+  radiohead: '♪ Radiohead — Jigsaw Falling Into Place (In Rainbows LP) · Click vinyl to play',
+  okcomputer: '♪ Radiohead — Exit Music (For a Film) (OK Computer LP) · Click vinyl to play',
 }
 
 // ---------------- Background Atmospheric WebGL World ----------------
@@ -345,13 +348,13 @@ function handlePropClick(propId, e) {
     if (ambient.targetVolume === 0) applyMasterVolume(DEFAULT_MASTER_VOL, true)
     const track = ambient.playPosterTrack(propId)
     if (track) {
-      world.setActiveWallArt(propId)
+      world.setActiveWallArt(track.posterId || null)
       world.setJukeboxVisual(track.visualKey, track.id)
       stage3d.setAudioPlaying(true)
       audio.playClick()
       stats.studioJams++
       addBonusXp(75, cx, cy - 28, `♪ ${track.shortLabel}`)
-      showToast(`♪ WALL RECORD — ${track.title}`)
+      showToast(`${track.posterId ? '♪ WALL RECORD' : '♪ FLOOR VINYL'} — ${track.title}`)
     }
   } else if (propId === 'mpc') {
     closePetDocks()
@@ -431,9 +434,9 @@ function positionStageTooltip(x, y) {
 
 stageHotspots.forEach((btn) => {
   const id = btn.dataset.prop
-  const isPoster = Boolean(POSTER_TRACKS[id])
+  const isWallPoster = id.startsWith('poster-')
   btn.addEventListener('mouseenter', (e) => {
-    if (isPoster) {
+    if (isWallPoster) {
       world.setHoveredWallArt(id)
     } else {
       stage3d.hoveredProp = id
@@ -445,7 +448,7 @@ stageHotspots.forEach((btn) => {
     }
   })
   btn.addEventListener('mouseleave', () => {
-    if (isPoster) {
+    if (isWallPoster) {
       if (world.hoveredWallArt === id) world.setHoveredWallArt(null)
     } else if (stage3d.hoveredProp === id) {
       stage3d.hoveredProp = null
@@ -1599,7 +1602,26 @@ let cachedCatX = 1100
 let lastAccentHex = ''
 let rafRunning = false
 
+// ---------------- Bespoke Exit Music (For a Film) Lyric-Wall & Beating Heart Mini-Scene ----------------
+// Rendered to an offscreen canvas & mounted as a live WebGL plane at z = -3.4 strictly BEHIND the window mullions & black curtains!
+const exitMusicScene = new ExitMusicScene()
+world.setExitMusicCanvas(exitMusicScene.canvas)
+
+function updateSkyLyrics(beatEnergy = 0) {
+  const cur = ambient.getCurrentTrack()
+  const isExit = cur?.id === 'exitmusic' && !nukeSequence?.active
+  const tSec = isExit ? ambient.getPlaybackTimeSec() : 0
+  world.setExitMusicTime(tSec)
+  stage3d.setWindowGazeMode(isExit)
+  const dirty = exitMusicScene.render({ isActive: isExit, songSec: tSec, beatEnergy })
+  world.markExitMusicDirty(dirty && exitMusicScene.active)
+}
+
 function syncStaticStageLayout() {
+  const wr = world.getWindowScreenRect()
+  if (wr && wr.width > 0 && wr.height > 0) {
+    exitMusicScene.resize(wr.width, wr.height)
+  }
   const devHead = stage3d.getDevHeadScreen()
   const catHead = stage3d.getCatHeadScreen()
   cachedDevX = clampX(devHead.x)
@@ -1624,7 +1646,7 @@ function syncStaticStageLayout() {
 
   staticHotspots.forEach((btn) => {
     const propId = btn.dataset.prop
-    if (POSTER_TRACKS[propId]) {
+    if (propId.startsWith('poster-')) {
       const rect = world.getWallArtScreenRect(propId)
       if (!rect || !rect.visible) {
         btn.style.display = 'none'
@@ -1677,6 +1699,7 @@ function tick() {
   // Pause both WebGL scenes completely while the pitch-black Ferris Bueller finale covers the viewport!
   if (!nukeSequence?.isCoveringViewport()) {
     const beatEnergy = Math.max(ambient.getBeatEnergy(), audio.getBeatEnergy())
+    updateSkyLyrics(beatEnergy)
     world.setSunBeat(beatEnergy)
     world.update()
 

@@ -146,6 +146,52 @@ h1.glitch,
   opacity: 0 !important;
 }
 
+/* ---------------- Cinematic Synchronized Sky Lyrics (Exit Music — 35mm Film Mode) ---------------- */
+#sky-lyrics-layer {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+
+#sky-lyrics-layer.active {
+  opacity: 1;
+}
+
+#exit-music-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.sky-cinema-vignette {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+
+.sky-cinema-vignette.top {
+  top: 0;
+  height: 22%;
+  background: linear-gradient(180deg, rgba(4, 8, 18, 0.62) 0%, rgba(4, 8, 18, 0) 100%);
+}
+
+.sky-cinema-vignette.bottom {
+  bottom: 0;
+  height: 14%;
+  background: linear-gradient(0deg, rgba(4, 8, 18, 0.48) 0%, rgba(4, 8, 18, 0) 100%);
+}
+
 #stage-hotspots {
   position: fixed;
   inset: 0;
@@ -2779,6 +2825,7 @@ body.nuke-active #progress-track,
 body.nuke-active #cat-zzz-float,
 body.nuke-active #stage-hotspots,
 body.nuke-active #stage-tooltip,
+body.nuke-active #sky-lyrics-layer,
 body.nuke-active .speech-bubble,
 body.nuke-active .pet-dock {
   opacity: 0 !important;

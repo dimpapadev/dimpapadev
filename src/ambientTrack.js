@@ -64,6 +64,35 @@ export const JUKEBOX_TRACKS = [
   },
 ]
 
+export const RADIOHEAD_TRACKS = [
+  {
+    id: 'radiohead',
+    posterId: null,
+    visualKey: 'radiohead',
+    videoId: 'GoLJJRIWCLU',
+    bpm: 83,
+    title: 'Radiohead — Jigsaw Falling Into Place',
+    shortLabel: 'JIGSAW',
+    vibe: '83 BPM · Jigsaw Falling Into Place',
+    isJukebox: false,
+    isPoster: true,
+    isRadiohead: true,
+  },
+  {
+    id: 'exitmusic',
+    posterId: null,
+    visualKey: 'exitmusic',
+    videoId: 'eVUHlIato6o',
+    bpm: 60,
+    title: 'Radiohead — Exit Music (For a Film)',
+    shortLabel: 'EXIT MUSIC',
+    vibe: '60 BPM · Exit Music (For a Film)',
+    isJukebox: false,
+    isPoster: true,
+    isRadiohead: true,
+  },
+]
+
 export const POSTER_TRACKS = {
   'poster-nickwaterhouse': {
     id: 'nickwaterhouse',
@@ -137,6 +166,30 @@ export const POSTER_TRACKS = {
     isJukebox: false,
     isPoster: true,
   },
+  radiohead: {
+    id: 'radiohead',
+    posterId: null,
+    visualKey: 'radiohead',
+    videoId: 'GoLJJRIWCLU',
+    bpm: 83,
+    title: 'Radiohead — Jigsaw Falling Into Place',
+    shortLabel: 'IN RAINBOWS',
+    vibe: '83 BPM · Jigsaw Falling Into Place',
+    isJukebox: false,
+    isPoster: true,
+  },
+  okcomputer: {
+    id: 'exitmusic',
+    posterId: null,
+    visualKey: 'exitmusic',
+    videoId: 'eVUHlIato6o',
+    bpm: 60,
+    title: 'Radiohead — Exit Music (For a Film)',
+    shortLabel: 'OK COMPUTER',
+    vibe: '60 BPM · Exit Music (For a Film)',
+    isJukebox: false,
+    isPoster: true,
+  },
 }
 
 const DEFAULT_VOLUME = 18
@@ -146,6 +199,7 @@ export class AmbientTrack {
     this.onStateChange = onStateChange
     // -1 = initial entry ambient (Moby); 0..N-1 = vinyl jukebox tracks
     this.trackIndex = -1
+    this.radioheadIndex = -1
     this.customTrack = null
     this.tempTrack = null
     this._preTempCustomTrack = null
@@ -332,6 +386,42 @@ export class AmbientTrack {
     return this._startTrack(track)
   }
 
+  // Cycle the open Radiohead floor vinyl: Click 1 = Jigsaw Falling Into Place, Click 2 = Exit Music (For a Film)!
+  nextRadioheadTrack() {
+    this.radioheadIndex = (this.radioheadIndex + 1) % RADIOHEAD_TRACKS.length
+    const track = RADIOHEAD_TRACKS[this.radioheadIndex]
+    this.tempTrack = null
+    this.customTrack = track
+    return this._startTrack(track)
+  }
+
+  getRadioheadIndex() {
+    return this.radioheadIndex
+  }
+
+  getRadioheadCount() {
+    return RADIOHEAD_TRACKS.length
+  }
+
+  // Smooth real-time playback timestamp (seconds) synced to YouTube player for live sky lyrics & 3-act choreography
+  getPlaybackTimeSec() {
+    const nowMs = performance.now()
+    if (this.playing && this.player) {
+      if (nowMs - this._lastYtPollMs > 180) {
+        try {
+          const polled = this.player.getCurrentTime()
+          if (typeof polled === 'number' && !Number.isNaN(polled)) {
+            this._lastYtTime = polled
+            this._lastYtPollMs = nowMs
+            return polled
+          }
+        } catch {}
+      }
+      return this._lastYtTime + (nowMs - this._lastYtPollMs) / 1000
+    }
+    return Math.max(0, (nowMs - this._localFallbackStartMs) / 1000)
+  }
+
   // Play a temporary Easter-egg track (e.g. Rick Roll) and remember prior studio audio state
   playTemporaryTrack(track) {
     if (!track) return null
@@ -380,6 +470,7 @@ export class AmbientTrack {
     this.userMuted = false
     this.ducked = false
     this.hasInteracted = true
+    this.playing = false
     this._lastYtTime = 0
     this._lastYtPollMs = performance.now()
     this._localFallbackStartMs = performance.now()

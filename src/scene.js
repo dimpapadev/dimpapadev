@@ -14,6 +14,7 @@ import kendrickFlameImgSrc from './assets/kendrick-flame.webp'
 import jcoleLedgeImgSrc from './assets/jcole-ledge.webp'
 import nickWaterhouseGuitarSrc from './assets/nick-waterhouse-guitar.webp'
 import fontainesDcBandSrc from './assets/fontaines-dc-band.webp'
+import thomYorkeImgSrc from './assets/thom-yorke-jigsaw.webp'
 
 // ============================================================================
 // PixelWorld — Architectural 8-Bit × Photorealistic Aegean Home Studio
@@ -210,6 +211,8 @@ export class PixelWorld {
     this.jukeboxVisualKey = 'balloonerism'
     this.jukeboxEffectKey = 'none'
     this.jukeboxVisualStart = 0
+    this.exitMusicTime = 0
+    this.exitSeqElapsed = 0
     this._fxWeights = {
       macmiller: 0,
       taflathos: 0,
@@ -220,6 +223,8 @@ export class PixelWorld {
       jcole: 0,
       nickwaterhouse: 0,
       fontainesdc: 0,
+      radiohead: 0,
+      exitmusic: 0,
     }
     this.hoveredWallArt = null
     this.activeWallArt = null
@@ -304,11 +309,54 @@ export class PixelWorld {
 
   // Switch & restart the twilight window animation + bespoke lyric-inspired sky effect!
   setJukeboxVisual(visualKey, effectKey = null) {
-    const valid = this.jukeboxSpecs?.[visualKey] ? visualKey : 'balloonerism'
+    const valid = visualKey === 'exitmusic'
+      ? 'exitmusic'
+      : this.jukeboxSpecs?.[visualKey]
+        ? visualKey
+        : 'balloonerism'
     this.jukeboxVisualKey = valid
     this.jukeboxEffectKey = effectKey || (valid === 'balloonerism' ? 'none' : valid)
     this.jukeboxVisualStart = this._elapsed
-    this._applyJukeboxVisualSpec(valid)
+    if (this.jukeboxEffectKey === 'exitmusic') {
+      this.exitSeqElapsed = 0
+    }
+    if (valid !== 'exitmusic') {
+      this._applyJukeboxVisualSpec(valid)
+    }
+  }
+
+  setExitMusicTime(sec = 0) {
+    this.exitMusicTime = Math.max(0, sec)
+  }
+
+  // Mount the bespoke Exit Music lyric-wall & beating-heart 2D canvas strictly BEHIND the window mullions & curtains!
+  setExitMusicCanvas(canvas) {
+    if (!canvas) return
+    const tex = new THREE.CanvasTexture(canvas)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.minFilter = THREE.LinearFilter
+    tex.magFilter = THREE.LinearFilter
+    tex.generateMipmaps = false
+    this.exitMusicTex = tex
+
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+    })
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat)
+    mesh.position.set(0, (SILL_Y + WIN_TOP_Y) / 2, -3.4) // Behind walls/mullions (-2.2) & curtains (-1.92), in front of sky (-4.5)!
+    mesh.visible = false
+    this.scene.add(mesh)
+    this.exitMusicMesh = mesh
+    this._layoutRoomAndArt()
+  }
+
+  markExitMusicDirty(visible) {
+    if (!this.exitMusicMesh || !this.exitMusicTex) return
+    const show = Boolean(visible) && !this.curtainsForcedOpen
+    this.exitMusicMesh.visible = show
+    if (show) this.exitMusicTex.needsUpdate = true
   }
 
   setHoveredWallArt(id) {
@@ -392,6 +440,12 @@ export class PixelWorld {
         uFxWeightsA: { value: new THREE.Vector4(0, 0, 0, 0) },
         uFxWeightsB: { value: new THREE.Vector4(0, 0, 0, 0) },
         uFxStarburster: { value: 0.0 },
+        uFxRadiohead: { value: 0.0 },
+        uFxExitMusic: { value: 0.0 },
+        uExitTime: { value: 0.0 },
+        uExitChoir: { value: 0.0 },
+        uExitClimax: { value: 0.0 },
+        uExitWave: { value: 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -421,6 +475,12 @@ export class PixelWorld {
         uniform vec4 uFxWeightsA;
         uniform vec4 uFxWeightsB;
         uniform float uFxStarburster;
+        uniform float uFxRadiohead;
+        uniform float uFxExitMusic;
+        uniform float uExitTime;
+        uniform float uExitChoir;
+        uniform float uExitClimax;
+        uniform float uExitWave;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -525,10 +585,24 @@ export class PixelWorld {
             col += mix(uSunCore, uBeatColor, 0.48) * rayPattern * rayAtten * (0.09 + uSunBeat * 0.24);
 
             // Warm solar atmospheric glow (breathes & shifts gently across palette-connected harmonics on each beat!)
+            // Smoothly dims & shifts crimson-silver as the sun cracks & splits apart during Exit Music (For a Film)!
+            float emActiveSun = smoothstep(0.01, 0.25, uFxExitMusic);
+            float emCrackP = smoothstep(0.15, 2.30, uExitTime) * emActiveSun;
+            float emSplitRaw = smoothstep(2.20, 6.60, uExitTime) * emActiveSun;
+            float emSplitP = emSplitRaw * emSplitRaw * (3.0 - 2.0 * emSplitRaw);
+
             float beatHalo = 1.0 + uSunBeat * 0.62;
             float mie = (exp(-sunDist * (2.4 - uSunBeat * 0.45)) * 0.44 + exp(-sunDist * 6.8) * 0.36) * beatHalo;
+            mie *= (1.0 - emSplitP * 0.68);
             vec3 beatTint = mix(mix(uSunEdge, uSunCore, 0.35), uBeatColor, 0.30 + uSunBeat * 0.28);
             col += beatTint * mie;
+
+            // Radiant arterial-crimson & moonlight breach leaking from inside the cracking sun!
+            if (emCrackP > 0.005) {
+              float breachCore = exp(-sunDist * (4.6 - emSplitP * 1.4)) * emCrackP * (1.0 - emSplitP * 0.55);
+              vec3 breachCol = mix(vec3(0.96, 0.26, 0.32), vec3(0.76, 0.88, 1.0), emSplitP * 0.52);
+              col += breachCol * breachCore * (0.42 + uSunBeat * 0.25);
+            }
 
             // Subtle radial atmospheric light wave expanding gracefully outward from the sun on each beat
             float ringWave = exp(-pow((sunDist - (0.21 + fract(uBeatPhase) * 0.58)) / 0.105, 2.0));
@@ -807,54 +881,155 @@ export class PixelWorld {
               col += mix(vec3(1.0, 0.72, 0.38), uSunCore, 0.45) * nwBeam * fxWaterhouse * (0.16 + uSunBeat * 0.14);
             }
 
-            // [9] FONTAINES D.C. — "STARBURSTER" (Romance Fever-Dream Supernova Sky!!):
-            //     Detonating 8-point crystalline supernovas across the twilight sky,
-            //     pounding 100 BPM panic-breath solar starburst shock-beams, & Romance
-            //     neon-rose / acid-lime chromatic twilight aurora ribbons!
+            // [9] FONTAINES D.C. — "STARBURSTER" (Dark, Brooding Post-Punk Night — ZERO Disco!):
+            //     Deep obsidian dusk darkening, sparse razor-thin distant silver-white star-glints,
+            //     and a dark restrained crimson-amber heartbeat rim along the horizon on 100 BPM.
             if (uFxStarburster > 0.005) {
-              vec3 romRose = vec3(1.0, 0.30, 0.56);
-              vec3 romLime = vec3(0.56, 0.98, 0.36);
+              // Deepen & brood the outer twilight sky into dark Dublin night obsidian
+              float darkEdge = smoothstep(0.16, 0.85, sunDist);
+              col *= (1.0 - uFxStarburster * (0.20 + darkEdge * 0.34));
 
-              // Fever-dream Romance rose-pink & acid-lime sky aurora swirling behind the band
-              float sbWave = fbm(vec2(uv.x * 2.8 - uTime * 0.16, h * 3.0 + uTime * 0.10));
-              float sbBand = smoothstep(0.10, 0.55, h) * (0.45 + 0.55 * sbWave);
-              vec3 sbTint = mix(romRose, romLime, 0.5 + 0.5 * sin(uv.x * 4.5 + uTime * 0.65 - uBeatPhase * 3.14159));
-              col += sbTint * sbBand * uFxStarburster * (0.16 + uSunBeat * 0.26);
+              // Subtle dark brooding crimson-amber panic-breath pulse tightly hugging the sun rim
+              float darkPulse = exp(-pow((sunDist - (0.215 + uSunBeat * 0.025)) / 0.075, 2.0));
+              col += vec3(0.72, 0.16, 0.22) * darkPulse * uFxStarburster * (0.18 + uSunBeat * 0.34);
 
-              // Pounding 100 BPM central solar STARBURST rays + double-inhale shockwave ring!
-              float sbAng = atan(sunDelta.y, sunDelta.x);
-              float sbRayA = pow(abs(cos(sbAng * 6.0 - uTime * 0.55)), 12.0);
-              float sbRayB = pow(abs(sin(sbAng * 6.0 + uTime * 0.35)), 16.0);
-              float sbRays = (sbRayA * 0.8 + sbRayB * 0.65) * exp(-sunDist * 1.15);
-              col += mix(uSunCore, romRose, 0.48) * sbRays * uFxStarburster * (0.28 + uSunBeat * 0.78);
-
-              float sbShockR = 0.19 + fract(uBeatPhase) * 0.82;
-              float sbShock = exp(-pow((sunDist - sbShockR) / (0.018 + uSunBeat * 0.015), 2.0)) * (1.0 - fract(uBeatPhase) * 0.7);
-              col += mix(romLime, uSunCore, 0.45) * sbShock * uFxStarburster * (0.34 + uSunBeat * 0.62) * smoothstep(0.0, 0.10, h);
-
-              // 5 staggered exploding crystalline 8-point SUPERNOVA STARBURSTS across the night sky!
-              for (int sb = 0; sb < 5; sb++) {
+              // 4 sparse, razor-thin distant silver-white pinhole star-glints flickering cleanly in the dark sky
+              for (int sb = 0; sb < 4; sb++) {
                 float fsb = float(sb);
-                float spSpd = 0.26 + 0.07 * fract(fsb * 0.618);
-                float sp = fract(uTime * spSpd + fsb * 0.213);
-                float sCyc = floor(uTime * spSpd + fsb * 0.213);
-                float bx = 0.12 + 0.76 * hash(vec2(fsb * 17.3, sCyc * 31.1));
-                float by = 0.42 + 0.48 * hash(vec2(fsb * 41.7, sCyc * 13.9));
+                float spSpd = 0.22 + 0.06 * fract(fsb * 0.618);
+                float sp = fract(uTime * spSpd + fsb * 0.257);
+                float sCyc = floor(uTime * spSpd + fsb * 0.257);
+                float bx = 0.14 + 0.72 * hash(vec2(fsb * 17.3, sCyc * 31.1));
+                float by = 0.46 + 0.44 * hash(vec2(fsb * 41.7, sCyc * 13.9));
                 vec2 bRel = (uv - vec2(bx, by)) * vec2(uAspect, 1.0);
                 float bDist = length(bRel);
-                float bAng = atan(bRel.y, bRel.x) + sp * 0.8 + fsb;
-
-                // Explosive flash peak right after ignition, blooming into sharp 8-point starburst spikes + plasma ring
-                float flashEnv = smoothstep(0.0, 0.06, sp) * exp(-sp * 3.1);
-                float spike4 = pow(abs(cos(bAng * 2.0)), 22.0) * exp(-bDist / (0.05 + sp * 0.24));
-                float spikeDiag = pow(abs(cos(bAng * 2.0 + 0.7854)), 28.0) * exp(-bDist / (0.03 + sp * 0.15));
-                float bCore = exp(-bDist * 65.0) * 1.85;
-                float bRing = exp(-pow((bDist - (0.02 + sp * 0.22)) / 0.011, 2.0)) * (1.0 - sp) * 0.95;
-
-                vec3 bCol = mod(fsb, 2.0) < 0.5 ? mix(romRose, uSunCore, 0.42) : mix(romLime, uSunCore, 0.46);
-                col += (uSunCore * bCore + bCol * (spike4 * 1.25 + spikeDiag * 0.95 + bRing))
-                     * flashEnv * uFxStarburster * (0.95 + uSunBeat * 0.65);
+                float bAng = atan(bRel.y, bRel.x) + fsb * 0.4;
+                float flashEnv = smoothstep(0.0, 0.05, sp) * exp(-sp * 4.2);
+                // Crisp slender 4-point silver pinhole starburst (restrained, zero bloated neon rings!)
+                float needle = pow(abs(cos(bAng * 2.0)), 38.0) * exp(-bDist / (0.025 + sp * 0.09));
+                float core = exp(-bDist * 140.0) * 1.1;
+                vec3 glintCol = mix(vec3(0.92, 0.88, 0.90), uSunCore, 0.45);
+                col += glintCol * (core + needle * 0.72) * flashEnv * uFxStarburster * (0.55 + uSunBeat * 0.45);
               }
+            }
+
+            // [10] RADIOHEAD — "JIGSAW FALLING INTO PLACE" (In Rainbows Prismatic Twilight):
+            //      Restrained, classy glass-prism spectral dispersion beam refracting off the sunset
+            //      + subtle interlocking geometric "jigsaw" light facets snapping on the 83 BPM pulse!
+            if (uFxRadiohead > 0.005) {
+              // Slightly deepen the outer night sky so the delicate prism beam reads cleanly & moodily
+              col *= (1.0 - uFxRadiohead * 0.16 * smoothstep(0.22, 0.85, sunDist));
+
+              // Diagonal optical-prism spectral dispersion beam slanting gracefully across the upper sky
+              float prismCoord = (uv.x - 0.5) * 0.52 + (uv.y - 0.52) * 0.86;
+              float beamEnv = exp(-pow(prismCoord / 0.14, 2.0)) * smoothstep(0.04, 0.26, h);
+              float disp = (prismCoord + 0.12) / 0.24; // 0..1 across the thin glass-prism spectrum
+              // Muted twilight In Rainbows spectrum (vermilion -> warm gold -> seafoam -> deep indigo)
+              vec3 pCol = mix(vec3(0.88, 0.28, 0.22), vec3(0.96, 0.74, 0.30), smoothstep(0.05, 0.35, disp));
+              pCol = mix(pCol, vec3(0.30, 0.76, 0.58), smoothstep(0.35, 0.65, disp));
+              pCol = mix(pCol, vec3(0.32, 0.52, 0.86), smoothstep(0.65, 0.95, disp));
+              float beamMod = 0.65 + 0.35 * sin(uv.x * 10.0 - uTime * 0.55);
+              col += pCol * beamEnv * beamMod * uFxRadiohead * (0.20 + uSunBeat * 0.26);
+
+              // Subtle interlocking geometric "jigsaw" crystalline diamond facets locking in on 83 BPM
+              vec2 jUv = vec2(uv.x * uAspect * 7.5 + sin(uBeatPhase * 1.57) * 0.12, uv.y * 7.5);
+              vec2 jCell = abs(fract(jUv) - 0.5);
+              float jDiamond = abs(jCell.x + jCell.y - 0.48);
+              float jLine = exp(-jDiamond * 72.0) * smoothstep(0.14, 0.52, h) * exp(-sunDist * 1.35);
+              float jId = hash(floor(jUv));
+              float jFlick = smoothstep(0.42, 0.95, sin(uBeatPhase * 3.14159 + jId * 12.0));
+              col += mix(uSunCore, pCol, 0.55) * jLine * jFlick * uFxRadiohead * (0.18 + uSunBeat * 0.32);
+            }
+
+            // [11] RADIOHEAD — "EXIT MUSIC (FOR A FILM)" (GRAND 35MM ANTHEMIC CINEMA SKY!!):
+            //      Immediately grand & breathtaking from 0:01, swelling across 3 monumental acts:
+            //      • Sweeping glacial-silver & warm-candlelight cathedral god-rays fanning across all 3 bays
+            //      • Towering billowing moonlit celestial clouds framing the luminous eclipsed moon
+            //      • Wide 35mm anamorphic moonlight horizon flare + drifting winter chill snow & rising embers
+            //      • Act II (1:10+): Rising Mellotron choir light-columns & darkening majestic storm fronts
+            //      • Act III (2:46+): Cathartic IMAX thunderstorm crescendo + branching silver sky lightning!
+            if (uFxExitMusic > 0.005) {
+              // 1. Rich velvet midnight-indigo & pale glacial-silver cinema sky grade (retains subtle warm studio gold near horizon!)
+              float lumaSky = dot(col, vec3(0.299, 0.587, 0.114));
+              vec3 moonDark = vec3(0.028, 0.048, 0.105);
+              vec3 moonMid  = vec3(0.26, 0.42, 0.60);
+              vec3 moonHi   = mix(vec3(0.84, 0.91, 0.98), uSunCore, 0.28);
+              vec3 cinemaSky = mix(moonDark, moonMid, smoothstep(0.05, 0.52, lumaSky));
+              cinemaSky = mix(cinemaSky, moonHi, smoothstep(0.45, 0.95, lumaSky));
+              col = mix(col, cinemaSky, uFxExitMusic * 0.72);
+
+              // 2. GRAND VOLUMETRIC MOONLIT CELESTIAL CLOUD SEA framing the entire 3-bay panoramic window!
+              vec2 emUv1 = vec2(uv.x * 2.25 - uTime * (0.018 + uExitClimax * 0.025), h * 2.15 + uTime * 0.009);
+              float emN1 = fbm(emUv1);
+              float emN2 = fbm(emUv1 * 2.05 + vec2(emN1 * 1.65, -emN1 * 1.15) - vec2(uTime * 0.015, 0.0));
+              float emPuff = smoothstep(0.28, 0.78, emN1 * 0.52 + emN2 * 0.48);
+              // Majestic clouds frame left, right & high heavens, parting poetically around the glowing moon center
+              float emFrame = smoothstep(0.18, 0.68, sunDist) * smoothstep(0.02, 0.24, h);
+              vec3 emCloudShadow = vec3(0.022, 0.036, 0.082);
+              vec3 emCloudSilver = mix(vec3(0.56, 0.74, 0.90), vec3(0.92, 0.84, 0.76), exp(-sunDist * 1.65) * 0.65);
+              emCloudSilver = mix(emCloudSilver, vec3(0.92, 0.42, 0.44), uExitClimax * 0.32 * uSunBeat);
+              float emRim = smoothstep(0.40, 0.86, emN2) * (0.45 + 0.55 * exp(-sunDist * 1.25));
+              vec3 emCloudCol = mix(emCloudShadow, emCloudSilver * (0.85 + uSunBeat * 0.35 + uExitChoir * 0.20), emPuff);
+              emCloudCol += vec3(0.84, 0.93, 1.0) * emRim * (0.28 + uSunBeat * 0.34 + uExitClimax * 0.32);
+              col = mix(col, emCloudCol, clamp(emPuff * emFrame * uFxExitMusic * (0.64 + uExitChoir * 0.14 + uExitClimax * 0.16), 0.0, 0.82));
+
+              // 3. SWEEPING CATHEDRAL MOONLIGHT GOD-RAYS fanning majestically from behind the moon to the top sky!
+              float emAng = atan(sunDelta.y, sunDelta.x);
+              float cathRay1 = pow(0.5 + 0.5 * sin(emAng * 7.0 + uTime * 0.10 + emN1 * 1.2), 3.4);
+              float cathRay2 = pow(0.5 + 0.5 * cos(emAng * 13.0 - uTime * 0.07), 4.2);
+              float cathEnv = exp(-sunDist * 1.05) * smoothstep(-0.08, 0.22, sunDelta.y);
+              vec3 cathCol = mix(vec3(0.60, 0.80, 0.96), vec3(0.96, 0.88, 0.78), 0.32);
+              col += cathCol * (cathRay1 * 0.70 + cathRay2 * 0.45) * cathEnv * uFxExitMusic * (0.34 + uSunBeat * 0.32 + uExitChoir * 0.24 + uExitClimax * 0.28);
+
+              // 4. RISING VERTICAL MELLOTRON CHOIR LIGHT-PILLARS ascending slowly out of the Aegean Sea!
+              float choirPillars = pow(0.5 + 0.5 * sin(uv.x * uAspect * 5.2 + emN1 * 2.2 - uTime * 0.08), 3.8);
+              float pillarFade = smoothstep(0.0, 0.32, h) * smoothstep(1.02, 0.48, h);
+              col += mix(vec3(0.46, 0.72, 0.92), vec3(0.92, 0.96, 1.0), 0.35 + uSunBeat * 0.3)
+                   * choirPillars * pillarFade * uFxExitMusic * (0.16 + uExitChoir * 0.26 + uExitClimax * 0.20 + uSunBeat * 0.16);
+
+              // 5. WIDE 35MM ANAMORPHIC CINEMA LENS FLARE + LUMINOUS MOON HALO RING!
+              float anamY = exp(-abs(uv.y - sunPos.y) * (46.0 - uExitClimax * 14.0));
+              float anamX = exp(-abs(uv.x - sunPos.x) * (1.85 - uExitClimax * 0.65));
+              vec3 flareCol = mix(vec3(0.72, 0.88, 1.0), vec3(1.0, 0.92, 0.84), 0.30 + uExitClimax * 0.25);
+              col += flareCol * anamY * anamX * uFxExitMusic * (0.44 + uExitChoir * 0.26 + uExitClimax * 0.48 + uSunBeat * 0.38);
+              // Subtle grand lunar eclipse corona ring breathing around the moon
+              float moonHalo = exp(-pow((sunDist - (0.245 + uSunBeat * 0.02)) / 0.055, 2.0));
+              col += vec3(0.76, 0.90, 1.0) * moonHalo * uFxExitMusic * (0.32 + uSunBeat * 0.35);
+
+              // 6. DRIFTING WINTER-MOONLIGHT SNOW & WARM RISING CANDLE SPARKS ("keep us warm / such a chill")
+              for (int ch = 0; ch < 14; ch++) {
+                float fch = float(ch);
+                float isWarm = step(10.0, fch); // 10 icy falling snowflakes + 4 warm rising embers
+                float cSpd = 0.032 + 0.022 * fract(fch * 0.618);
+                float cp = fract(uTime * cSpd + fch * 0.117);
+                float cCyc = floor(uTime * cSpd + fch * 0.117);
+                float cx = 0.06 + 0.88 * hash(vec2(fch * 19.1, cCyc * 23.7)) + sin(uTime * 0.48 + fch * 2.1) * 0.028;
+                float cy = mix(0.99 - cp * 0.84, horizon + 0.03 + cp * 0.78, isWarm);
+                float cd = length((uv - vec2(cx, cy)) * vec2(uAspect, 1.0));
+                float mote = exp(-cd * 165.0) * 1.35 + exp(-cd * 42.0) * 0.24;
+                float cFade = smoothstep(0.0, 0.12, cp) * smoothstep(1.0, 0.70, cp);
+                vec3 mCol = mix(vec3(0.80, 0.92, 1.0), vec3(1.0, 0.76, 0.44), isWarm);
+                col += mCol * mote * cFade * uFxExitMusic * (0.62 + uSunBeat * 0.32);
+              }
+
+              // 7. ACT III CLIMAX (2:46+): BRANCHING SILVER-WHITE SKY LIGHTNING VEINS on thunderous bass peaks!
+              if (uExitClimax > 0.01) {
+                float boltCycle = floor(uTime * 1.15);
+                float boltTrig = smoothstep(0.58, 0.95, hash(vec2(boltCycle, 7.13))) * pow(uSunBeat, 1.3);
+                if (boltTrig > 0.01) {
+                  float bx = 0.18 + 0.64 * hash(vec2(boltCycle * 11.7, 3.3));
+                  float zig = (fbm(vec2(uv.y * 14.0, boltCycle * 5.2)) - 0.5) * 0.15;
+                  float boltDist = abs(uv.x - (bx + zig));
+                  float bolt = exp(-boltDist * 240.0) * 1.7 + exp(-boltDist * 38.0) * 0.42;
+                  bolt *= smoothstep(0.14, 0.50, h) * smoothstep(1.0, 0.80, h);
+                  float cFlash = exp(-length((uv - vec2(bx, 0.70)) * vec2(uAspect, 1.0)) * 2.0) * emPuff;
+                  col += vec3(0.88, 0.94, 1.0) * (bolt + cFlash * 0.65) * boltTrig * uExitClimax * uFxExitMusic;
+                }
+              }
+
+              // Subtle dramatic 35mm cinema outer edge vignette
+              float cVig = smoothstep(0.48, 1.08, length((uv - vec2(0.5, 0.5)) * vec2(1.12, 1.04)));
+              col *= (1.0 - cVig * uFxExitMusic * 0.28);
             }
 
             // 3. TRUE CIRCULAR MULTI-LAYER TWINKLING STARFIELD (ZERO blocky square rectangles!)
@@ -922,25 +1097,108 @@ export class PixelWorld {
               }
             }
 
-            // === GLOWING RETRO-CUT SUN (beat-reactive radiance & subtle corona swell!) ===
+            // === GLOWING RETRO-CUT SUN (beat-reactive radiance; cracks & splits cleanly in half for Exit Music!) ===
             float sunR = 0.195 + uSunBeat * 0.008;
-            float disc = 1.0 - smoothstep(sunR - 0.006, sunR + 0.004, sunDist);
-            if (disc > 0.001) {
-              float gradT = clamp((uv.y - (sunPos.y - sunR)) / (sunR * 2.0), 0.0, 1.0);
-              vec3 sunCol = mix(uSunEdge, uSunCore, pow(gradT, 0.7));
-              sunCol += uSunCore * uSunBeat * (0.22 + 0.14 * gradT);
-              // Clean subtle retro horizontal cuts on lower half of sun
-              float cutMask = 1.0;
-              if (uv.y < sunPos.y + 0.015) {
-                float depth = clamp((sunPos.y + 0.015 - uv.y) / sunR, 0.0, 1.0);
-                float phase = fract(depth * 7.5 - uTime * 0.035);
-                float gap = mix(0.08, 0.42, pow(depth, 1.3));
-                cutMask = smoothstep(gap - 0.03, gap + 0.03, phase);
+            if (emActiveSun > 0.005) {
+              // Phase 1 (0.15s..2.3s): Organic jagged glowing fissure cracks vertically straight down the sun!
+              // Phase 2 (2.2s..6.6s): Left & right fractured solar halves split apart, tilt, & dissolve into twilight stardust
+              //                       as the beating anatomical heart floats up from inside to take its place!
+              float halfFade = 1.0 - smoothstep(0.32, 1.0, emSplitP);
+              if (halfFade > 0.002) {
+                float sepX = emSplitP * 0.30;
+                float dropY = -emSplitP * 0.032;
+                float tiltA = emSplitP * 0.24;
+                float cT = cos(tiltA);
+                float sT = sin(tiltA);
+
+                // Left fractured half (shifts left, tilts counter-clockwise)
+                vec2 pL = sunDelta - vec2(-sepX, dropY);
+                vec2 dL = vec2(pL.x * cT + pL.y * sT, -pL.x * sT + pL.y * cT);
+                float crackL = (fbm(vec2(dL.y * 12.0 + 3.1, 4.7)) - 0.5) * 0.048 + sin(dL.y * 23.0) * 0.006;
+                float distL = length(dL);
+                float discL = (1.0 - smoothstep(sunR - 0.006, sunR + 0.004, distL))
+                            * (1.0 - smoothstep(crackL - 0.004, crackL + 0.004, dL.x));
+
+                // Right fractured half (shifts right, tilts clockwise)
+                vec2 pR = sunDelta - vec2(sepX, dropY);
+                vec2 dR = vec2(pR.x * cT - pR.y * sT, pR.x * sT + pR.y * cT);
+                float crackR = (fbm(vec2(dR.y * 12.0 + 3.1, 4.7)) - 0.5) * 0.048 + sin(dR.y * 23.0) * 0.006;
+                float distR = length(dR);
+                float discR = (1.0 - smoothstep(sunR - 0.006, sunR + 0.004, distR))
+                            * smoothstep(crackR - 0.004, crackR + 0.004, dR.x);
+
+                // Subtle organic ember erosion as the split solar halves dissolve into twilight
+                float erodeL = smoothstep(emSplitP * 0.95 - 0.25, emSplitP * 0.95 + 0.15, fbm(dL * 14.0 + 1.3));
+                float erodeR = smoothstep(emSplitP * 0.95 - 0.25, emSplitP * 0.95 + 0.15, fbm(dR * 14.0 + 5.9));
+                float maskL = discL * mix(1.0, erodeL, smoothstep(0.28, 0.95, emSplitP)) * halfFade;
+                float maskR = discR * mix(1.0, erodeR, smoothstep(0.28, 0.95, emSplitP)) * halfFade;
+
+                // Render Left Half with retro cuts + blazing molten fissure rim
+                if (maskL > 0.001) {
+                  float gTL = clamp((dL.y + sunR) / (sunR * 2.0), 0.0, 1.0);
+                  vec3 sColL = mix(uSunEdge, uSunCore, pow(gTL, 0.7)) + uSunCore * uSunBeat * 0.18;
+                  float cutL = 1.0;
+                  if (dL.y < 0.015) {
+                    float depL = clamp((0.015 - dL.y) / sunR, 0.0, 1.0);
+                    float phL = fract(depL * 7.5 - uTime * 0.035);
+                    float gapL = mix(0.08, 0.42, pow(depL, 1.3));
+                    cutL = smoothstep(gapL - 0.03, gapL + 0.03, phL);
+                  }
+                  // Glowing molten crimson-white crack edge + tributary hairline fracture
+                  float seamL = abs(dL.x - crackL);
+                  float reachL = smoothstep(mix(sunR, -sunR * 1.15, emCrackP), mix(sunR + 0.08, -sunR * 0.85, emCrackP), dL.y);
+                  float moltenL = (exp(-seamL * 85.0) * 1.35 + exp(-seamL * 24.0) * 0.45) * reachL * emCrackP;
+                  float branchL = exp(-abs((dL.y - 0.03) - (dL.x + 0.01) * 0.85) * 140.0) * smoothstep(-0.11, -0.01, dL.x) * emCrackP;
+                  sColL += mix(vec3(1.0, 0.26, 0.30), vec3(1.0, 0.96, 0.90), exp(-seamL * 140.0)) * (moltenL + branchL * 0.75);
+                  col = mix(col, sColL, maskL * cutL);
+                }
+
+                // Render Right Half with retro cuts + blazing molten fissure rim
+                if (maskR > 0.001) {
+                  float gTR = clamp((dR.y + sunR) / (sunR * 2.0), 0.0, 1.0);
+                  vec3 sColR = mix(uSunEdge, uSunCore, pow(gTR, 0.7)) + uSunCore * uSunBeat * 0.18;
+                  float cutR = 1.0;
+                  if (dR.y < 0.015) {
+                    float depR = clamp((0.015 - dR.y) / sunR, 0.0, 1.0);
+                    float phR = fract(depR * 7.5 - uTime * 0.035);
+                    float gapR = mix(0.08, 0.42, pow(depR, 1.3));
+                    cutR = smoothstep(gapR - 0.03, gapR + 0.03, phR);
+                  }
+                  float seamR = abs(dR.x - crackR);
+                  float reachR = smoothstep(mix(sunR, -sunR * 1.15, emCrackP), mix(sunR + 0.08, -sunR * 0.85, emCrackP), dR.y);
+                  float moltenR = (exp(-seamR * 85.0) * 1.35 + exp(-seamR * 24.0) * 0.45) * reachR * emCrackP;
+                  float branchR = exp(-abs((dR.y + 0.02) + (dR.x - 0.01) * 0.92) * 140.0) * smoothstep(0.12, 0.01, dR.x) * emCrackP;
+                  sColR += mix(vec3(1.0, 0.26, 0.30), vec3(1.0, 0.96, 0.90), exp(-seamR * 140.0)) * (moltenR + branchR * 0.75);
+                  col = mix(col, sColR, maskR * cutR);
+                }
               }
-              col = mix(col, sunCol, disc * cutMask);
-              // When J. Cole "cLOUDs" is active, let translucent backlit cloud tendrils swarm gently across the sun rim!
-              if (cloudSwarmVeil > 0.005) {
-                col = mix(col, cloudSwarmVeilCol * (1.05 + uSunBeat * 0.28), cloudSwarmVeil * disc * 0.44);
+
+              // Blazing vertical incandescent fissure light-beam pouring out between the two separating halves!
+              float gapX = abs(sunDelta.x);
+              float gapBeam = exp(-gapX / (0.012 + emSplitP * 0.055))
+                            * exp(-pow(sunDelta.y / (sunR * (0.95 + emSplitP * 0.85)), 2.0));
+              float beamEnv = emCrackP * (1.0 - smoothstep(0.45, 1.0, emSplitP));
+              vec3 beamCol = mix(vec3(1.0, 0.30, 0.36), vec3(1.0, 0.94, 0.86), exp(-gapX * 65.0));
+              col += beamCol * gapBeam * beamEnv * (0.85 + uSunBeat * 0.35);
+            } else {
+              float disc = 1.0 - smoothstep(sunR - 0.006, sunR + 0.004, sunDist);
+              if (disc > 0.001) {
+                float gradT = clamp((uv.y - (sunPos.y - sunR)) / (sunR * 2.0), 0.0, 1.0);
+                vec3 sunCol = mix(uSunEdge, uSunCore, pow(gradT, 0.7));
+                sunCol += uSunCore * uSunBeat * (0.22 + 0.14 * gradT);
+                // Clean subtle retro horizontal cuts on lower half of sun
+                float cutMask = 1.0;
+                if (uv.y < sunPos.y + 0.015) {
+                  float depth = clamp((sunPos.y + 0.015 - uv.y) / sunR, 0.0, 1.0);
+                  float phase = fract(depth * 7.5 - uTime * 0.035);
+                  float gap = mix(0.08, 0.42, pow(depth, 1.3));
+                  cutMask = smoothstep(gap - 0.03, gap + 0.03, phase);
+                }
+                col = mix(col, sunCol, disc * cutMask);
+                // When J. Cole "cLOUDs" is active, let translucent backlit cloud tendrils swarm gently across the sun rim!
+                if (cloudSwarmVeil > 0.005) {
+                  col = mix(col, cloudSwarmVeilCol * (1.05 + uSunBeat * 0.28), cloudSwarmVeil * disc * 0.44);
+                }
               }
             }
 
@@ -961,6 +1219,30 @@ export class PixelWorld {
                 islCol += vec3(1.0, 0.86, 0.58) * twinkle * 0.7;
               }
               col = islCol;
+            }
+
+            // Dramatic Act II/III crashing storm-wave crests & coastal salt spray rising cleanly above the horizon seam!
+            if (uFxExitMusic > 0.005 && uv.y < horizon + 0.095) {
+              float stormWaveLift = (uExitWave * 0.022 + uExitClimax * (0.036 + uSunBeat * 0.014)) * uFxExitMusic;
+              if (stormWaveLift > 0.002) {
+                float crestS1 = sin(uv.x * 6.4 * uAspect + uTime * (1.1 + uExitWave * 1.5 + uExitClimax * 1.1));
+                float crestS2 = sin(uv.x * 11.2 * uAspect - uTime * (1.5 + uExitClimax * 1.6) + 1.7) * 0.42;
+                float crestH = horizon + (pow(clamp(0.5 + 0.5 * crestS1, 0.0, 1.0), 1.85) * 0.72 + (0.5 + 0.5 * crestS2) * 0.28) * stormWaveLift;
+                float aboveWave = smoothstep(crestH + 0.004, crestH - 0.004, uv.y);
+                if (aboveWave > 0.001) {
+                  float distC = max(0.0, crestH - uv.y);
+                  vec3 crestBody = vec3(0.020, 0.038, 0.078);
+                  float cRim = exp(-distC / 0.0055);
+                  float cFoam = smoothstep(0.45 - uExitClimax * 0.16, 0.84, fbm(vec2(uv.x * 26.0 - uTime * 1.4, uv.y * 45.0))) * cRim;
+                  vec3 cCol = crestBody + vec3(0.76, 0.88, 0.98) * (cRim * (0.32 + uExitClimax * 0.35) + cFoam * (0.35 + uExitClimax * 0.55));
+                  col = mix(col, cCol, aboveWave * uFxExitMusic * 0.92);
+                }
+                // Soft luminous sea-spray haze drifting upward off the storm surf into the night sky
+                float mistH = clamp((uv.y - horizon) / 0.085, 0.0, 1.0);
+                float sprayCloud = smoothstep(0.32, 0.82, fbm(vec2(uv.x * 4.8 - uTime * 0.24, mistH * 2.6 - uTime * 0.18)));
+                float sprayAmt = sprayCloud * (1.0 - mistH) * (1.0 - mistH) * (uExitChoir * 0.14 + uExitClimax * 0.32) * uFxExitMusic;
+                col += vec3(0.56, 0.74, 0.92) * sprayAmt * (0.65 + uSunBeat * 0.35);
+              }
             }
           } else {
             // === CLEAN SHIMMERING AEGEAN SEA ===
@@ -1024,11 +1306,105 @@ export class PixelWorld {
               water += mix(vec3(1.0, 0.72, 0.38), uSunCore, 0.45) * nwShim * uFxWeightsB.w * (0.09 + uSunBeat * 0.16) * (1.0 - seaDepth * 0.48);
             }
             if (uFxStarburster > 0.005) {
-              // Electric Romance rose-pink & acid-lime starburst shimmers rippling across the dark Aegean Sea!
-              float sbSeaA = pow(0.5 + 0.5 * sin(uv.x * 22.0 - uTime * 2.4 + ripple * 3.0), 3.0);
-              float sbSeaB = pow(0.5 + 0.5 * cos(uv.x * 16.0 + uTime * 1.8 - ripple * 2.2), 3.0);
-              water += vec3(1.0, 0.30, 0.56) * sbSeaA * uFxStarburster * (0.14 + uSunBeat * 0.28) * (1.0 - seaDepth * 0.45);
-              water += vec3(0.56, 0.98, 0.36) * sbSeaB * uFxStarburster * (0.08 + uSunBeat * 0.20) * (1.0 - seaDepth * 0.52);
+              // Dark restrained crimson-ember shadow ripples on the night Aegean Sea (zero disco!)
+              water *= (1.0 - uFxStarburster * 0.22);
+              float sbSea = pow(0.5 + 0.5 * sin(uv.x * 18.0 - uTime * 1.5 + ripple * 2.2), 3.0);
+              water += vec3(0.68, 0.16, 0.22) * sbSea * uFxStarburster * (0.06 + uSunBeat * 0.12) * (1.0 - seaDepth * 0.5);
+            }
+            if (uFxRadiohead > 0.005) {
+              // Delicate muted In Rainbows prismatic oil-sheen shimmer across the dark Aegean waves
+              float rhWave = 0.5 + 0.5 * sin(uv.x * 9.0 + ripple * 1.8 - uTime * 0.7);
+              vec3 rhSpec = mix(vec3(0.88, 0.42, 0.24), vec3(0.28, 0.68, 0.74), rhWave);
+              water += rhSpec * sunPath * uFxRadiohead * (0.10 + uSunBeat * 0.18) * smoothstep(0.0, 0.10, seaDepth);
+            }
+            if (uFxExitMusic > 0.005) {
+              // =========================================================================
+              // CINEMATIC 4-ACT AEGEAN SEA FOR RADIOHEAD — "EXIT MUSIC (FOR A FILM)"
+              //   Act I  (0:00–0:18): Glassy midnight stillness, slow silver & crimson heart reflections
+              //   Verse  (0:18–1:05): Rising nocturnal rolling swells with moonlit silver crest lines
+              //   Act II (1:05–2:44): Mellotron choir build — steeper layered swells, foam lace & coastal mist
+              //   Act III(2:44–3:52): 2:46 crescendo — towering 35mm IMAX storm waves, crashing whitecaps,
+              //                       crimson heart-glow & lightning flashes across churning wave faces!
+              //   Act IV (3:52–4:24): Quiet whispered outro — storm exhales back to breathless midnight water
+              // =========================================================================
+              float wLum = dot(water, vec3(0.299, 0.587, 0.114));
+              vec3 abyssCol  = vec3(0.016, 0.030, 0.068);
+              vec3 midSeaCol = vec3(0.065, 0.118, 0.205);
+              vec3 moonCrest = vec3(0.76, 0.88, 0.98);
+              vec3 heartGlow = mix(vec3(0.92, 0.24, 0.30), vec3(0.95, 0.62, 0.38), 0.5 + 0.5 * sin(uTime * 0.25));
+
+              // Base cold moonlit water grading
+              vec3 emWater = mix(abyssCol, midSeaCol, smoothstep(0.04, 0.72, wLum) * (1.0 - seaDepth * 0.42));
+              emWater += moonCrest * smoothstep(0.50, 0.96, wLum) * (0.22 + uSunBeat * 0.16) * (1.0 - seaDepth * 0.5);
+
+              // Subtle arterial-crimson & silver moonlight reflection pillar directly beneath the beating heart
+              float heartReflSpread = mix(0.08, 0.28, pow(seaDepth, 0.72)) * (1.0 + uExitWave * 0.35);
+              float heartRefl = exp(-pow((uv.x - (0.5 + ripple * 0.018 * (0.6 + uExitWave))) / heartReflSpread, 2.0));
+              emWater += mix(moonCrest, heartGlow, 0.38 + uExitClimax * 0.28)
+                       * heartRefl * (0.14 + uSunBeat * 0.20 + uExitWave * 0.12) * smoothstep(0.0, 0.06, seaDepth);
+
+              // Synced Act III lightning water-surface flash
+              float seaBoltCyc = floor(uTime * 1.15);
+              float seaBolt = smoothstep(0.58, 0.95, hash(vec2(seaBoltCyc, 7.13))) * pow(uSunBeat, 1.3) * uExitClimax;
+
+              // 5 SCULPTED DEPTH-LAYERED PERSPECTIVE OCEAN SWELLS (horizon -> foreground)
+              float swellSpeed = 0.78 + uExitWave * 1.45 + uExitClimax * 1.15;
+              float swellAmp   = 0.008 + uExitWave * 0.026 + uExitClimax * (0.024 + uSunBeat * 0.012);
+
+              for (int wv = 0; wv < 5; wv++) {
+                float fw = float(wv);
+                float layerT = fw / 4.0; // 0 = distant horizon swell, 1 = dramatic foreground wave
+                float baseY = horizon * (0.86 - layerT * 0.68);
+                float depthAmp = swellAmp * (0.42 + layerT * 1.15);
+                float freq = 5.2 - layerT * 1.85;
+                float dir = mod(fw, 2.0) < 0.5 ? 1.0 : -0.78;
+                float ph = uTime * swellSpeed * (0.65 + layerT * 0.55) * dir + fw * 2.17;
+
+                // Asymmetric Gerstner-style steep ocean crest profile (broad troughs, sculpted sharp peaks)
+                float s1 = sin(uv.x * freq * uAspect + ph + sin(uv.x * 3.1 - uTime * 0.45 + fw) * 0.65);
+                float s2 = sin(uv.x * (freq * 1.85) * uAspect - ph * 1.28 + fw * 1.4) * (0.35 + uExitWave * 0.25);
+                float sharpPeak = pow(clamp(0.5 + 0.5 * s1, 0.0, 1.0), 1.45 + uExitWave * 0.85) * 2.0 - 1.0;
+                float chop = (fbm(vec2(uv.x * (7.0 + fw * 2.0) + uTime * 0.42 * dir, fw * 3.7 + uTime * 0.18)) - 0.5) * (0.22 + uExitClimax * 0.55);
+                float crestY = baseY + (sharpPeak * 0.72 + s2 * 0.28 + chop * 0.35) * depthAmp;
+
+                // Soft anti-aliased wave silhouette mask (everything below crestY belongs to this wave or nearer)
+                float edgeSoft = 0.0045 + (1.0 - layerT) * 0.003;
+                float inWave = smoothstep(crestY + edgeSoft, crestY - edgeSoft, uv.y);
+
+                if (inWave > 0.001) {
+                  float distBelow = max(0.0, crestY - uv.y);
+                  // Deep shadowed ocean body (darker toward foreground for rich 3D cinematic depth)
+                  vec3 bodyDark = mix(vec3(0.024, 0.046, 0.092), vec3(0.009, 0.016, 0.038), layerT);
+                  vec3 bodyLit  = mix(vec3(0.11, 0.20, 0.32), vec3(0.055, 0.11, 0.19), layerT);
+                  float subsurface = exp(-distBelow / (0.018 + depthAmp * 0.75)) * (0.45 + 0.55 * heartRefl);
+                  vec3 waveBody = mix(bodyDark, bodyLit, subsurface * (0.55 + uExitWave * 0.45));
+
+                  // Luminous moonlit silver + subtle heart-crimson rim light along the sculpted wave crest!
+                  float crestRim = exp(-distBelow / (0.0042 + uExitWave * 0.0045));
+                  float foamNoise = fbm(vec2(uv.x * (22.0 + fw * 6.0) - uTime * (0.65 + uExitClimax * 1.4) * dir, uv.y * 42.0 + fw * 5.3));
+                  float whitecap = smoothstep(0.56 - uExitWave * 0.14 - uExitClimax * 0.18, 0.88, foamNoise + sharpPeak * 0.28)
+                                 * exp(-distBelow / (0.009 + uExitClimax * 0.018))
+                                 * (0.14 + uExitWave * 0.58 + uExitClimax * (0.48 + uSunBeat * 0.35));
+
+                  // Heart & lightning specular highlights glancing off the steep wave face
+                  vec3 rimTint = mix(moonCrest, heartGlow, heartRefl * (0.35 + uExitClimax * 0.30));
+                  waveBody += rimTint * crestRim * (0.28 + uExitWave * 0.34 + uSunBeat * 0.22 + seaBolt * 0.65) * (0.55 + 0.45 * heartRefl + 0.35 * uExitClimax);
+                  waveBody += mix(vec3(0.84, 0.92, 1.0), vec3(1.0, 0.94, 0.94), heartRefl * 0.35) * whitecap;
+
+                  // Subtle wet trough reflection sheen just under the crest curl
+                  float wetFace = exp(-abs(distBelow - (0.014 + depthAmp * 0.35)) / 0.012) * heartRefl;
+                  waveBody += mix(moonCrest, heartGlow, 0.45) * wetFace * (0.12 + uExitWave * 0.16 + uSunBeat * 0.14 + seaBolt * 0.40);
+
+                  emWater = mix(emWater, waveBody, inWave * (0.76 + layerT * 0.22));
+                }
+              }
+
+              // Rising sea-spray storm mist drifting across the churning surf during Act II & Act III!
+              float sprayN = fbm(vec2(uv.x * 5.5 - uTime * (0.18 + uExitClimax * 0.45), seaDepth * 4.5 + uTime * 0.22));
+              float sprayMask = smoothstep(0.32, 0.82, sprayN) * exp(-seaDepth * 3.8) * (uExitChoir * 0.22 + uExitClimax * 0.42);
+              emWater += mix(vec3(0.58, 0.74, 0.90), heartGlow, heartRefl * 0.28) * sprayMask * (0.45 + uSunBeat * 0.32 + seaBolt * 0.55);
+
+              water = mix(water, emWater, uFxExitMusic);
             }
 
             // Subtle island reflection darkening near left/right edges
@@ -1083,7 +1459,8 @@ export class PixelWorld {
       kendrick:       { src: kendrickFlameImgSrc,     aspect: 255 / 580, h: 0.58, mode: 5, bottomMist: 0.22 },
       jcole:          { src: jcoleLedgeImgSrc,        aspect: 357 / 560, h: 0.56, mode: 6, bottomMist: 0.0 },
       nickwaterhouse: { src: nickWaterhouseGuitarSrc, aspect: 326 / 560, h: 0.56, mode: 7, bottomMist: 0.20 },
-      fontainesdc:    { src: fontainesDcBandSrc,      aspect: 640 / 371, h: 0.46, mode: 8, bottomMist: 0.24 },
+      fontainesdc:    { src: fontainesDcBandSrc,      aspect: 418 / 475, h: 0.56, mode: 8,  bottomMist: 0.20 },
+      radiohead:      { src: thomYorkeImgSrc,         aspect: 1.0,       h: 0.50, mode: 9,  bottomMist: 0.22 },
     }
 
     const mat = new THREE.ShaderMaterial({
@@ -1186,10 +1563,18 @@ export class PixelWorld {
             float bodyLean = smoothstep(0.15, 0.85, uv.y);
             uv.x += sin(uTime * 2.5) * 0.004 * bodyLean;
           } else if (uVisualMode == 8) {
-            // Fontaines D.C. — Starburster fever-dream hypnotic breathing sway on 100 BPM
-            float headWave = smoothstep(0.25, 0.90, uv.y);
-            uv.x += sin(uTime * 2.2 + uv.x * 4.5) * 0.0038 * headWave * (0.6 + uSunBeat * 0.8);
-            uv.y += sin(uTime * 3.14) * 0.0028 * uSunBeat;
+            // Fontaines D.C. — tense subtle vocal stance breath on 100 BPM
+            float upper = smoothstep(0.22, 0.88, uv.y);
+            uv.x += sin(uTime * 2.1) * 0.0028 * upper;
+            uv.y += sin(uTime * 3.14) * 0.0022 * uSunBeat * upper;
+          } else if (uVisualMode == 9) {
+            // Radiohead (Jigsaw Falling Into Place) — authentic subtle helmet-cam handheld rhythm & acoustic pulse
+            uv.x += sin(uTime * 5.2 + uv.y * 3.0) * 0.0026 * (0.5 + uSunBeat * 0.7);
+            uv.y += cos(uTime * 4.4) * 0.0032 * (0.4 + uSunBeat * 0.8);
+          } else if (uVisualMode == 10) {
+            // Radiohead (Exit Music For a Film) — haunting 35mm cinema gate float & slow spiral breath
+            uv.y += sin(uTime * 0.75) * 0.0035;
+            uv.x += sin(uTime * 0.55 + uv.y * 2.5) * 0.0022;
           }
           uv = clamp(uv, 0.002, 0.998);
 
@@ -1251,9 +1636,15 @@ export class PixelWorld {
             float profLift = smoothstep(0.56, 0.76, uv.y) * smoothstep(0.88, 0.72, uv.y) * smoothstep(0.04, 0.42, lum);
             tone = clamp(tone + profLift * 0.14, 0.0, 1.0);
           } else if (uVisualMode == 8) {
-            // Luminous portrait clarity across all 5 Fontaines D.C. band faces
-            float bandLift = smoothstep(0.32, 0.56, uv.y) * smoothstep(0.95, 0.74, uv.y) * smoothstep(0.04, 0.40, lum);
-            tone = clamp(tone + bandLift * 0.16, 0.0, 1.0);
+            // Crisp dark post-punk contrast on the balaclava & jumpsuit
+            float maskLift = smoothstep(0.55, 0.78, uv.y) * smoothstep(0.95, 0.76, uv.y) * smoothstep(0.05, 0.45, lum);
+            tone = clamp(tone + maskLift * 0.10, 0.0, 1.0);
+          } else if (uVisualMode == 9) {
+            // Authentic high-contrast monochrome helmet-cam film punch for Thom Yorke
+            tone = clamp(smoothstep(0.08, 0.94, tone) * 1.04, 0.0, 1.0);
+          } else if (uVisualMode == 10) {
+            // Crisp 35mm cinema double-exposure clarity on the Exit Music spiral & faces
+            tone = clamp(smoothstep(0.06, 0.95, tone) * 1.06, 0.0, 1.0);
           }
 
           // 3-stop twilight studio palette grade (deep indigo shadows -> warm dusk midtones -> solar ivory highlights)
@@ -1280,12 +1671,20 @@ export class PixelWorld {
             float eyeRegion = smoothstep(0.57, 0.63, uv.y) * smoothstep(0.68, 0.63, uv.y) * smoothstep(0.75, 0.95, lum);
             col += uSunCore * eyeRegion * (0.35 + uSunBeat * 0.45);
           } else if (uVisualMode == 8) {
-            // Starburster fever-dream Romance neon-rose & acid-lime chromatic double-exposure shimmer on beat!
-            float splitAmt = (0.0022 + uSunBeat * 0.0055);
+            // Whisper-subtle dark crimson edge highlight on beat (moody, zero disco!)
+            float splitAmt = (0.0012 + uSunBeat * 0.0022);
             float lumRShift = dot(texture2D(uMap, clamp(uv + vec2(splitAmt, 0.0), 0.0, 1.0)).rgb, vec3(0.299, 0.587, 0.114));
-            float lumLShift = dot(texture2D(uMap, clamp(uv - vec2(splitAmt, 0.0), 0.0, 1.0)).rgb, vec3(0.299, 0.587, 0.114));
-            col += vec3(1.0, 0.28, 0.54) * max(0.0, lumRShift - lum) * (0.85 + uSunBeat * 1.15);
-            col += vec3(0.54, 0.98, 0.36) * max(0.0, lumLShift - lum) * (0.65 + uSunBeat * 0.95);
+            col += vec3(0.75, 0.18, 0.22) * max(0.0, lumRShift - lum) * (0.45 + uSunBeat * 0.55);
+          } else if (uVisualMode == 9) {
+            // Delicate vintage helmet-cam silver-grain shimmer & soft muted prism edge on Thom Yorke
+            float camGrain = (fract(sin(dot(floor(uv * 220.0) + floor(uTime * 18.0), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.055;
+            col += vec3(camGrain);
+          } else if (uVisualMode == 10) {
+            // Ethereal cold OK Computer moonlight-cyan tint blended gracefully with the twilight studio gold!
+            vec3 moonGrade = mix(vec3(0.04, 0.07, 0.13), vec3(0.74, 0.86, 0.95), smoothstep(0.08, 0.92, tone));
+            col = mix(col, moonGrade, 0.56);
+            float filmGrain = (fract(sin(dot(floor(uv * 260.0) + floor(uTime * 16.0), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.04;
+            col += vec3(filmGrain);
           }
 
           // Luminous backlit golden sunset rim-light hugging the outer silhouette!
@@ -1304,7 +1703,12 @@ export class PixelWorld {
           // Optional bottom mist dissolve (dissolves jacket waist or shoes smoothly into twilight haze!)
           float mistFade = uBottomMist > 0.01 ? smoothstep(0.0, uBottomMist, vUv.y) : 1.0;
 
-          float spriteAlpha = tex.a * mistFade * 0.88;
+          // For Exit Music (Mode 10): ethereal 35mm cinema double-exposure blend so glowing moonlight,
+          // stars & cathedral shafts breathe RIGHT THROUGH the dark areas of the spiral artwork (zero solid sticker!)
+          float doubleExpAlpha = uVisualMode == 10
+            ? smoothstep(0.08, 0.76, tone) * 0.86 * smoothstep(0.54, 0.22, length((vUv - vec2(0.5, 0.5)) * vec2(1.08, 1.02)))
+            : 0.88;
+          float spriteAlpha = tex.a * mistFade * doubleExpAlpha;
           float combinedAlpha = clamp(spriteAlpha + extraFxAlpha * (1.0 - spriteAlpha), 0.0, 1.0);
           vec3 finalCol = mix(extraFxCol, col, spriteAlpha / max(0.001, combinedAlpha));
           gl_FragColor = vec4(finalCol, combinedAlpha * boundsAlpha * uFade);
@@ -1912,6 +2316,12 @@ export class PixelWorld {
     this.vistaMesh.position.set(0, winCenterY, -4.5)
     this.vistaMat.uniforms.uAspect.value = winW / winH
 
+    // Keep Exit Music beating-heart & lyric-wall mini-scene pinned strictly behind the window mullions & curtains!
+    if (this.exitMusicMesh) {
+      this.exitMusicMesh.scale.set(winW, winH, 1)
+      this.exitMusicMesh.position.set(0, winCenterY, -3.4)
+    }
+
     // Floor window sunlight pool ratio
     if (this.floorMat) {
       this.floorMat.uniforms.uWinHalfRatio.value = this.winHalfW / aspect
@@ -2448,6 +2858,33 @@ export class PixelWorld {
       this._fxWeights.nickwaterhouse
     )
     vu.uFxStarburster.value = this._fxWeights.fontainesdc
+    vu.uFxRadiohead.value = this._fxWeights.radiohead
+    vu.uFxExitMusic.value = this._fxWeights.exitmusic
+    // Progressive sun-crack/split timer & 4-Act musical ocean/cinema envelope driven by Exit Music playback!
+    //   0:00–0:18 (Act I):   Glassy nocturnal swells (wave ~0.18)
+    //   0:18–1:05 (Verse):   Gentle building swells (wave 0.18 -> 0.42)
+    //   1:05–2:44 (Act II):  Mellotron choir storm build (choir 0 -> 1, wave 0.42 -> 0.72)
+    //   2:44–3:52 (Act III): 2:46 fuzz-bass/drum explosion — towering storm waves & lightning! (climax 0 -> 1, wave -> 1.0)
+    //   3:52–4:24 (Act IV):  Quiet whispered outro — storm exhales back to breathless midnight water!
+    if (this.jukeboxEffectKey === 'exitmusic' && !this.curtainsForcedOpen) {
+      this.exitSeqElapsed += dt
+    } else if (this._fxWeights.exitmusic < 0.01) {
+      this.exitSeqElapsed = 0
+    }
+    vu.uExitTime.value = this.exitSeqElapsed
+    const emSec = this.jukeboxEffectKey === 'exitmusic'
+      ? Math.max(this.exitMusicTime, this.exitSeqElapsed * 0.96)
+      : 0
+    const outroCalm = 1.0 - Math.max(0, Math.min(1, (emSec - 232) / 14))
+    const verseBuild = Math.max(0, Math.min(1, (emSec - 14) / 50))
+    const choirTarget = Math.max(0, Math.min(1, (emSec - 62) / 55)) * (0.22 + 0.78 * outroCalm)
+    const climaxTarget = Math.max(0, Math.min(1, (emSec - 164) / 6)) * outroCalm
+    const waveTarget = this.jukeboxEffectKey === 'exitmusic'
+      ? Math.min(1, (0.18 + verseBuild * 0.24 + choirTarget * 0.30 + climaxTarget * 0.34) * (0.22 + 0.78 * outroCalm))
+      : 0
+    vu.uExitChoir.value += (choirTarget - vu.uExitChoir.value) * Math.min(1, dt * 1.2)
+    vu.uExitClimax.value += (climaxTarget - vu.uExitClimax.value) * Math.min(1, dt * 1.8)
+    vu.uExitWave.value += (waveTarget - vu.uExitWave.value) * Math.min(1, dt * 1.35)
 
     // Smoothly open matte-black window curtains as user scrolls down (or wide open in Scene Mode / Nuke Easter egg!)
     const openForced = this.curtainsForcedOpen || this.sceneViewOpen
@@ -2544,7 +2981,7 @@ export class PixelWorld {
 
     // Update active Interactive Vinyl Jukebox / Wall Poster Twilight Window Visual (restarts cleanly on every click!)
     if (this.balloonMesh && this.balloonMat && this.balloonMat.uniforms.uMap.value) {
-      if (this.curtainsForcedOpen) {
+      if (this.curtainsForcedOpen || this.jukeboxVisualKey === 'exitmusic') {
         this.balloonMesh.visible = false
       } else {
         this.balloonMesh.visible = true
@@ -2657,17 +3094,43 @@ export class PixelWorld {
           scalePulse = 1.0 + this.sunBeat * 0.018
           fade = Math.min(1, vt / 1.05)
         } else if (this.jukeboxVisualKey === 'fontainesdc') {
-          // Wall Poster: Fontaines D.C. — Starburster — Five-member fever-dream band rising boldly across the exploding supernova sun!
-          const riseDur = 10.0
+          // Wall Poster: Fontaines D.C. — Starburster — Dark brooding silhouette rising in front of the eclipsed sun!
+          const riseDur = 11.0
           const rawP = Math.min(1.0, (vt + 0.9) / riseDur)
-          const easeP = 1.0 - Math.pow(1.0 - rawP, 2.4)
-          const yStart = SILL_Y + 0.08
-          const ySettle = SILL_Y + 0.34
-          curY = yStart + (ySettle - yStart) * easeP + this.sunBeat * 0.016 + Math.sin(t * 1.2) * 0.006
-          curX = Math.sin(t * 0.65) * 0.014
-          tiltZ = Math.sin(t * 1.1) * 0.010 * (0.5 + this.sunBeat)
-          scalePulse = 1.0 + this.sunBeat * 0.036
-          fade = Math.min(1, vt / 0.85)
+          const easeP = 1.0 - Math.pow(1.0 - rawP, 2.3)
+          const yStart = SILL_Y + 0.14
+          const ySettle = SILL_Y + 0.42
+          curY = yStart + (ySettle - yStart) * easeP + this.sunBeat * 0.010 + Math.sin(t * 1.1) * 0.006
+          curX = Math.sin(t * 0.55) * 0.012
+          tiltZ = Math.sin(t * 0.95) * 0.010
+          scalePulse = 1.0 + this.sunBeat * 0.018
+          fade = Math.min(1, vt / 0.9)
+        } else if (this.jukeboxVisualKey === 'radiohead') {
+          // Floor Vinyl [1/2]: Radiohead — Jigsaw Falling Into Place — Thom Yorke helmet-cam portrait rising cleanly into the prism glow!
+          const riseDur = 12.0
+          const rawP = Math.min(1.0, (vt + 1.0) / riseDur)
+          const easeP = 1.0 - Math.pow(1.0 - rawP, 2.2)
+          const yStart = SILL_Y + 0.14
+          const ySettle = SILL_Y + 0.44
+          curY = yStart + (ySettle - yStart) * easeP + Math.sin(t * 1.8) * 0.010 + this.sunBeat * 0.010
+          curX = Math.sin(t * 0.82) * 0.018
+          tiltZ = Math.sin(t * 1.4) * 0.022
+          scalePulse = 1.0 + this.sunBeat * 0.020
+          fade = Math.min(1, vt / 0.95)
+        } else if (this.jukeboxVisualKey === 'exitmusic') {
+          // Floor Vinyl (OK Computer): Radiohead — Exit Music (For a Film) — Grand 35mm ethereal double-exposure projection
+          // Rising slowly out of the moonlit Aegean sea right behind the cathedral light shafts while glowing lyrics soar above!
+          const riseDur = 20.0
+          const rawP = Math.min(1.0, (vt + 1.8) / riseDur)
+          const easeP = 1.0 - Math.pow(1.0 - rawP, 2.0)
+          const climaxGrow = Math.max(0, Math.min(1, (this.exitMusicTime - 164) / 14))
+          const yStart = SILL_Y + 0.14
+          const ySettle = SILL_Y + 0.44
+          curY = yStart + (ySettle - yStart) * easeP + Math.sin(t * 0.52) * 0.016
+          curX = Math.sin(t * 0.30) * 0.018
+          tiltZ = Math.sin(t * 0.30 + 0.5) * 0.012
+          scalePulse = 1.0 + climaxGrow * 0.10 + this.sunBeat * (0.018 + climaxGrow * 0.028)
+          fade = Math.min(1, vt / 1.4)
         }
 
         if (spec) {

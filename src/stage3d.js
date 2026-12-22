@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import devImgSrc from './assets/dev-studio.webp'
+import devDeskEmptySrc from './assets/dev-desk-empty.webp'
+import devWindowGazeSrc from './assets/dev-window-gaze.webp'
 import vinylImgSrc from './assets/vinyl-studio.webp'
 import dogWalk1Src from './assets/dog-studio.webp'
 import dogWalk2Src from './assets/dog-walk2.webp'
@@ -12,6 +14,8 @@ import oliveTreeSrc from './assets/olive-tree.webp'
 import akariLampSrc from './assets/akari-lamp.webp'
 import fireplaceSrc from './assets/fireplace-studio.webp'
 import mpcMonitorSrc from './assets/mpc-monitor-studio.webp'
+import inRainbowsVinylSrc from './assets/in-rainbows-vinyl.webp'
+import okComputerVinylSrc from './assets/ok-computer-vinyl.webp'
 
 // ============================================================================
 // ForegroundStage — Photorealistic Multi-Pose Cinemagraph Stage
@@ -87,6 +91,7 @@ const CINEMAGRAPH_FRAG = `
   uniform float uIsSitting;   // dog sitting/begging pose 0..1
   uniform float uHover;
   uniform float uRedBtnHover; // subtle crimson studio glow on photographed desk red button
+  uniform float uOpacity;
   uniform float uIsReflection;
 
   varying vec2 vUv;
@@ -159,6 +164,13 @@ const CINEMAGRAPH_FRAG = `
       float flare = 1.0 + uActivity * 0.75;
       p.x += tongue * fireZone * flare;
       p.y -= abs(sin(uTime * 6.8 + uv.x * 18.0)) * 0.0045 * fireZone * flare;
+    } else if (uMode == 10) {
+      // WINDOW-GAZING CRT-HEAD PROGRAMMER (photorealistic Nano Banana rear view):
+      // Gentle calm shoulder breathing + subtle upward gaze tilt watching the splitting sun & heart
+      float upperBody = smoothstep(0.45, 0.78, uv.y);
+      p.y -= sin(uTime * 1.15) * 0.0024 * upperBody;
+      float headZone = smoothstep(0.76, 0.90, uv.y);
+      p.x += sin(uTime * 0.55) * 0.0018 * headZone;
     }
 
     return clamp(p, 0.002, 0.998);
@@ -261,9 +273,18 @@ const CINEMAGRAPH_FRAG = `
       col += mix(vec3(0.95, 0.68, 0.32), uAccent, 0.35) * padZone * beatPulse;
       float lcdGlow = exp(-length((uv - vec2(0.49, 0.46)) * vec2(8.0, 14.0)));
       col += vec3(0.42, 0.86, 0.72) * lcdGlow * (0.08 + uActivity * 0.12);
+    } else if (uMode == 8 || uMode == 9) {
+      // OPEN FLOOR VINYLS (In Rainbows & OK Computer): delicate specular sheen catching Akari lamp on exposed black LP grooves
+      float discMask = uMode == 8 ? smoothstep(0.56, 0.68, uv.x) : smoothstep(0.44, 0.32, uv.x);
+      float sheen = exp(-pow((uv.y - (0.50 + 0.16 * sin(uTime * 0.9))) / 0.14, 2.0)) * discMask;
+      col += vec3(0.95, 0.80, 0.58) * sheen * (0.06 + uHover * 0.18);
+    } else if (uMode == 10) {
+      // WINDOW-GAZING CRT-HEAD PROGRAMMER (rear view): soft cinematic moonlight & crimson heart rim glow
+      float breathGlow = 0.08 + 0.04 * sin(uTime * 1.15);
+      col += mix(vec3(0.56, 0.78, 0.98), uAccent, 0.34) * (rim * 0.65 + breathGlow * smoothstep(0.32, 0.92, uv.y));
     }
 
-    gl_FragColor = vec4(col, tex.a);
+    gl_FragColor = vec4(col, tex.a * uOpacity);
   }
 `
 
@@ -279,6 +300,8 @@ export class ForegroundStage {
     this.dogMenuOpen = false
     this.catMenuOpen = false
     this.audioPlaying = false
+    this.windowGazeMode = false
+    this.windowGazeProg = 0
     this.devWaveTimer = 0
     this.dogExcitedTimer = 0
     this.mpcTapTimer = 0
@@ -350,6 +373,7 @@ export class ForegroundStage {
       uIsSitting: { value: 0 },
       uHover: { value: 0 },
       uRedBtnHover: { value: 0 },
+      uOpacity: { value: 1 },
       uIsReflection: { value: 0 },
     }
 
@@ -429,10 +453,14 @@ export class ForegroundStage {
     this._createCinemagraphProp('plant', oliveTreeSrc, 4, 0.13, 242 / 760)
     this._createCinemagraphProp('vinyl', vinylImgSrc, 1, 0.16, 494 / 640)
     this._createCinemagraphProp('lamp', akariLampSrc, 5, 0.21, 369 / 520)
+    this._createCinemagraphProp('radiohead', inRainbowsVinylSrc, 8, 0.25, 480 / 223)
+    this._createCinemagraphProp('okcomputer', okComputerVinylSrc, 9, 0.25, 422 / 191)
     this._createCinemagraphProp('cat', catSleepSrc, 3, 0.28, 640 / 540)
     this._createCinemagraphProp('dev', devImgSrc, 0, 0.36, 769 / 790)
     this._createCinemagraphProp('mpc', mpcMonitorSrc, 7, 0.42, 860 / 428)
+    this._createCinemagraphProp('devGaze', devWindowGazeSrc, 10, 0.47, 273 / 820)
     this._createCinemagraphProp('dog', dogWalk1Src, 2, 0.55, 640 / 448)
+    this.props.devGaze.group.visible = false
 
     // Warm living firelight aura radiating gently around the minimalist architectural fireplace
     this.hearthHalo = new THREE.Sprite(
@@ -495,6 +523,7 @@ export class ForegroundStage {
   }
 
   _loadExtraPoseTextures() {
+    this._loadTex('dev_empty', devDeskEmptySrc)
     this._loadTex('dog_walk2', dogWalk2Src)
     this._loadTex('dog_sit', dogSitSrc)
     this._loadTex('dog_jump', dogJumpSrc)
@@ -586,16 +615,19 @@ export class ForegroundStage {
       { id: 'plant',  h: compact ? 0.36 : 0.485, x: aspect * 0.875,                     y: -0.635, shW: 0.78, shH: 0.14, shY: 0.018 },
       { id: 'vinyl',  h: compact ? 0.22 : 0.305, x: -aspect * (compact ? 0.18 : 0.385), y: -0.628, shW: 0.94, shH: 0.14, shY: 0.014 },
       { id: 'lamp',   h: compact ? 0.16 : 0.225, x: aspect * 0.38,                      y: -0.675, shW: 0.88, shH: 0.22, shY: 0.032 },
-      { id: 'mpc',    h: compact ? 0.15 : 0.205, x: -aspect * (compact ? 0.08 : 0.31),  y: -0.825, shW: 0.94, shH: 0.20, shY: 0.035 },
-      { id: 'cat',    h: compact ? 0.18 : 0.235, x: aspect * (compact ? 0.50 : 0.59),   y: -0.845, shW: 0.92, shH: 0.22, shY: 0.032 },
-      { id: 'dev',    h: compact ? 0.44 : 0.625, x: -aspect * (compact ? 0.54 : 0.72),  y: -0.935, shW: 0.92, shH: 0.16, shY: 0.055 },
-      { id: 'dog',    h: compact ? 0.16 : 0.21,  x: this.dogX,                          y: -0.95,  shW: 0.82, shH: 0.22, shY: 0.028 },
+      { id: 'mpc',        h: compact ? 0.15 : 0.205, x: -aspect * (compact ? 0.08 : 0.31),  y: -0.825, shW: 0.94, shH: 0.20, shY: 0.035 },
+      { id: 'radiohead',  h: compact ? 0.08 : 0.112, x: aspect * (compact ? 0.28 : 0.365),  y: -0.868, shW: 0.96, shH: 0.42, shY: 0.045 },
+      { id: 'okcomputer', h: compact ? 0.08 : 0.112, x: aspect * (compact ? 0.72 : 0.835),  y: -0.868, shW: 0.96, shH: 0.42, shY: 0.045 },
+      { id: 'cat',        h: compact ? 0.18 : 0.235, x: aspect * (compact ? 0.50 : 0.59),   y: -0.845, shW: 0.92, shH: 0.22, shY: 0.032 },
+      { id: 'dev',     h: compact ? 0.44 : 0.625, x: -aspect * (compact ? 0.54 : 0.72),  y: -0.935, shW: 0.92, shH: 0.16, shY: 0.055 },
+      { id: 'devGaze', h: compact ? 0.40 : 0.585, x: 0.04,                                y: -0.845, shW: 1.05, shH: 0.14, shY: 0.022 },
+      { id: 'dog',     h: compact ? 0.16 : 0.21,  x: this.dogX,                           y: -0.95,  shW: 0.82, shH: 0.22, shY: 0.028 },
     ]
 
     specs.forEach(({ id, h, x, y, shW, shH, shY }) => {
       const p = this.props[id]
       if (!p) return
-      if (id === 'plant' || id === 'lamp' || id === 'hearth' || id === 'mpc') p.group.visible = !compact
+      if (id === 'plant' || id === 'lamp' || id === 'hearth' || id === 'mpc' || id === 'radiohead' || id === 'okcomputer') p.group.visible = !compact
       const w = h * p.aspect
       p.w = w
       p.h = h
@@ -696,6 +728,18 @@ export class ForegroundStage {
 
   setAudioPlaying(playing) {
     this.audioPlaying = !!playing
+  }
+
+  // Exit Music choreography: programmer gets up from desk, walks to the window to stare outside,
+  // and the Yorkshire Terrier trots over to sit loyally right behind & next to his feet!
+  setWindowGazeMode(enabled) {
+    const next = !!enabled
+    if (next === this.windowGazeMode) return
+    this.windowGazeMode = next
+    if (!next && this.dogState === 'sit' && !this.dogMenuOpen) {
+      this.dogState = 'walk'
+      this.dogWalkDist = 0
+    }
   }
 
   setRedButtonHover(hovered) {
@@ -818,6 +862,26 @@ export class ForegroundStage {
     const maxBound = aspect * 0.76
     const catX = this.props.cat.baseX
     const jumpTrigger = 0.28
+
+    // During Exit Music (For a Film), the Yorkie trots over and sits faithfully right behind & next to his owner's feet!
+    if (this.windowGazeMode && !this.dogMenuOpen && this.dogState !== 'jump' && this.dogState !== 'spin') {
+      const ownerTargetX = this.props.devGaze ? this.props.devGaze.baseX : 0.04
+      const loyalSpotX = ownerTargetX - 0.20
+      const dx = loyalSpotX - this.dogX
+      if (Math.abs(dx) > 0.032) {
+        this.dogState = 'walk'
+        this.dogDir = Math.sign(dx)
+        const step = Math.min(Math.abs(dx), (this.dogSpeed + 0.08) * dt)
+        this.dogX += this.dogDir * step
+        this.dogStridePhase += step * 36.0
+      } else {
+        this.dogX = loyalSpotX
+        this.dogDir = 1
+        this.dogState = 'sit'
+        this.dogStateTimer = 0
+      }
+      return
+    }
 
     if (this.dogState === 'spin') {
       this.dogSpinTimer -= dt
@@ -950,10 +1014,49 @@ export class ForegroundStage {
       p.refUniforms.uAccent.value.copy(this.accentColor)
     })
 
-    // --- Update Dev & Vinyl positions (rock-steady, no scale jump on skill hover) ---
+    // --- Update Dev, Empty Desk & Photorealistic Window-Gazing Programmer Choreography ---
+    // Smooth cinematic depth-step into place at the window (zero tacky sideways cardboard sliding!)
     const dev = this.props.dev
+    const devGaze = this.props.devGaze
+    const gazeTarget = this.windowGazeMode ? 1 : 0
+    this.windowGazeProg += (gazeTarget - this.windowGazeProg) * Math.min(1, dt * (this.windowGazeMode ? 0.85 : 1.35))
+    if (Math.abs(this.windowGazeProg - gazeTarget) < 0.002) this.windowGazeProg = gazeTarget
+
+    const emptyTex = this.textures.dev_empty
+    if (this.textures.dev_base && emptyTex) {
+      const standBlend = Math.min(1, this.windowGazeProg / 0.42)
+      const smoothStand = standBlend * standBlend * (3 - 2 * standBlend)
+      dev.uniforms.uMap.value = this.textures.dev_base
+      dev.uniforms.uMap2.value = emptyTex
+      dev.uniforms.uBlend.value = smoothStand
+      dev.refUniforms.uMap.value = this.textures.dev_base
+      dev.refUniforms.uMap2.value = emptyTex
+      dev.refUniforms.uBlend.value = smoothStand
+    }
+
+    if (devGaze) {
+      const fadeRaw = Math.max(0, Math.min(1, (this.windowGazeProg - 0.18) / 0.62))
+      const fadeEase = fadeRaw * fadeRaw * (3 - 2 * fadeRaw)
+      const showGaze = fadeEase > 0.004
+      devGaze.group.visible = showGaze
+      if (showGaze) {
+        // Natural gentle forward step inward toward the window with realistic perspective scale (1.06 -> 1.00)
+        const stepP = Math.max(0, Math.min(1, (this.windowGazeProg - 0.18) / 0.82))
+        const easeStep = 1 - Math.pow(1 - stepP, 2.4)
+        const depthScale = 1.06 - 0.06 * easeStep
+        const gx = devGaze.baseX - (1 - easeStep) * 0.08
+        const gy = devGaze.baseY - (1 - easeStep) * 0.065 + Math.sin(t * 1.15) * 0.002 * easeStep
+        devGaze.group.position.set(gx, gy, devGaze.group.position.z)
+        devGaze.mainMesh.scale.set(devGaze.w * depthScale, devGaze.h * depthScale, 1)
+        devGaze.uniforms.uOpacity.value = fadeEase
+        devGaze.shadow.material.opacity = 0.84 * fadeEase
+        devGaze.shadow.position.y = devGaze.h * 0.022
+        devGaze.shadow.scale.set(devGaze.w * 1.05 * depthScale, devGaze.h * 0.14 * depthScale, 1)
+      }
+    }
+
     dev.group.position.set(dev.baseX + px, dev.baseY + py, dev.group.position.z)
-    const devAct = this.gesture || this.devWaveTimer > 0 ? 1 : this.audioPlaying ? 0.55 : 0
+    const devAct = this.windowGazeMode ? 0 : this.gesture || this.devWaveTimer > 0 ? 1 : this.audioPlaying ? 0.55 : 0
     dev.uniforms.uActivity.value += (devAct - dev.uniforms.uActivity.value) * Math.min(1, dt * 5)
     const targetBtnHover = this.redBtnHovered ? 1 : 0
     dev.uniforms.uRedBtnHover.value += (targetBtnHover - dev.uniforms.uRedBtnHover.value) * Math.min(1, dt * 9)
@@ -1087,7 +1190,8 @@ export class ForegroundStage {
     dog.uniforms.uActivity.value = this.dogExcitedTimer > 0 ? 1 : this.dogPaused ? 0.5 : 0
 
     dog.mainMesh.scale.set(widthScale * faceDir, activeH, 1)
-    dog.group.position.set(this.dogX + px * 1.35, dog.baseY + py + this.dogJumpY + trotBob, dog.group.position.z)
+    const loyalY = this.windowGazeMode ? dog.baseY + 0.045 : dog.baseY
+    dog.group.position.set(this.dogX + px * 1.35, loyalY + py + this.dogJumpY + trotBob, dog.group.position.z)
     dog.shadow.position.y = activeH * 0.028 - this.dogJumpY - trotBob
     dog.shadow.scale.set(activeW * 0.82 * (1 - this.dogJumpY * 1.1), activeH * 0.22 * (1 - this.dogJumpY), 1)
 
