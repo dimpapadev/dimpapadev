@@ -2,7 +2,7 @@ import './style.css'
 import { PixelWorld } from './scene.js'
 import { ForegroundStage } from './stage3d.js'
 import { RetroAudio } from './audio.js'
-import { AmbientTrack } from './ambientTrack.js'
+import { AmbientTrack, POSTER_TRACKS } from './ambientTrack.js'
 import {
   RADAR_ATTRIBUTES,
   LIFECYCLE_STAGES,
@@ -173,11 +173,21 @@ const PROP_TOOLTIPS = {
   hearth: '✦ Click fireplace to stoke the embers',
   dog: '♥ Click Yorkie for actions (Pet · Jump · Turn · Treat)',
   cat: '◉ Click cat for actions (Wake · Scratches · Hop · Nap)',
+  'poster-portishead': '♪ Portishead — Mysterons (Roseland NYC) · Click poster to play',
+  'poster-massiveattack': '♪ Massive Attack — Live With Me · Click poster to play',
+  'poster-kendrick': '♪ Kendrick Lamar — HUMBLE. · Click poster to play',
+  'poster-jcole': '♪ J. Cole — cLOUDs · Click poster to play',
 }
 
 // ---------------- Background Atmospheric WebGL World ----------------
 const bgCanvas = document.getElementById('bg')
-const world = new PixelWorld(bgCanvas)
+const world = new PixelWorld(bgCanvas, {
+  onLayout: () => {
+    requestAnimationFrame(() => {
+      if (typeof syncStaticStageLayout === 'function') syncStaticStageLayout()
+    })
+  },
+})
 
 // ---------------- Foreground High-DPI Photorealistic Cinemagraph Stage ----------------
 const stageCanvas = document.getElementById('stage3d')
@@ -314,6 +324,7 @@ function handlePropClick(propId, e) {
     }
     if (ambient.targetVolume === 0) applyMasterVolume(DEFAULT_MASTER_VOL, true)
     const next = ambient.nextTrack()
+    world.setActiveWallArt(null)
     world.setJukeboxVisual(next.visualKey)
     stage3d.setAudioPlaying(true)
     if (stageTooltip && PROP_TOOLTIPS.vinyl) stageTooltip.textContent = PROP_TOOLTIPS.vinyl
@@ -321,6 +332,25 @@ function handlePropClick(propId, e) {
     stats.studioJams++
     addBonusXp(65, cx, cy - 28, `♪ ${next.shortLabel}`)
     showToast(`♪ JUKEBOX [${ambient.getTrackIndex() + 1}/${ambient.getTrackCount()}] — ${next.title}`)
+  } else if (POSTER_TRACKS[propId]) {
+    closePetDocks()
+    if (audio.enabled) {
+      audio.toggle()
+      document.body.classList.remove('audio-on')
+      toggleAudioBtn?.classList.remove('active')
+      toggleAudioBtn?.setAttribute('aria-pressed', 'false')
+    }
+    if (ambient.targetVolume === 0) applyMasterVolume(DEFAULT_MASTER_VOL, true)
+    const track = ambient.playPosterTrack(propId)
+    if (track) {
+      world.setActiveWallArt(propId)
+      world.setJukeboxVisual(track.visualKey)
+      stage3d.setAudioPlaying(true)
+      audio.playClick()
+      stats.studioJams++
+      addBonusXp(75, cx, cy - 28, `♪ ${track.shortLabel}`)
+      showToast(`♪ WALL RECORD — ${track.title}`)
+    }
   } else if (propId === 'mpc') {
     closePetDocks()
     ambient.duckBriefly(950)
@@ -388,17 +418,36 @@ window.addEventListener('scroll', () => {
 
 // Accessible DOM hotspots synced directly over each studio subject
 const stageHotspots = Array.from(document.querySelectorAll('.stage-hotspot'))
+function positionStageTooltip(x, y) {
+  if (!stageTooltip) return
+  const halfW = Math.min(260, Math.ceil((stageTooltip.offsetWidth || 220) / 2))
+  const clampedX = Math.max(halfW + 14, Math.min(window.innerWidth - halfW - 14, x))
+  const clampedY = Math.max(46, Math.min(window.innerHeight - 16, y))
+  stageTooltip.style.left = `${clampedX}px`
+  stageTooltip.style.top = `${clampedY}px`
+}
+
 stageHotspots.forEach((btn) => {
   const id = btn.dataset.prop
-  btn.addEventListener('mouseenter', () => {
-    stage3d.hoveredProp = id
+  const isPoster = Boolean(POSTER_TRACKS[id])
+  btn.addEventListener('mouseenter', (e) => {
+    if (isPoster) {
+      world.setHoveredWallArt(id)
+    } else {
+      stage3d.hoveredProp = id
+    }
     if (!activePetDock && stageTooltip && PROP_TOOLTIPS[id]) {
       stageTooltip.textContent = PROP_TOOLTIPS[id]
       stageTooltip.classList.add('visible')
+      if (e.clientX || e.clientY) positionStageTooltip(e.clientX, e.clientY)
     }
   })
   btn.addEventListener('mouseleave', () => {
-    if (stage3d.hoveredProp === id) stage3d.hoveredProp = null
+    if (isPoster) {
+      if (world.hoveredWallArt === id) world.setHoveredWallArt(null)
+    } else if (stage3d.hoveredProp === id) {
+      stage3d.hoveredProp = null
+    }
     stageTooltip?.classList.remove('visible')
   })
   btn.addEventListener('click', (e) => {
@@ -765,8 +814,7 @@ window.addEventListener(
       cursorGlow.style.top = `${e.clientY}px`
     }
     if (stageTooltip && stageTooltip.classList.contains('visible')) {
-      stageTooltip.style.left = `${e.clientX}px`
-      stageTooltip.style.top = `${e.clientY}px`
+      positionStageTooltip(e.clientX, e.clientY)
     }
   },
   { passive: true }
@@ -854,11 +902,10 @@ skillEls.forEach((el) => {
     const dossier = SKILL_DOSSIERS[title]
     const ctx = dossier ? `${dossier.tier} · ${dossier.context}` : 'Click to inspect dossier'
     stageTooltip.textContent = `${title} — ${ctx}`
-    if (e.clientX) {
-      stageTooltip.style.left = `${e.clientX}px`
-      stageTooltip.style.top = `${e.clientY}px`
-    }
     stageTooltip.classList.add('visible')
+    if (e.clientX) {
+      positionStageTooltip(e.clientX, e.clientY)
+    }
   })
   el.addEventListener('mouseleave', () => {
     if (redBtnHoverActive || !stageTooltip) return
@@ -1561,7 +1608,21 @@ function syncStaticStageLayout() {
   }
 
   staticHotspots.forEach((btn) => {
-    const rect = stage3d.getPropScreenRect(btn.dataset.prop)
+    const propId = btn.dataset.prop
+    if (POSTER_TRACKS[propId]) {
+      const rect = world.getWallArtScreenRect(propId)
+      if (!rect || !rect.visible) {
+        btn.style.display = 'none'
+        return
+      }
+      btn.style.display = 'block'
+      btn.style.left = `${rect.left}px`
+      btn.style.top = `${rect.top}px`
+      btn.style.width = `${rect.width}px`
+      btn.style.height = `${rect.height}px`
+      return
+    }
+    const rect = stage3d.getPropScreenRect(propId)
     if (!rect) return
     btn.style.left = `${rect.left}px`
     btn.style.top = `${rect.top}px`

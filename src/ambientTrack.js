@@ -6,6 +6,11 @@
 //       [1/3] Mac Miller — Diablo                        (80 BPM · Balloonerism)
 //       [2/3] Solti ft. Taf Lathos & Asarkos — Me Lene Zoi (88 BPM · Taf Lathos & Dog)
 //       [3/3] Active Member — Άστεγη Μπαλάντα            (78 BPM · Active Member)
+//   • Clicking any of the 4 framed wall posters launches its dedicated record:
+//       • Portishead    — Mysterons (Roseland NYC)       (84 BPM)
+//       • Massive Attack — Live With Me                  (91 BPM)
+//       • Kendrick Lamar — HUMBLE.                       (75 BPM half-time)
+//       • J. Cole       — cLOUDs                         (85 BPM)
 //   • Plays at the user's HUD volume slider level (18% headphone-friendly default)
 //   • Automatically ducks/pauses on interactive studio SFX (Dre vinyl synth,
 //     MPC chops, fireplace stoke, Galvanize hover, Nuke sequence)
@@ -57,6 +62,57 @@ export const JUKEBOX_TRACKS = [
   },
 ]
 
+export const POSTER_TRACKS = {
+  'poster-portishead': {
+    id: 'portishead',
+    posterId: 'poster-portishead',
+    visualKey: 'portishead',
+    videoId: 'rRZdai5UPjE',
+    bpm: 84,
+    title: 'Portishead — Mysterons (Roseland NYC)',
+    shortLabel: 'PORTISHEAD',
+    vibe: '84 BPM · Mysterons',
+    isJukebox: false,
+    isPoster: true,
+  },
+  'poster-massiveattack': {
+    id: 'massiveattack',
+    posterId: 'poster-massiveattack',
+    visualKey: 'massiveattack',
+    videoId: 'AIIovpUQiro',
+    bpm: 91,
+    title: 'Massive Attack — Live With Me',
+    shortLabel: 'MASSIVE ATTACK',
+    vibe: '91 BPM · Live With Me',
+    isJukebox: false,
+    isPoster: true,
+  },
+  'poster-kendrick': {
+    id: 'kendrick',
+    posterId: 'poster-kendrick',
+    visualKey: 'kendrick',
+    videoId: 'tvTRZJ-4EyI',
+    bpm: 75,
+    title: 'Kendrick Lamar — HUMBLE.',
+    shortLabel: 'KENDRICK LAMAR',
+    vibe: '75 BPM · HUMBLE.',
+    isJukebox: false,
+    isPoster: true,
+  },
+  'poster-jcole': {
+    id: 'jcole',
+    posterId: 'poster-jcole',
+    visualKey: 'jcole',
+    videoId: 'UulIrOUBOPY',
+    bpm: 85,
+    title: 'J. Cole — cLOUDs',
+    shortLabel: 'J. COLE',
+    vibe: '85 BPM · cLOUDs',
+    isJukebox: false,
+    isPoster: true,
+  },
+}
+
 const DEFAULT_VOLUME = 18
 
 export class AmbientTrack {
@@ -64,6 +120,7 @@ export class AmbientTrack {
     this.onStateChange = onStateChange
     // -1 = initial entry ambient (Moby); 0..N-1 = vinyl jukebox tracks
     this.trackIndex = -1
+    this.customTrack = null
     this._loadedVideoId = null
     this.player = null
     this.ready = false
@@ -84,6 +141,7 @@ export class AmbientTrack {
   }
 
   getCurrentTrack() {
+    if (this.customTrack) return this.customTrack
     if (this.trackIndex < 0) return DEFAULT_AMBIENT_TRACK
     return JUKEBOX_TRACKS[this.trackIndex] || JUKEBOX_TRACKS[0]
   }
@@ -228,9 +286,21 @@ export class AmbientTrack {
   }
 
   selectTrack(index) {
+    this.customTrack = null
     this.trackIndex = ((index % JUKEBOX_TRACKS.length) + JUKEBOX_TRACKS.length) % JUKEBOX_TRACKS.length
     const track = this.getCurrentTrack()
+    return this._startTrack(track)
+  }
 
+  // Play & restart a dedicated framed wall-poster track from 0:00!
+  playPosterTrack(posterId) {
+    const track = POSTER_TRACKS[posterId]
+    if (!track) return null
+    this.customTrack = track
+    return this._startTrack(track)
+  }
+
+  _startTrack(track) {
     if (this.briefDuckTimer) {
       clearTimeout(this.briefDuckTimer)
       this.briefDuckTimer = null

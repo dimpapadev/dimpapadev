@@ -6,6 +6,10 @@ import mezzanineImgSrc from './assets/massive-attack-mezzanine.webp'
 import balloonerismImgSrc from './assets/balloonerism.webp'
 import tafLathosImgSrc from './assets/taf-lathos-dog.webp'
 import activeMemberImgSrc from './assets/active-member-girl.webp'
+import portisheadBethImgSrc from './assets/portishead-beth.webp'
+import massiveAttackHeliImgSrc from './assets/massive-attack-heligoland.webp'
+import kendrickFlameImgSrc from './assets/kendrick-flame.webp'
+import jcoleLedgeImgSrc from './assets/jcole-ledge.webp'
 
 // ============================================================================
 // PixelWorld — Architectural 8-Bit × Photorealistic Aegean Home Studio
@@ -201,6 +205,10 @@ export class PixelWorld {
     this.sceneViewOpen = false
     this.jukeboxVisualKey = 'balloonerism'
     this.jukeboxVisualStart = 0
+    this.hoveredWallArt = null
+    this.activeWallArt = null
+    this._defaultArtWashCol = new THREE.Color(0xf0cfa0)
+    this._tmpArtColor = new THREE.Color()
     this.fireStokeBoost = 0
     this.sunBeatTarget = 0
     this.sunBeat = 0
@@ -278,12 +286,40 @@ export class PixelWorld {
     this.sceneViewOpen = !!enabled
   }
 
-  // Switch & restart the twilight window animation when the user clicks the vinyl jukebox!
+  // Switch & restart the twilight window animation when clicking the vinyl jukebox or a wall poster!
   setJukeboxVisual(visualKey) {
-    const valid = visualKey === 'taflathos' || visualKey === 'activemember' ? visualKey : 'balloonerism'
+    const valid = this.jukeboxSpecs?.[visualKey] ? visualKey : 'balloonerism'
     this.jukeboxVisualKey = valid
     this.jukeboxVisualStart = this._elapsed
     this._applyJukeboxVisualSpec(valid)
+  }
+
+  setHoveredWallArt(id) {
+    this.hoveredWallArt = id || null
+  }
+
+  setActiveWallArt(id) {
+    this.activeWallArt = id || null
+  }
+
+  getWallArtScreenRect(id) {
+    const group = this.artFrames?.find((g) => g.userData.id === id)
+    if (!group || !group.visible || !group.userData.outW || !group.userData.outH) {
+      return { left: -9999, top: -9999, width: 0, height: 0, visible: false }
+    }
+    const cx = group.position.x
+    const cy = group.position.y
+    const hw = group.userData.outW * 0.52
+    const hh = group.userData.outH * 0.52
+    const tl = this._projectToScreen(cx - hw, cy + hh)
+    const br = this._projectToScreen(cx + hw, cy - hh)
+    return {
+      left: Math.round(tl.x),
+      top: Math.round(tl.y),
+      width: Math.max(24, Math.round(br.x - tl.x)),
+      height: Math.max(24, Math.round(br.y - tl.y)),
+      visible: true,
+    }
   }
 
   _projectToScreen(x, y) {
@@ -651,9 +687,13 @@ export class PixelWorld {
     const loader = new THREE.TextureLoader()
     this.jukeboxTextures = {}
     this.jukeboxSpecs = {
-      balloonerism: { src: balloonerismImgSrc, aspect: 363 / 520, h: 0.37, mode: 0, bottomMist: 0.0 },
-      taflathos:    { src: tafLathosImgSrc,    aspect: 384 / 540, h: 0.47, mode: 1, bottomMist: 0.14 },
-      activemember: { src: activeMemberImgSrc, aspect: 388 / 540, h: 0.44, mode: 2, bottomMist: 0.28 },
+      balloonerism:  { src: balloonerismImgSrc,      aspect: 363 / 520, h: 0.37, mode: 0, bottomMist: 0.0 },
+      taflathos:     { src: tafLathosImgSrc,         aspect: 384 / 540, h: 0.47, mode: 1, bottomMist: 0.14 },
+      activemember:  { src: activeMemberImgSrc,      aspect: 388 / 540, h: 0.44, mode: 2, bottomMist: 0.28 },
+      portishead:    { src: portisheadBethImgSrc,    aspect: 318 / 560, h: 0.56, mode: 3, bottomMist: 0.22 },
+      massiveattack: { src: massiveAttackHeliImgSrc, aspect: 445 / 540, h: 0.50, mode: 4, bottomMist: 0.12 },
+      kendrick:      { src: kendrickFlameImgSrc,     aspect: 255 / 580, h: 0.58, mode: 5, bottomMist: 0.22 },
+      jcole:         { src: jcoleLedgeImgSrc,        aspect: 357 / 560, h: 0.56, mode: 6, bottomMist: 0.0 },
     }
 
     const mat = new THREE.ShaderMaterial({
@@ -714,6 +754,7 @@ export class PixelWorld {
 
           // Subtle organic per-subject twilight living motion
           vec2 uv = vUv;
+          float flameZone = 0.0;
           if (uVisualMode == 1) {
             // Taf Lathos & shepherd dog: gentle leg stride pendulum & fluffy dog tail wag!
             float legZone = smoothstep(0.42, 0.06, uv.y);
@@ -725,11 +766,61 @@ export class PixelWorld {
             float hairZone = smoothstep(0.52, 0.88, uv.y);
             uv.x += sin(uTime * 1.45 + uv.y * 8.0) * 0.0045 * hairZone;
             uv.y -= sin(uTime * 1.15) * 0.003 * (1.0 - hairZone * 0.4);
+          } else if (uVisualMode == 3) {
+            // Portishead — Beth Gibbons live ballad sway & delicate hair breath
+            float upperZone = smoothstep(0.28, 0.85, uv.y);
+            uv.x += sin(uTime * 0.85 + uv.y * 2.2) * 0.0055 * upperZone;
+            uv.y += sin(uTime * 1.4) * 0.0028 * upperZone;
+          } else if (uVisualMode == 4) {
+            // Massive Attack — Heligoland eerie rhythmic rainbow & stencil micro-shimmer
+            float dripZone = smoothstep(0.62, 0.12, uv.y);
+            uv.y += sin(uTime * 2.1 + uv.x * 18.0) * 0.0032 * dripZone * (0.4 + uSunBeat * 0.9);
+          } else if (uVisualMode == 5) {
+            // Kendrick Lamar — live roaring flame crown licking upward on the 75 BPM beat!
+            flameZone = smoothstep(0.65, 0.78, uv.y);
+            float f1 = sin(uv.y * 24.0 - uTime * 8.6 + uv.x * 9.0);
+            float f2 = sin(uv.y * 41.0 - uTime * 13.4 - uv.x * 14.0);
+            uv.x += (f1 * 0.011 + f2 * 0.005) * flameZone * (0.85 + uSunBeat * 0.65);
+            uv.y -= abs(f1) * 0.006 * flameZone * (0.7 + uSunBeat * 0.6);
+          } else if (uVisualMode == 6) {
+            // J. Cole — cLOUDs: relaxed dangling sneakers swaying to the 85 BPM beat + dreadlock breeze
+            float legZone = smoothstep(0.45, 0.06, uv.y);
+            uv.x += sin(uTime * 2.65 + uv.y * 3.0) * 0.010 * legZone;
+            uv.y += cos(uTime * 2.65) * 0.004 * legZone;
+            float locZone = smoothstep(0.68, 0.92, uv.y);
+            uv.x += sin(uTime * 1.35 + uv.y * 9.0) * 0.0038 * locZone;
           }
           uv = clamp(uv, 0.002, 0.998);
 
           vec4 tex = texture2D(uMap, uv);
-          if (tex.a < 0.04) discard;
+
+          // Procedural translucent wisps (Portishead rising cigarette smoke / J. Cole drifting cLOUDs)
+          // rendered smoothly even outside the sprite's opaque silhouette!
+          float extraFxAlpha = 0.0;
+          vec3 extraFxCol = vec3(0.0);
+          if (uVisualMode == 3) {
+            // Delicate curling smoke ribbon drifting upward from Beth's cigarette tip (~0.84, 0.83)
+            vec2 cigOrigin = vec2(0.84, 0.83);
+            if (vUv.y > cigOrigin.y - 0.02) {
+              float h = (vUv.y - cigOrigin.y) / 0.22;
+              float curl = sin(h * 7.5 - uTime * 2.4) * 0.032 * h + sin(h * 14.0 - uTime * 3.8) * 0.012 * h;
+              float dx = abs(vUv.x - (cigOrigin.x + curl));
+              float ribbon = exp(-pow(dx / (0.014 + h * 0.048), 2.0)) * smoothstep(-0.04, 0.14, h) * smoothstep(1.05, 0.25, h);
+              extraFxAlpha = ribbon * 0.34;
+              extraFxCol = mix(uSunCore, uBeatColor, 0.35);
+            }
+          } else if (uVisualMode == 6) {
+            // Soft dreamy cLOUDs mist wisps gliding peacefully behind J. Cole on the horizon
+            float band1 = exp(-pow((vUv.y - 0.45) / 0.11, 2.0));
+            float wisp1 = 0.5 + 0.5 * sin(vUv.x * 7.5 - uTime * 0.55 + sin(vUv.y * 9.0));
+            float wisp2 = 0.5 + 0.5 * sin(vUv.x * 13.0 - uTime * 0.95 + 1.8);
+            float edgeFade = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
+            float cloudA = band1 * smoothstep(0.35, 0.95, wisp1 * 0.65 + wisp2 * 0.35) * edgeFade * 0.18;
+            extraFxAlpha = cloudA;
+            extraFxCol = mix(uSkyHorizon, uSunCore, 0.48 + uSunBeat * 0.22);
+          }
+
+          if (tex.a < 0.04 && extraFxAlpha < 0.01) discard;
 
           // Pure tonal luminance + crisp local relief clarity (keeps every likeness, hair strand,
           // hoodie fold & dog fur razor-sharp while harmonizing 100% with the twilight studio palette!)
@@ -739,10 +830,21 @@ export class PixelWorld {
           float lumU = dot(texture2D(uMap, clamp(uv + vec2(0.0, uTexel.y * 1.6), 0.0, 1.0)).rgb, vec3(0.299, 0.587, 0.114));
           float relief = clamp((lum - (lumL + lumR + lumU) / 3.0) * 1.5, -0.18, 0.26);
           float tone = clamp(pow(lum, 0.88) + relief, 0.0, 1.0);
-          // Subtle warm portrait face/eye lift on Mode 2 so her expression stays luminous against the sunset
-          if (uVisualMode == 2) {
+          // Subtle warm portrait face/eye lift on vocal portraits so expressions glow poetically
+          if (uVisualMode == 2 || uVisualMode == 3) {
             float faceLift = smoothstep(0.56, 0.72, uv.y) * smoothstep(0.92, 0.76, uv.y) * smoothstep(0.05, 0.35, lum);
             tone = clamp(tone + faceLift * 0.14, 0.0, 1.0);
+          } else if (uVisualMode == 4) {
+            // Crisp high-contrast stencil punch on Heligoland monochrome artwork
+            tone = clamp(smoothstep(0.06, 0.92, tone) * 1.06, 0.0, 1.0);
+          } else if (uVisualMode == 5) {
+            // Warm portrait clarity lift on Kendrick's face so features & braids read crisply under the flames
+            float faceLift = smoothstep(0.52, 0.62, uv.y) * smoothstep(0.75, 0.65, uv.y) * smoothstep(0.02, 0.34, lum);
+            tone = clamp(tone + faceLift * 0.24, 0.0, 1.0);
+          } else if (uVisualMode == 6) {
+            // Warm portrait clarity lift on seated J. Cole's face & locs against the glowing sunset
+            float faceLift = smoothstep(0.68, 0.77, uv.y) * smoothstep(0.92, 0.82, uv.y) * smoothstep(0.02, 0.36, lum);
+            tone = clamp(tone + faceLift * 0.26, 0.0, 1.0);
           }
 
           // 3-stop twilight studio palette grade (deep indigo shadows -> warm dusk midtones -> solar ivory highlights)
@@ -752,6 +854,23 @@ export class PixelWorld {
 
           vec3 col = mix(shadowCol, midCol, smoothstep(0.05, 0.56, tone));
           col = mix(col, hiCol, smoothstep(0.48, 0.94, tone) * (0.84 + uSunProximity * 0.22));
+
+          // Per-poster bespoke glowing accents harmonized strictly with the studio palette
+          if (uVisualMode == 3) {
+            // Warm glowing cigarette ember pulsing gently near Beth's fingers
+            float ember = exp(-length((vUv - vec2(0.84, 0.825)) * vec2(1.0, 1.5)) * 28.0);
+            col += vec3(1.0, 0.46, 0.16) * ember * (0.95 + 0.45 * sin(uTime * 4.2) + uSunBeat * 0.6);
+          } else if (uVisualMode == 4) {
+            // Luminous eclipse halo surging across the Heligoland striped arch on the 91 BPM beat
+            float archZone = smoothstep(0.50, 0.66, uv.y);
+            col += mix(uSunEdge, uSunCore, 0.58) * archZone * smoothstep(0.32, 0.95, tone) * (0.14 + uSunBeat * 0.34);
+          } else if (uVisualMode == 5) {
+            // Incandescent solar fire glow on Kendrick's head flames + pale eyes pulse
+            vec3 fireHot = mix(vec3(1.0, 0.54, 0.18), uSunCore, smoothstep(0.45, 0.95, tone));
+            col = mix(col, fireHot * (1.08 + uSunBeat * 0.42), flameZone * smoothstep(0.18, 0.72, tone));
+            float eyeRegion = smoothstep(0.57, 0.63, uv.y) * smoothstep(0.68, 0.63, uv.y) * smoothstep(0.75, 0.95, lum);
+            col += uSunCore * eyeRegion * (0.35 + uSunBeat * 0.45);
+          }
 
           // Luminous backlit golden sunset rim-light hugging the outer silhouette!
           float aL = texture2D(uMap, clamp(uv - vec2(uTexel.x * 3.0, 0.0), 0.0, 1.0)).a;
@@ -769,8 +888,10 @@ export class PixelWorld {
           // Optional bottom mist dissolve (dissolves jacket waist or shoes smoothly into twilight haze!)
           float mistFade = uBottomMist > 0.01 ? smoothstep(0.0, uBottomMist, vUv.y) : 1.0;
 
-          float outAlpha = tex.a * boundsAlpha * mistFade * uFade * 0.88;
-          gl_FragColor = vec4(col, outAlpha);
+          float spriteAlpha = tex.a * mistFade * 0.88;
+          float combinedAlpha = clamp(spriteAlpha + extraFxAlpha * (1.0 - spriteAlpha), 0.0, 1.0);
+          vec3 finalCol = mix(extraFxCol, col, spriteAlpha / max(0.001, combinedAlpha));
+          gl_FragColor = vec4(finalCol, combinedAlpha * boundsAlpha * uFade);
         }
       `,
       transparent: true,
@@ -1267,16 +1388,16 @@ export class PixelWorld {
     const lampTex = makeSoftGlowTex()
 
     const configs = [
-      { side: 'left', row: 'top', imgSrc: signImgLeftSrc },
-      { side: 'left', row: 'bottom', imgSrc: portisheadImgSrc },
-      { side: 'right', row: 'top', imgSrc: signImgRightSrc },
-      { side: 'right', row: 'bottom', imgSrc: mezzanineImgSrc },
+      { id: 'poster-kendrick',      side: 'left',  row: 'top',    imgSrc: signImgLeftSrc },
+      { id: 'poster-portishead',    side: 'left',  row: 'bottom', imgSrc: portisheadImgSrc },
+      { id: 'poster-jcole',         side: 'right', row: 'top',    imgSrc: signImgRightSrc },
+      { id: 'poster-massiveattack', side: 'right', row: 'bottom', imgSrc: mezzanineImgSrc },
     ]
 
-    configs.forEach(({ side, row, imgSrc }) => {
+    configs.forEach(({ id, side, row, imgSrc }) => {
       const group = new THREE.Group()
       group.position.set(0, row === 'top' ? 0.49 : 0.03, -2.05)
-      group.userData = { side, row, artAspect: 1 }
+      group.userData = { id, side, row, artAspect: 1, outW: 0.28, outH: 0.28 }
       this.scene.add(group)
       this.artFrames.push(group)
 
@@ -1480,12 +1601,15 @@ export class PixelWorld {
       lightBar.position.set(0, outH / 2 + 0.022, 0.01)
       lightBar.scale.set(Math.min(1.1, outW / 0.26), 1, 1)
 
+      group.userData.outW = outW
+      group.userData.outH = outH
       // Hide gracefully on ultra-narrow mobile screens where wall pillars shrink
       group.visible = wallWidth > 0.24
     })
 
     // Sync recessed ceiling cove light, minimalist brass wall sconces & windowsill vignettes!
     this._layoutStudioLightingAndDetails(winW, wallWidth)
+    if (this.callbacks?.onLayout) this.callbacks.onLayout()
   }
 
   // ==========================================================================
@@ -1955,7 +2079,29 @@ export class PixelWorld {
     this.revealGlowMat.color.copy(this._beatPaletteColor)
     this.revealGlowMat.opacity = 0.14 + this.sunBeat * 0.10
 
-    // Update active Interactive Vinyl Jukebox Twilight Window Visual (restarts cleanly on every click!)
+    // Subtle gallery picture-light illumination on hovered or currently playing wall poster!
+    if (this.artFrames) {
+      this.artFrames.forEach((group) => {
+        const isActive = group.userData.id === this.activeWallArt
+        const isHovered = group.userData.id === this.hoveredWallArt
+        const targetOp = isActive ? 0.30 + this.sunBeat * 0.22 : isHovered ? 0.32 : 0.14
+        const wash = group.userData.wallWash
+        if (wash) {
+          wash.material.opacity += (targetOp - wash.material.opacity) * Math.min(1, dt * 8)
+          wash.material.color.lerp(
+            isActive ? this._beatPaletteColor : this._defaultArtWashCol,
+            Math.min(1, dt * 6)
+          )
+        }
+        const bevel = group.userData.innerBevel
+        if (bevel) {
+          this._tmpArtColor.setHex(isActive ? 0xe0aa6e : isHovered ? 0xa1835e : 0x3b312a)
+          bevel.material.color.lerp(this._tmpArtColor, Math.min(1, dt * 8))
+        }
+      })
+    }
+
+    // Update active Interactive Vinyl Jukebox / Wall Poster Twilight Window Visual (restarts cleanly on every click!)
     if (this.balloonMesh && this.balloonMat && this.balloonMat.uniforms.uMap.value) {
       if (this.curtainsForcedOpen) {
         this.balloonMesh.visible = false
@@ -1963,11 +2109,13 @@ export class PixelWorld {
         this.balloonMesh.visible = true
         const vt = Math.max(0, t - this.jukeboxVisualStart)
         const sunWorldY = SILL_Y + (WIN_TOP_Y - SILL_Y) * 0.315
+        const spec = this.jukeboxSpecs?.[this.jukeboxVisualKey]
         let curX = 0
         let curY = sunWorldY
         let tiltZ = 0
         let fade = 1
         let walkFactor = 0
+        let scalePulse = 1.0
 
         if (this.jukeboxVisualKey === 'balloonerism') {
           // Entry (Moby) & Jukebox Track 1/3 (Mac Miller — Diablo): Balloonerism rising slowly from the Aegean Sea up to upper-sky hover
@@ -1982,12 +2130,12 @@ export class PixelWorld {
           tiltZ = Math.sin(t * 0.48 + 0.5) * 0.044
           fade = Math.min(1, vt / 0.65)
         } else if (this.jukeboxVisualKey === 'taflathos') {
-          // Track 1 (Solti ft. Taf Lathos): Singer & shepherd dog strolling slowly across the Aegean sunset horizon!
+          // Jukebox Track 2/3 (Solti ft. Taf Lathos): Singer & shepherd dog strolling slowly across the Aegean sunset horizon!
           const walkDur = 24.0
           const rawP = Math.min(1.0, vt / walkDur)
           const easeP = 1.0 - Math.pow(1.0 - rawP, 1.85)
           const xStart = Math.min(0.68, this.winHalfW * 0.62)
-          const xEnd = -0.02 // settles poetically right in front of the glowing Aegean sun!
+          const xEnd = -0.02
           walkFactor = 1.0 - Math.min(1, Math.max(0, (rawP - 0.82) / 0.18))
           curX = xStart + (xEnd - xStart) * easeP
           const strideBob = Math.abs(Math.sin(vt * 3.1)) * 0.012 * walkFactor
@@ -1995,8 +2143,8 @@ export class PixelWorld {
           curY = SILL_Y + 0.31 + strideBob + idleBreath
           tiltZ = Math.sin(vt * 3.1) * 0.012 * walkFactor
           fade = Math.min(1, vt / 1.1)
-        } else {
-          // Track 2 (Active Member — Άστεγη Μπαλάντα): Ethereal vocalist ascending softly out of sunset mist!
+        } else if (this.jukeboxVisualKey === 'activemember') {
+          // Jukebox Track 3/3 (Active Member — Άστεγη Μπαλάντα): Ethereal vocalist ascending softly out of sunset mist!
           const riseDur = 24.0
           const rawP = Math.min(1.0, (vt + 1.5) / riseDur)
           const easeP = 1.0 - Math.pow(1.0 - rawP, 1.9)
@@ -2007,8 +2155,59 @@ export class PixelWorld {
           curX = Math.sin(t * 0.38) * 0.028
           tiltZ = Math.sin(t * 0.38 + 0.6) * 0.018
           fade = Math.min(1, vt / 1.1)
+        } else if (this.jukeboxVisualKey === 'portishead') {
+          // Wall Poster: Portishead — Mysterons (Roseland NYC) — Beth Gibbons materializing in intimate live sway + cigarette smoke
+          const riseDur = 14.0
+          const rawP = Math.min(1.0, (vt + 1.2) / riseDur)
+          const easeP = 1.0 - Math.pow(1.0 - rawP, 2.2)
+          const yStart = SILL_Y + 0.16
+          const ySettle = SILL_Y + 0.42
+          curY = yStart + (ySettle - yStart) * easeP + Math.sin(t * 0.78) * 0.012
+          curX = Math.sin(t * 0.52) * 0.024
+          tiltZ = Math.sin(t * 0.52 + 0.4) * 0.016
+          scalePulse = 1.0 + this.sunBeat * 0.016
+          fade = Math.min(1, vt / 1.15)
+        } else if (this.jukeboxVisualKey === 'massiveattack') {
+          // Wall Poster: Massive Attack — Live With Me — Heligoland stencil & striped rainbow crowning the Aegean sun like an eclipse!
+          const riseDur = 18.0
+          const rawP = Math.min(1.0, (vt + 1.5) / riseDur)
+          const easeP = 1.0 - Math.pow(1.0 - rawP, 2.0)
+          const yStart = SILL_Y + 0.08
+          const yCrown = sunWorldY + 0.20
+          curY = yStart + (yCrown - yStart) * easeP + Math.sin(t * 0.62) * 0.016
+          curX = Math.sin(t * 0.34) * 0.018
+          tiltZ = Math.sin(t * 0.42) * 0.014
+          scalePulse = 1.0 + this.sunBeat * 0.032
+          fade = Math.min(1, vt / 1.1)
+        } else if (this.jukeboxVisualKey === 'kendrick') {
+          // Wall Poster: Kendrick Lamar — HUMBLE. — Flaming head crown rising boldly into the sunset with beat-locked flame surge!
+          const riseDur = 12.0
+          const rawP = Math.min(1.0, (vt + 1.0) / riseDur)
+          const easeP = 1.0 - Math.pow(1.0 - rawP, 2.3)
+          const yStart = SILL_Y + 0.14
+          const ySettle = SILL_Y + 0.46
+          curY = yStart + (ySettle - yStart) * easeP + this.sunBeat * 0.012 + Math.sin(t * 0.9) * 0.008
+          curX = Math.sin(t * 0.45) * 0.015
+          tiltZ = Math.sin(t * 0.6) * 0.010
+          scalePulse = 1.0 + this.sunBeat * 0.026
+          fade = Math.min(1, vt / 0.85)
+        } else if (this.jukeboxVisualKey === 'jcole') {
+          // Wall Poster: J. Cole — cLOUDs — Gliding smoothly down to sit casually right on the glowing Aegean horizon ledge!
+          const settleDur = 9.0
+          const rawP = Math.min(1.0, (vt + 0.6) / settleDur)
+          const easeP = 1.0 - Math.pow(1.0 - rawP, 2.4)
+          const yStart = WIN_TOP_Y - 0.30
+          const yPerch = 0.048 // Seated hips align right on the Aegean horizon seam while sneakers dangle over the waves!
+          curY = yStart + (yPerch - yStart) * easeP + Math.sin(t * 1.4) * 0.005
+          curX = 0.04 + Math.sin(t * 0.4) * 0.012
+          tiltZ = Math.sin(t * 0.85) * 0.012
+          scalePulse = 1.0 + this.sunBeat * 0.014
+          fade = Math.min(1, vt / 1.0)
         }
 
+        if (spec) {
+          this.balloonMesh.scale.set(spec.h * spec.aspect * scalePulse, spec.h * scalePulse, 1)
+        }
         this.balloonMesh.position.set(curX, curY, -3.6)
         this.balloonMesh.rotation.z = tiltZ
 
