@@ -3,6 +3,8 @@ import vibeCoderSrc from './assets/vibe-coder.webp'
 import devBathrobeSrc from './assets/dev-bathrobe.webp'
 import devBathrobeHandsSrc from './assets/dev-bathrobe-hands.webp'
 import nukeMushroomSrc from './assets/nuke-mushroom.webp'
+import madnessCrt1Src from './assets/madness-crt-1.webp'
+import madnessCrt2Src from './assets/madness-crt-2.webp'
 
 // ============================================================================
 // NukeSequence — "DO NOT PRESS" Desk Red Button Cinematic Easter Egg
@@ -63,6 +65,7 @@ export class NukeSequence {
     this.ferrisImg = document.getElementById('ferris-img')
     this.ferrisImgHands = document.getElementById('ferris-img-hands')
     this.ferrisCrt = document.getElementById('ferris-crt-screen')
+    this.ferrisPhoto = document.getElementById('ferris-crt-photo')
     this.ferrisText = document.getElementById('ferris-terminal-text')
     this.palmLeft = document.getElementById('ferris-palm-left')
     this.palmRight = document.getElementById('ferris-palm-right')
@@ -70,6 +73,7 @@ export class NukeSequence {
     this.madnessBtn = document.getElementById('ferris-madness-btn')
     this.pleaShown = false
     this.madnessDodges = 0
+    this.madnessCaught = false
     this.handsRevealed = false
     this.handsRevealTime = 0
 
@@ -84,9 +88,13 @@ export class NukeSequence {
     if (this.ferrisImg) this.ferrisImg.src = devBathrobeSrc
     if (this.ferrisImgHands) this.ferrisImgHands.src = devBathrobeHandsSrc
 
-    // Preload photorealistic nuclear mushroom cloud VFX sprite
+    // Preload photorealistic nuclear mushroom cloud VFX sprite + CRT red-pill Easter egg photos
     this.mushroomImg = new Image()
     this.mushroomImg.src = nukeMushroomSrc
+    this._preloadMadness1 = new Image()
+    this._preloadMadness1.src = madnessCrt1Src
+    this._preloadMadness2 = new Image()
+    this._preloadMadness2.src = madnessCrt2Src
   }
 
   _bindEvents() {
@@ -94,16 +102,23 @@ export class NukeSequence {
       this.sensesBtn.addEventListener('click', () => this.stop())
     }
     if (this.madnessBtn) {
-      const dodgeHandler = (e) => {
-        if (!this.active || !this.palmRight?.classList.contains('visible')) return
+      const dodgeOnApproach = (e) => {
+        if (!this.active || this.madnessCaught || !this.palmRight?.classList.contains('visible')) return
+        // Dodge playfully for the first 5 attempts, then yield so a persistent user can finally click it!
+        if (this.madnessDodges < 5) {
+          e.preventDefault()
+          e.stopPropagation()
+          this._dodgeMadnessButton(e)
+        }
+      }
+      this.madnessBtn.addEventListener('pointerenter', dodgeOnApproach)
+      this.madnessBtn.addEventListener('focus', dodgeOnApproach)
+      this.madnessBtn.addEventListener('click', (e) => {
+        if (!this.active || this.madnessCaught || !this.palmRight?.classList.contains('visible')) return
         e.preventDefault()
         e.stopPropagation()
-        this._dodgeMadnessButton(e)
-      }
-      this.madnessBtn.addEventListener('pointerenter', dodgeHandler)
-      this.madnessBtn.addEventListener('pointerdown', dodgeHandler)
-      this.madnessBtn.addEventListener('click', dodgeHandler)
-      this.madnessBtn.addEventListener('focus', dodgeHandler)
+        this._triggerMadnessCaught()
+      })
     }
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.active) {
@@ -160,6 +175,9 @@ export class NukeSequence {
     this.madnessDodges++
     this.madnessBtn.style.left = `${best.x}px`
     this.madnessBtn.style.top = `${best.y}px`
+    if (this.madnessDodges >= 5) {
+      this.madnessBtn.classList.add('catchable')
+    }
 
     // Herd/nudge the user back toward "Come back to your senses" by pulsing & spotlighting it
     if (this.sensesBtn) {
@@ -198,6 +216,36 @@ export class NukeSequence {
       }
     }
     this._schedule(step, 60)
+  }
+
+  _triggerMadnessCaught() {
+    if (!this.active || this.madnessCaught) return
+    this.madnessCaught = true
+    this.typingActive = false
+    this.audio.playClick()
+
+    this.madnessBtn?.classList.remove('catchable')
+    this.madnessBtn?.classList.add('caught')
+    this.palmRight?.classList.add('palm-empty')
+
+    if (this.ferrisCrt && this.ferrisPhoto) {
+      // Display ONLY Photo 1 inside the programmer's CRT monitor head
+      this.ferrisPhoto.src = madnessCrt1Src
+      this.ferrisCrt.classList.add('photo-mode')
+      this.ferrisCrt.classList.remove('crt-snap')
+      void this.ferrisCrt.offsetWidth
+      this.ferrisCrt.classList.add('crt-snap')
+
+      // Hold static for exactly 5 seconds, then snap cleanly to Photo 2!
+      this._schedule(() => {
+        if (!this.active || !this.madnessCaught || !this.ferrisPhoto || !this.ferrisCrt) return
+        this.ferrisPhoto.src = madnessCrt2Src
+        this.audio.playKeyTick()
+        this.ferrisCrt.classList.remove('crt-snap')
+        void this.ferrisCrt.offsetWidth
+        this.ferrisCrt.classList.add('crt-snap')
+      }, 5000)
+    }
   }
 
   _schedule(fn, delayMs) {
@@ -283,20 +331,24 @@ export class NukeSequence {
       this.ferrisActor.style.transform = 'translate3d(0, 14%, 0) scale(0.46)'
       this.ferrisActor.style.opacity = '0'
     }
-    this.ferrisCrt?.classList.remove('powered-on')
+    this.ferrisCrt?.classList.remove('powered-on', 'photo-mode', 'crt-snap')
+    if (this.ferrisPhoto) {
+      this.ferrisPhoto.removeAttribute('src')
+    }
     if (this.ferrisText) {
       this.ferrisText.classList.remove('plea-mode')
       this.ferrisText.innerHTML = ''
     }
     this.pleaShown = false
     this.madnessDodges = 0
+    this.madnessCaught = false
     this.handsRevealed = false
     this.handsRevealTime = 0
     this.palmLeft?.classList.remove('visible')
     this.palmRight?.classList.remove('visible', 'palm-empty')
     this.sensesBtn?.classList.remove('herded')
     if (this.madnessBtn) {
-      this.madnessBtn.classList.remove('dodging')
+      this.madnessBtn.classList.remove('dodging', 'catchable', 'caught')
       this.madnessBtn.style.left = ''
       this.madnessBtn.style.top = ''
       if (this.palmRight && this.madnessBtn.parentElement !== this.palmRight) {
@@ -340,13 +392,16 @@ export class NukeSequence {
       this.ferrisOverlay.style.opacity = '0'
     }
     this.ferrisActor?.classList.remove('offer-hands')
-    this.ferrisCrt?.classList.remove('powered-on')
+    this.ferrisCrt?.classList.remove('powered-on', 'photo-mode', 'crt-snap')
+    if (this.ferrisPhoto) {
+      this.ferrisPhoto.removeAttribute('src')
+    }
     this.ferrisText?.classList.remove('plea-mode')
     this.palmLeft?.classList.remove('visible')
     this.palmRight?.classList.remove('visible', 'palm-empty')
     this.sensesBtn?.classList.remove('herded')
     if (this.madnessBtn) {
-      this.madnessBtn.classList.remove('dodging')
+      this.madnessBtn.classList.remove('dodging', 'catchable', 'caught')
       this.madnessBtn.style.left = ''
       this.madnessBtn.style.top = ''
       if (this.palmRight && this.madnessBtn.parentElement !== this.palmRight) {
@@ -355,6 +410,7 @@ export class NukeSequence {
     }
     this.pleaShown = false
     this.madnessDodges = 0
+    this.madnessCaught = false
     this.handsRevealed = false
     this.handsRevealTime = 0
     this._setShake(0, 0)
