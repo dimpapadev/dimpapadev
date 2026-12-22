@@ -325,7 +325,7 @@ function handlePropClick(propId, e) {
     if (ambient.targetVolume === 0) applyMasterVolume(DEFAULT_MASTER_VOL, true)
     const next = ambient.nextTrack()
     world.setActiveWallArt(null)
-    world.setJukeboxVisual(next.visualKey)
+    world.setJukeboxVisual(next.visualKey, next.id)
     stage3d.setAudioPlaying(true)
     if (stageTooltip && PROP_TOOLTIPS.vinyl) stageTooltip.textContent = PROP_TOOLTIPS.vinyl
     audio.playClick()
@@ -344,7 +344,7 @@ function handlePropClick(propId, e) {
     const track = ambient.playPosterTrack(propId)
     if (track) {
       world.setActiveWallArt(propId)
-      world.setJukeboxVisual(track.visualKey)
+      world.setJukeboxVisual(track.visualKey, track.id)
       stage3d.setAudioPlaying(true)
       audio.playClick()
       stats.studioJams++

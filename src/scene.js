@@ -204,8 +204,17 @@ export class PixelWorld {
     this.curtainsForcedOpen = false
     this.sceneViewOpen = false
     this.jukeboxVisualKey = 'balloonerism'
+    this.jukeboxEffectKey = 'none'
     this.jukeboxVisualStart = 0
-    this.cloudNebula = 0
+    this._fxWeights = {
+      macmiller: 0,
+      taflathos: 0,
+      activemember: 0,
+      portishead: 0,
+      massiveattack: 0,
+      kendrick: 0,
+      jcole: 0,
+    }
     this.hoveredWallArt = null
     this.activeWallArt = null
     this._defaultArtWashCol = new THREE.Color(0xf0cfa0)
@@ -287,10 +296,11 @@ export class PixelWorld {
     this.sceneViewOpen = !!enabled
   }
 
-  // Switch & restart the twilight window animation when clicking the vinyl jukebox or a wall poster!
-  setJukeboxVisual(visualKey) {
+  // Switch & restart the twilight window animation + bespoke lyric-inspired sky effect!
+  setJukeboxVisual(visualKey, effectKey = null) {
     const valid = this.jukeboxSpecs?.[visualKey] ? visualKey : 'balloonerism'
     this.jukeboxVisualKey = valid
+    this.jukeboxEffectKey = effectKey || (valid === 'balloonerism' ? 'none' : valid)
     this.jukeboxVisualStart = this._elapsed
     this._applyJukeboxVisualSpec(valid)
   }
@@ -369,7 +379,11 @@ export class PixelWorld {
         uBeatColor: { value: new THREE.Color(THEMES[0].sunEdge) },
         uBeatColor2: { value: new THREE.Color(THEMES[0].accent) },
         uBeatPhase: { value: 0.0 },
-        uCloudNebula: { value: 0.0 },
+        // Bespoke lyric-inspired track atmosphere cross-fade weights:
+        // A: (macmiller/Diablo, taflathos/Me Lene Zoi, activemember/Astegi Balanta, portishead/Mysterons)
+        // B: (massiveattack/Live With Me, kendrick/HUMBLE., jcole/cLOUDs, unused)
+        uFxWeightsA: { value: new THREE.Vector4(0, 0, 0, 0) },
+        uFxWeightsB: { value: new THREE.Vector4(0, 0, 0, 0) },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -396,7 +410,8 @@ export class PixelWorld {
         uniform vec3 uBeatColor;
         uniform vec3 uBeatColor2;
         uniform float uBeatPhase;
-        uniform float uCloudNebula;
+        uniform vec4 uFxWeightsA;
+        uniform vec4 uFxWeightsB;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -517,12 +532,189 @@ export class PixelWorld {
             vec3 cloudCol = mix(uSkyHorizon * 1.15, mix(uSunCore, uBeatColor, 0.42), exp(-sunDist * 2.1) * (0.62 + uSunBeat * 0.36));
             col = mix(col, cloudCol, cloudBand * 0.26);
 
-            // 2B. J. COLE "cLOUDs" — SWARMING COSMIC CLOUD-NEBULA VORTEX AROUND THE SUN & SCENE!
+            // =========================================================================
+            // 2B. BESPOKE LYRIC-INSPIRED TRACK ATMOSPHERES (smooth cross-fade on BPM!)
+            // =========================================================================
+            float fxDiablo       = uFxWeightsA.x;
+            float fxTafLathos    = uFxWeightsA.y;
+            float fxActiveMember = uFxWeightsA.z;
+            float fxPortishead   = uFxWeightsA.w;
+            float fxMassive      = uFxWeightsB.x;
+            float fxKendrick     = uFxWeightsB.y;
+            float fxJCole        = uFxWeightsB.z;
+
+            // [1] MAC MILLER — "DIABLO" (Rap Diablo):
+            //     Twin sweeping golden-crimson solar "Diablo" flame horns crowning the glowing sun
+            //     + rising jazz-smoke musical embers drifting skyward past Balloonerism on 80 BPM!
+            if (fxDiablo > 0.005) {
+              float absX = abs(sunDelta.x);
+              // Twin graceful curved horns sweeping upward & inward from the sun's crown
+              float hornY = sunDelta.y - 0.12;
+              float hornCurveX = 0.21 + hornY * 0.42 - hornY * hornY * 1.15;
+              float hornDist = abs(absX - hornCurveX);
+              float hornTaper = mix(0.048, 0.008, clamp(hornY / 0.34, 0.0, 1.0));
+              float hornNoise = fbm(vec2(absX * 9.0, hornY * 11.0 - uTime * 2.6));
+              float hornMask = exp(-pow(hornDist / (hornTaper * (0.75 + 0.5 * hornNoise)), 2.0))
+                             * smoothstep(-0.02, 0.05, hornY) * smoothstep(0.36, 0.08, hornY);
+              vec3 diabloCol = mix(vec3(0.95, 0.32, 0.16), mix(uSunCore, uBeatColor, 0.45), hornNoise * 0.72 + uSunBeat * 0.28);
+              col += diabloCol * hornMask * fxDiablo * (0.68 + uSunBeat * 0.62);
+
+              // Subtle rising crimson-gold jazz embers floating upward through the dusk
+              for (int e = 0; e < 8; e++) {
+                float fe = float(e);
+                float ep = fract(uTime * (0.09 + 0.03 * fract(fe * 0.71)) + fe * 0.137);
+                float ex = 0.18 + 0.64 * hash(vec2(fe * 11.3, floor(uTime * (0.09 + 0.03 * fract(fe * 0.71)) + fe * 0.137)));
+                ex += sin(ep * 6.0 + fe * 2.1) * 0.025;
+                float ey = horizon + 0.02 + ep * 0.76;
+                float ed = length((uv - vec2(ex, ey)) * vec2(uAspect, 1.0));
+                float ember = exp(-ed * 95.0) * 1.25 + exp(-ed * 28.0) * 0.25;
+                float eFade = smoothstep(0.0, 0.12, ep) * smoothstep(1.0, 0.62, ep);
+                col += mix(vec3(1.0, 0.45, 0.18), uSunCore, fract(fe * 0.37)) * ember * eFade * fxDiablo * (0.55 + uSunBeat * 0.45);
+              }
+            }
+
+            // [2] SOLTI ft. TAF LATHOS & ASARKOS — "ME LENE ZOI" (Με λένε Ζωή):
+            //     Poetic nocturnal Athens rain streaks shimmering through dusk mist
+            //     + warm steady heartbeat wave radiating across the twilight horizon on 88 BPM!
+            if (fxTafLathos > 0.005) {
+              // Slanted fine silver-gold nocturnal rain falling across the panoramic glass
+              vec2 rUv = vec2(uv.x * uAspect * 34.0 + uv.y * 6.5, uv.y * 9.0 + uTime * 3.8);
+              vec2 rId = floor(rUv);
+              vec2 rF = fract(rUv);
+              float rSeed = hash(rId);
+              if (rSeed > 0.72) {
+                float dropX = abs(rF.x - (0.2 + 0.6 * fract(rSeed * 19.7)));
+                float dropY = smoothstep(0.0, 0.22, rF.y) * smoothstep(0.92, 0.28, rF.y);
+                float streak = exp(-dropX * 26.0) * dropY;
+                vec3 rainCol = mix(uSunCore, uBeatColor2, 0.42);
+                col += rainCol * streak * fxTafLathos * (0.22 + uSunBeat * 0.20) * smoothstep(0.0, 0.16, h);
+              }
+              // Steady warm "Life" heartbeat pulse gliding horizontally across the low mist
+              float hbX = fract(uBeatPhase * 0.5);
+              float hbDist = abs(abs(uv.x - 0.5) - hbX * 0.58);
+              float hbWave = exp(-pow(hbDist / 0.045, 2.0)) * exp(-pow((h - 0.12) / 0.14, 2.0));
+              col += mix(uSunEdge, uSunCore, 0.5) * hbWave * fxTafLathos * (0.28 + uSunBeat * 0.45);
+            }
+
+            // [3] ACTIVE MEMBER — "ΑΣΤΕΓΗ ΜΠΑΛΑΝΤΑ" (Homeless Ballad — "Roof of Stars"):
+            //     10 warm floating sky-lantern embers ascending gently toward a luminous
+            //     poetic constellation arch ("roofless under the open sky") on 78 BPM!
+            if (fxActiveMember > 0.005) {
+              // Delicate glowing star-dome constellation arc sheltering the upper twilight sky
+              vec2 domeDelta = (uv - vec2(0.5, horizon + 0.04)) * vec2(uAspect * 0.62, 1.0);
+              float domeR = length(domeDelta);
+              float domeArc = exp(-pow((domeR - 0.68) / 0.018, 2.0)) * smoothstep(0.18, 0.45, h);
+              float domeDash = 0.55 + 0.45 * sin(atan(domeDelta.y, domeDelta.x) * 26.0 + uTime * 0.35);
+              col += mix(uSunCore, uBeatColor2, 0.45) * domeArc * domeDash * fxActiveMember * (0.26 + uSunBeat * 0.32);
+
+              // Warm rising golden sky-lantern orbs drifting serenely into the night
+              for (int l = 0; l < 10; l++) {
+                float fl = float(l);
+                float lSpd = 0.032 + 0.014 * fract(fl * 0.618);
+                float lp = fract(uTime * lSpd + fl * 0.113);
+                float lCyc = floor(uTime * lSpd + fl * 0.113);
+                float lx = 0.12 + 0.76 * hash(vec2(fl * 23.1, lCyc * 17.9)) + sin(uTime * 0.55 + fl * 1.9) * 0.022;
+                float ly = horizon + 0.03 + lp * 0.78;
+                float ld = length((uv - vec2(lx, ly)) * vec2(uAspect, 1.0));
+                float core = exp(-ld * 125.0) * 1.45;
+                float glow = exp(-ld * 26.0) * (0.32 + uSunBeat * 0.24);
+                float lFade = smoothstep(0.0, 0.14, lp) * smoothstep(1.0, 0.72, lp);
+                vec3 lanternCol = mix(vec3(1.0, 0.68, 0.30), mix(uSunCore, uBeatColor, 0.3), fract(fl * 0.43));
+                col += lanternCol * (core + glow) * lFade * fxActiveMember * 0.82;
+              }
+            }
+
+            // [4] PORTISHEAD — "MYSTERONS" (Roseland NYC):
+            //     Twin eerie Mysterons spectral glowing rings orbiting through the dusk,
+            //     a trembling haunting theremin sine-wave ribbon, & sweeping noir stage spotlights!
+            if (fxPortishead > 0.005) {
+              // Sweeping Roseland NYC chiaroscuro stage spotlight beams from top-left & top-right
+              vec2 spL = uv - vec2(0.14, 1.04);
+              float angL = atan(spL.y, spL.x);
+              float beamL = exp(-pow((angL + 1.18 + sin(uTime * 0.32) * 0.18) / 0.14, 2.0)) * smoothstep(0.0, 0.45, h);
+              vec2 spR = uv - vec2(0.86, 1.04);
+              float angR = atan(spR.y, spR.x);
+              float beamR = exp(-pow((angR + 1.96 - cos(uTime * 0.27) * 0.18) / 0.14, 2.0)) * smoothstep(0.0, 0.45, h);
+              col += mix(uSunCore, uBeatColor2, 0.38) * (beamL + beamR) * fxPortishead * (0.14 + uSunBeat * 0.12);
+
+              // Twin eerie Mysterons spectral glowing rings drifting slowly across the upper sky
+              for (int m = 0; m < 2; m++) {
+                float fm = float(m);
+                float mx = 0.5 + sin(uTime * (0.36 + fm * 0.14) + fm * 3.14159) * 0.26;
+                float my = 0.62 + cos(uTime * (0.28 + fm * 0.11) + fm * 2.1) * 0.14;
+                float md = length((uv - vec2(mx, my)) * vec2(uAspect, 1.0));
+                float mr = 0.055 + 0.014 * sin(uTime * 1.8 + fm * 2.4) + uSunBeat * 0.015;
+                float ring = exp(-pow((md - mr) / 0.009, 2.0)) * 0.85 + exp(-pow((md - mr * 0.58) / 0.014, 2.0)) * 0.35;
+                vec3 mystCol = mix(uBeatColor2, uSunCore, 0.48 + uSunBeat * 0.25);
+                col += mystCol * ring * fxPortishead * (0.55 + uSunBeat * 0.45);
+              }
+
+              // Haunting Portishead theremin sine-wave ribbon shimmering across the mid-sky
+              float thY = 0.48 + sin(uv.x * 16.0 - uTime * 2.8) * (0.018 + uSunBeat * 0.022) * sin(uv.x * 3.14159);
+              float thWave = exp(-abs(uv.y - thY) * 145.0) * smoothstep(0.04, 0.22, uv.x) * smoothstep(0.96, 0.78, uv.x);
+              col += mix(uSunCore, uBeatColor, 0.42) * thWave * fxPortishead * (0.38 + uSunBeat * 0.48);
+            }
+
+            // [5] MASSIVE ATTACK — "LIVE WITH ME":
+            //     Dark hypnotic solar-eclipse concentric pulse rings behind Heligoland's arch
+            //     + moody Bristol nocturnal rain-on-glass streaks on the 91 BPM heartbeat!
+            if (fxMassive > 0.005) {
+              // Concentric moody eclipse rings rippling smoothly out from the sun on 91 BPM
+              for (int er = 0; er < 3; er++) {
+                float fer = float(er);
+                float rp = fract(uBeatPhase * 0.333 + fer * 0.333);
+                float rDist = 0.21 + rp * 0.62;
+                float eRing = exp(-pow((sunDist - rDist) / 0.016, 2.0)) * (1.0 - rp) * smoothstep(0.0, 0.12, rp);
+                col += mix(uBeatColor, uSunCore, 0.35) * eRing * fxMassive * (0.36 + uSunBeat * 0.42);
+              }
+              // Fine moody vertical Bristol night-rain mist streaks
+              vec2 mUv = vec2(uv.x * uAspect * 44.0, uv.y * 7.5 + uTime * 4.4);
+              vec2 mId = floor(mUv);
+              vec2 mF = fract(mUv);
+              float mSeed = hash(mId + 53.1);
+              if (mSeed > 0.76) {
+                float mdx = abs(mF.x - (0.15 + 0.7 * fract(mSeed * 13.3)));
+                float mdy = smoothstep(0.0, 0.25, mF.y) * smoothstep(0.95, 0.30, mF.y);
+                col += mix(uSkyHorizon, uBeatColor2, 0.55) * exp(-mdx * 30.0) * mdy * fxMassive * 0.24 * smoothstep(0.0, 0.14, h);
+              }
+            }
+
+            // [6] KENDRICK LAMAR — "HUMBLE.":
+            //     Seismic 808 bass shockwave rings slamming outward on every 75 BPM downbeat
+            //     + blazing ascending firestorm sparks & golden solar heat-corona flares!
+            if (fxKendrick > 0.005) {
+              // Double seismic bass shockwave slamming outward from behind Kendrick's flaming crown
+              float sw1 = exp(-pow((sunDist - (0.19 + fract(uBeatPhase) * 0.72)) / (0.028 + uSunBeat * 0.022), 2.0));
+              float sw2 = exp(-pow((sunDist - (0.19 + fract(uBeatPhase + 0.5) * 0.72)) / 0.022, 2.0)) * 0.55;
+              vec3 fireGold = mix(vec3(1.0, 0.48, 0.14), uSunCore, 0.52);
+              col += mix(fireGold, uBeatColor, 0.35) * (sw1 + sw2) * fxKendrick * (0.28 + uSunBeat * 0.65) * smoothstep(0.0, 0.14, h);
+
+              // Fierce solar corona flare rays intensifying on every piano/808 hit
+              float kAng = atan(sunDelta.y, sunDelta.x);
+              float kFlare = pow(0.5 + 0.5 * sin(kAng * 14.0 - uTime * 0.9 + fbm(sunDelta * 4.0) * 2.5), 3.0);
+              col += fireGold * kFlare * exp(-sunDist * 2.2) * fxKendrick * (0.18 + uSunBeat * 0.52);
+
+              // Rising firestorm sparks swirling swiftly upward from the horizon
+              for (int s = 0; s < 12; s++) {
+                float fs = float(s);
+                float sp = fract(uTime * (0.18 + 0.07 * fract(fs * 0.618)) + fs * 0.091);
+                float sCyc = floor(uTime * (0.18 + 0.07 * fract(fs * 0.618)) + fs * 0.091);
+                float sx = 0.14 + 0.72 * hash(vec2(fs * 19.7, sCyc * 29.3)) + sin(sp * 8.5 + fs * 2.2) * 0.032;
+                float sy = horizon + 0.01 + sp * 0.80;
+                float sd = length((uv - vec2(sx, sy)) * vec2(uAspect, 1.0));
+                float spark = exp(-sd * 135.0) * 1.55 + exp(-sd * 36.0) * 0.28;
+                float sFade = smoothstep(0.0, 0.09, sp) * smoothstep(1.0, 0.55, sp);
+                col += mix(vec3(1.0, 0.42, 0.12), uSunCore, fract(fs * 0.41)) * spark * sFade * fxKendrick * (0.65 + uSunBeat * 0.55);
+              }
+            }
+
+            // [7] J. COLE — "cLOUDs":
+            //     SWARMING COSMIC CLOUD-NEBULA VORTEX AROUND THE SUN & SCENE!
             //     Billowing volumetric clouds orbiting the sun & surrounding the panoramic window,
             //     pulsing on the 85 BPM beat & shifting harmoniously across the scene's twilight palette!
             float cloudSwarmVeil = 0.0;
             vec3 cloudSwarmVeilCol = uSunCore;
-            if (uCloudNebula > 0.005) {
+            if (fxJCole > 0.005) {
               float cAng = atan(sunDelta.y, sunDelta.x);
               float cRad = sunDist;
 
@@ -561,12 +753,12 @@ export class PixelWorld {
               litCloud += mix(uSunCore, uBeatColor, 0.45) * rimLit * (0.38 + uSunBeat * 0.52);
 
               // Blend billowing nebula clouds richly into the sky + additive cosmic nebula glow
-              float strength = uCloudNebula * (0.58 + uSunBeat * 0.26);
+              float strength = fxJCole * (0.58 + uSunBeat * 0.26);
               col = mix(col, litCloud, clamp(cloudMask * strength * 0.82, 0.0, 0.84));
-              col += nebCloudCol * solarRing * fineWisp * uCloudNebula * (0.28 + uSunBeat * 0.44);
+              col += nebCloudCol * solarRing * fineWisp * fxJCole * (0.28 + uSunBeat * 0.44);
 
               // Save translucent swirling wisp to drape softly over the sun's outer rim
-              cloudSwarmVeil = smoothstep(0.46, 0.82, nB) * smoothstep(0.06, 0.22, cRad) * uCloudNebula;
+              cloudSwarmVeil = smoothstep(0.46, 0.82, nB) * smoothstep(0.06, 0.22, cRad) * fxJCole;
               cloudSwarmVeilCol = mix(uSunCore, nebCloudCol, 0.55);
             }
 
@@ -699,12 +891,37 @@ export class PixelWorld {
             float sparkle = smoothstep(-0.1, 0.72, ripple + 0.18 * (1.0 - seaDepth));
             vec3 reflCol = mix(mix(uSunEdge, uSunCore, 0.45 + 0.35 * (1.0 - seaDepth)), uBeatColor, 0.25 + uSunBeat * 0.24);
             water += reflCol * sunPath * (0.28 + sparkle * 0.68) * (1.0 + uSunBeat * 0.48) * smoothstep(0.0, 0.04, seaDepth);
-            // Soft broad night-aurora & cLOUDs nebula reflection shimmering gently on the outer dark sea
+            // Soft broad night-aurora & track-specific sea reflections shimmering on the Aegean water
+            float fxSeaTaf   = uFxWeightsA.y;
+            float fxSeaMass  = uFxWeightsB.x;
+            float fxSeaKend  = uFxWeightsB.y;
+            float fxSeaJCole = uFxWeightsB.z;
             float auroraWater = (0.5 + 0.5 * sin(uv.x * 5.0 + uTime * 0.3 + ripple * 0.6)) * (1.0 - seaDepth * 0.55);
-            water += uBeatColor2 * auroraWater * (0.04 + uSunBeat * 0.09 + uCloudNebula * (0.08 + uSunBeat * 0.14)) * smoothstep(0.0, 0.18, seaDepth);
-            if (uCloudNebula > 0.005) {
+            water += uBeatColor2 * auroraWater * (0.04 + uSunBeat * 0.09 + fxSeaJCole * (0.08 + uSunBeat * 0.14)) * smoothstep(0.0, 0.18, seaDepth);
+            if (fxSeaJCole > 0.005) {
               float cloudSea = 0.5 + 0.5 * sin(uv.x * 8.5 - uTime * 0.55 + ripple * 1.1);
-              water += mix(uBeatColor, uSunCore, 0.35) * cloudSea * uCloudNebula * (0.07 + uSunBeat * 0.12) * (1.0 - seaDepth * 0.5) * smoothstep(0.0, 0.12, seaDepth);
+              water += mix(uBeatColor, uSunCore, 0.35) * cloudSea * fxSeaJCole * (0.07 + uSunBeat * 0.12) * (1.0 - seaDepth * 0.5) * smoothstep(0.0, 0.12, seaDepth);
+            }
+            if (fxSeaTaf > 0.005) {
+              // Concentric nocturnal raindrop ripples expanding across the Aegean water under Taf Lathos & dog!
+              for (int rr = 0; rr < 4; rr++) {
+                float frr = float(rr);
+                float rp = fract(uTime * 0.55 + frr * 0.27);
+                float rCyc = floor(uTime * 0.55 + frr * 0.27);
+                vec2 rCenter = vec2(0.18 + 0.64 * hash(vec2(frr * 13.7, rCyc * 19.3)), horizon * (0.28 + 0.58 * hash(vec2(frr * 29.1, rCyc * 7.3))));
+                vec2 rD = (uv - rCenter) * vec2(uAspect, 3.6);
+                float rRing = exp(-pow((length(rD) - rp * 0.22) / 0.012, 2.0)) * (1.0 - rp);
+                water += mix(uSunCore, uBeatColor2, 0.4) * rRing * fxSeaTaf * 0.38;
+              }
+            }
+            if (fxSeaMass > 0.005) {
+              // Moody fractured mirror reflections shimmering on dark Bristol water for Massive Attack
+              float shard = smoothstep(0.55, 0.96, sin(uv.x * 38.0 + ripple * 4.2 + uBeatPhase * 3.14));
+              water += mix(uBeatColor, uSunCore, 0.3) * shard * fxSeaMass * (0.08 + uSunBeat * 0.14) * (1.0 - seaDepth * 0.5);
+            }
+            if (fxSeaKend > 0.005) {
+              // Fiery golden-amber reflection pulsing on the Aegean waves beneath Kendrick's flaming head
+              water += vec3(1.0, 0.48, 0.16) * sunPath * fxSeaKend * (0.16 + uSunBeat * 0.34) * smoothstep(0.0, 0.08, seaDepth);
             }
 
             // Subtle island reflection darkening near left/right edges
@@ -2055,9 +2272,14 @@ export class PixelWorld {
     this._beatPaletteColor.lerp(this._targetBeatColor, Math.min(1, dt * 2.5))
     this._beatPaletteColor2.lerp(this._targetBeatColor2, Math.min(1, dt * 2.1))
 
-    // Smoothly bloom the swirling cloud-nebula vortex whenever J. Cole "cLOUDs" is active!
-    const cloudNebulaTarget = this.jukeboxVisualKey === 'jcole' && !this.curtainsForcedOpen ? 1.0 : 0.0
-    this.cloudNebula += (cloudNebulaTarget - this.cloudNebula) * Math.min(1, dt * 1.45)
+    // Smoothly cross-fade all 7 lyric-inspired track atmosphere weights!
+    const fxRate = Math.min(1, dt * 1.55)
+    const activeFx = this.curtainsForcedOpen ? 'none' : this.jukeboxEffectKey
+    Object.keys(this._fxWeights).forEach((k) => {
+      const target = activeFx === k ? 1.0 : 0.0
+      this._fxWeights[k] += (target - this._fxWeights[k]) * fxRate
+      if (this._fxWeights[k] < 0.001 && target === 0) this._fxWeights[k] = 0
+    })
 
     // Update Aegean panoramic window shader
     const vu = this.vistaMat.uniforms
@@ -2075,7 +2297,18 @@ export class PixelWorld {
     vu.uBeatColor.value.copy(this._beatPaletteColor)
     vu.uBeatColor2.value.copy(this._beatPaletteColor2)
     vu.uBeatPhase.value = this._beatColorPhase
-    vu.uCloudNebula.value = this.cloudNebula
+    vu.uFxWeightsA.value.set(
+      this._fxWeights.macmiller,
+      this._fxWeights.taflathos,
+      this._fxWeights.activemember,
+      this._fxWeights.portishead
+    )
+    vu.uFxWeightsB.value.set(
+      this._fxWeights.massiveattack,
+      this._fxWeights.kendrick,
+      this._fxWeights.jcole,
+      0.0
+    )
 
     // Smoothly open matte-black window curtains as user scrolls down (or wide open in Scene Mode / Nuke Easter egg!)
     const openForced = this.curtainsForcedOpen || this.sceneViewOpen
