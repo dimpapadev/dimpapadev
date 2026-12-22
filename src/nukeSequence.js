@@ -3,6 +3,7 @@ import vibeCoderSrc from './assets/vibe-coder.webp'
 import devBathrobeSrc from './assets/dev-bathrobe.webp'
 import devBathrobeHandsSrc from './assets/dev-bathrobe-hands.webp'
 import nukeMushroomSrc from './assets/nuke-mushroom.webp'
+import madnessCrt0Src from './assets/madness-crt-0.webp'
 import madnessCrt1Src from './assets/madness-crt-1.webp'
 import madnessCrt2Src from './assets/madness-crt-2.webp'
 
@@ -88,9 +89,11 @@ export class NukeSequence {
     if (this.ferrisImg) this.ferrisImg.src = devBathrobeSrc
     if (this.ferrisImgHands) this.ferrisImgHands.src = devBathrobeHandsSrc
 
-    // Preload photorealistic nuclear mushroom cloud VFX sprite + CRT red-pill Easter egg photos
+    // Preload photorealistic nuclear mushroom cloud VFX sprite + CRT red-pill Easter egg trilogy
     this.mushroomImg = new Image()
     this.mushroomImg.src = nukeMushroomSrc
+    this._preloadMadness0 = new Image()
+    this._preloadMadness0.src = madnessCrt0Src
     this._preloadMadness1 = new Image()
     this._preloadMadness1.src = madnessCrt1Src
     this._preloadMadness2 = new Image()
@@ -229,22 +232,20 @@ export class NukeSequence {
     this.palmRight?.classList.add('palm-empty')
 
     if (this.ferrisCrt && this.ferrisPhoto) {
-      // Display ONLY Photo 1 inside the programmer's CRT monitor head
-      this.ferrisPhoto.src = madnessCrt1Src
-      this.ferrisCrt.classList.add('photo-mode')
-      this.ferrisCrt.classList.remove('crt-snap')
-      void this.ferrisCrt.offsetWidth
-      this.ferrisCrt.classList.add('crt-snap')
-
-      // Hold static for exactly 5 seconds, then snap cleanly to Photo 2!
-      this._schedule(() => {
+      const showCrtPhoto = (src, playTick = false) => {
         if (!this.active || !this.madnessCaught || !this.ferrisPhoto || !this.ferrisCrt) return
-        this.ferrisPhoto.src = madnessCrt2Src
-        this.audio.playKeyTick()
+        this.ferrisPhoto.src = src
+        this.ferrisCrt.classList.add('photo-mode')
+        if (playTick) this.audio.playKeyTick()
         this.ferrisCrt.classList.remove('crt-snap')
         void this.ferrisCrt.offsetWidth
         this.ferrisCrt.classList.add('crt-snap')
-      }, 5000)
+      }
+
+      // 0s: Photo 1 (Melissanidis) static for 5s -> 5s: Photo 2 (Vieirinha) static for 5s -> 10s: Photo 3 (Savvidis)
+      showCrtPhoto(madnessCrt0Src, false)
+      this._schedule(() => showCrtPhoto(madnessCrt1Src, true), 5000)
+      this._schedule(() => showCrtPhoto(madnessCrt2Src, true), 10000)
     }
   }
 
