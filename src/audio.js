@@ -765,7 +765,10 @@ export class RetroAudio {
       playFromCue()
     } else {
       el.addEventListener('loadedmetadata', playFromCue, { once: true })
-      el.load()
+      if (!el.dataset.loading) {
+        el.dataset.loading = '1'
+        el.load()
+      }
     }
   }
 

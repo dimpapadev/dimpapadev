@@ -76,6 +76,7 @@ export class NukeSequence {
     this.pleaShown = false
     this.madnessDodges = 0
     this.madnessCaught = false
+    this._lastDodgeMs = 0
     this.handsRevealed = false
     this.handsRevealTime = 0
 
@@ -108,15 +109,16 @@ export class NukeSequence {
     if (this.madnessBtn) {
       const dodgeOnApproach = (e) => {
         if (!this.active || this.madnessCaught || !this.palmRight?.classList.contains('visible')) return
-        // Dodge playfully for the first 5 attempts, then yield so a persistent user can finally click it!
-        if (this.madnessDodges < 5) {
-          e.preventDefault()
-          e.stopPropagation()
-          this._dodgeMadnessButton(e)
-        }
+        if (this.madnessDodges >= 5 || this.madnessBtn.classList.contains('catchable')) return
+        const now = performance.now()
+        if (now - this._lastDodgeMs < 200) return
+        this._lastDodgeMs = now
+        // Dodge playfully for the first 5 hover attempts, then stop dodging so click catches it cleanly on first try!
+        e.preventDefault()
+        e.stopPropagation()
+        this._dodgeMadnessButton(e)
       }
       this.madnessBtn.addEventListener('pointerenter', dodgeOnApproach)
-      this.madnessBtn.addEventListener('focus', dodgeOnApproach)
       this.madnessBtn.addEventListener('click', (e) => {
         if (!this.active || this.madnessCaught || !this.palmRight?.classList.contains('visible')) return
         e.preventDefault()
@@ -152,16 +154,17 @@ export class NukeSequence {
     const cursorX = e?.clientX ?? btnRect.left + btnRect.width / 2
     const cursorY = e?.clientY ?? btnRect.top + btnRect.height / 2
 
-    // Pick a playful far-away corner/edge spot away from cursor AND away from the CRT monitor & senses button
-    const padX = Math.max(120, btnRect.width * 0.65)
-    const padY = 64
+    // Pick a playful far-away corner/edge spot strictly clamped inside the visible viewport!
+    const padX = Math.max(128, btnRect.width * 0.65)
+    const padY = 68
+    const safeH = Math.min(vh, document.documentElement.clientHeight || vh)
     const candidates = [
       { x: padX, y: padY },
       { x: vw - padX, y: padY },
-      { x: padX, y: vh * 0.52 },
-      { x: vw - padX, y: vh * 0.52 },
-      { x: padX, y: vh - padY * 1.4 },
-      { x: vw - padX, y: vh - padY * 1.4 },
+      { x: padX, y: safeH * 0.48 },
+      { x: vw - padX, y: safeH * 0.48 },
+      { x: padX, y: safeH - padY },
+      { x: vw - padX, y: safeH - padY },
     ]
 
     let best = candidates[this.madnessDodges % candidates.length]
@@ -411,6 +414,7 @@ export class NukeSequence {
     this.pleaShown = false
     this.madnessDodges = 0
     this.madnessCaught = false
+    this._lastDodgeMs = 0
     this.handsRevealed = false
     this.handsRevealTime = 0
     this.palmLeft?.classList.remove('visible')
@@ -480,6 +484,7 @@ export class NukeSequence {
     this.pleaShown = false
     this.madnessDodges = 0
     this.madnessCaught = false
+    this._lastDodgeMs = 0
     this.handsRevealed = false
     this.handsRevealTime = 0
     this._setShake(0, 0)

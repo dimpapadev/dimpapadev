@@ -443,6 +443,10 @@ export class AmbientTrack {
     this.tempTrack = null
     this.customTrack = this._preTempCustomTrack
     this.userMuted = this._preTempUserMuted
+    this.playing = false
+    this._lastYtTime = 0
+    this._lastYtPollMs = performance.now()
+    this._localFallbackStartMs = performance.now()
     const prev = this.getCurrentTrack()
 
     if (this.ready && this.player) {

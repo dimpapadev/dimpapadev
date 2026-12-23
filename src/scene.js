@@ -305,6 +305,13 @@ export class PixelWorld {
 
   forceCurtainsOpen(enabled) {
     this.curtainsForcedOpen = !!enabled
+    if (this.curtainsForcedOpen) {
+      // Immediately clear active Exit Music sea/heart/ferryman layers so the Red Button sequence starts crisp!
+      this._fxWeights.exitmusic = 0
+      if (this.exitMusicMesh) this.exitMusicMesh.visible = false
+      if (this.ferrymanMesh) this.ferrymanMesh.visible = false
+      if (this.balloonMesh) this.balloonMesh.visible = false
+    }
   }
 
   setSceneViewOpen(enabled) {
