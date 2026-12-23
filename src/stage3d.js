@@ -612,18 +612,18 @@ export class ForegroundStage {
     //       - Yorkshire Terrier patrolling the clear foreground carpet lane (y = -0.948) WELL IN FRONT of MPC & cat!
     const specs = compact
       ? [
-          // Clean, pixel-verified portrait-mobile studio arrangement (zero left/right clipping, zero hotspot overlap!)
-          { id: 'hearth',     h: 0.162, x: 0.0,               y: -0.606, shW: 1.06, shH: 0.12, shY: 0.005 },
-          { id: 'plant',      h: 0.36,  x: aspect * 0.875,    y: -0.635, shW: 0.78, shH: 0.14, shY: 0.018 },
-          { id: 'vinyl',      h: 0.174, x: -aspect * 0.71,    y: -0.620, shW: 0.94, shH: 0.14, shY: 0.014 },
-          { id: 'lamp',       h: 0.132, x: aspect * 0.72,     y: -0.648, shW: 0.88, shH: 0.22, shY: 0.032 },
-          { id: 'mpc',        h: 0.14,  x: -aspect * 0.30,    y: -0.825, shW: 0.94, shH: 0.20, shY: 0.035 },
-          { id: 'radiohead',  h: 0.062, x: -0.085,            y: -0.706, shW: 0.96, shH: 0.42, shY: 0.045 },
-          { id: 'okcomputer', h: 0.062, x:  0.095,            y: -0.706, shW: 0.96, shH: 0.42, shY: 0.045 },
-          { id: 'cat',        h: 0.132, x: aspect * 0.62,     y: -0.896, shW: 0.92, shH: 0.22, shY: 0.032 },
-          { id: 'dev',        h: 0.312, x: -aspect * 0.64,    y: -0.942, shW: 0.92, shH: 0.16, shY: 0.055 },
-          { id: 'devGaze',    h: 0.325, x: 0.02,              y: -0.862, shW: 1.05, shH: 0.14, shY: 0.022 },
-          { id: 'dog',        h: 0.122, x: this.dogX,         y: -0.962, shW: 0.82, shH: 0.22, shY: 0.028 },
+          // Full web-parity portrait-mobile studio arrangement — EVERY prop fits cleanly inside 0..100vw with zero clipping!
+          { id: 'hearth',     h: 0.145, x: 0.0,               y: -0.606, shW: 1.06, shH: 0.12, shY: 0.005 },
+          { id: 'plant',      h: 0.235, x: aspect * 0.89,     y: -0.625, shW: 0.78, shH: 0.14, shY: 0.018 },
+          { id: 'vinyl',      h: 0.155, x: -aspect * 0.69,    y: -0.618, shW: 0.94, shH: 0.14, shY: 0.014 },
+          { id: 'lamp',       h: 0.114, x: aspect * 0.64,     y: -0.648, shW: 0.88, shH: 0.22, shY: 0.032 },
+          { id: 'mpc',        h: 0.064, x: -aspect * 0.27,    y: -0.822, shW: 0.94, shH: 0.20, shY: 0.035 },
+          { id: 'radiohead',  h: 0.056, x: -0.078,            y: -0.694, shW: 0.96, shH: 0.42, shY: 0.045 },
+          { id: 'okcomputer', h: 0.056, x:  0.082,            y: -0.694, shW: 0.96, shH: 0.42, shY: 0.045 },
+          { id: 'cat',        h: 0.125, x: aspect * 0.66,     y: -0.896, shW: 0.92, shH: 0.22, shY: 0.032 },
+          { id: 'dev',        h: 0.272, x: -aspect * 0.70,    y: -0.946, shW: 0.92, shH: 0.16, shY: 0.055 },
+          { id: 'devGaze',    h: 0.305, x: 0.02,              y: -0.862, shW: 1.05, shH: 0.14, shY: 0.022 },
+          { id: 'dog',        h: 0.114, x: this.dogX,         y: -0.962, shW: 0.82, shH: 0.22, shY: 0.028 },
         ]
       : [
           { id: 'hearth',     h: 0.258, x: 0.0,               y: -0.606, shW: 1.06, shH: 0.12, shY: 0.005 },
@@ -642,8 +642,7 @@ export class ForegroundStage {
     specs.forEach(({ id, h, x, y, shW, shH, shY }) => {
       const p = this.props[id]
       if (!p) return
-      if (id === 'plant' || id === 'mpc') p.group.visible = !compact
-      else if (id !== 'devGaze') p.group.visible = true
+      if (id !== 'devGaze') p.group.visible = true
       const w = h * p.aspect
       p.w = w
       p.h = h

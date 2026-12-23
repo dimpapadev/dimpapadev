@@ -2929,7 +2929,13 @@ main,
 body.scene-only main,
 body.scene-only #progress-track {
   opacity: 0;
-  pointer-events: none;
+  visibility: hidden;
+  pointer-events: none !important;
+}
+
+body.scene-only main *,
+body.scene-only #progress-track * {
+  pointer-events: none !important;
 }
 
 body.scene-only .hud-left,
@@ -2975,7 +2981,9 @@ body.scene-only::-webkit-scrollbar {
 
 /* Cleanly clear foreground CV cards & HUD when the red-button sequence runs */
 body.nuke-active main,
+body.nuke-active main *,
 body.nuke-active #hud,
+body.nuke-active #hud *,
 body.nuke-active #progress-track,
 body.nuke-active #cat-zzz-float,
 body.nuke-active #stage-hotspots,
@@ -2986,6 +2994,10 @@ body.nuke-active .pet-dock {
   opacity: 0 !important;
   pointer-events: none !important;
   transition: opacity 0.45s ease !important;
+}
+
+body.nuke-active main {
+  visibility: hidden !important;
 }
 
 /* Outside-the-window cinematic layer (strictly clipped to panoramic Aegean window, behind #stage3d) */
@@ -3574,4 +3586,82 @@ body.nuke-active .pet-dock {
   0%, 100% { transform: translate(-50%, -50%) rotate(0deg); }
   25% { transform: translate(calc(-50% - 1.5px), calc(-50% + 1px)) rotate(-1deg); }
   75% { transform: translate(calc(-50% + 1.5px), calc(-50% - 1px)) rotate(1deg); }
+}
+
+/* ============================================================
+   MOBILE OVERRIDES FOR NUKE & FERRIS BUELLER SEQUENCE
+   (Must live AFTER desktop nuke/ferris rules to win the cascade!)
+   ============================================================ */
+@media (max-width: 680px) {
+  .speech-bubble.galvanize-chant {
+    max-width: min(215px, 68vw);
+    font-size: 6.5px;
+    line-height: 1.55;
+    padding: 7px 9px;
+  }
+
+  .fine-meme-card {
+    padding: 4px 6px 5px;
+    border-radius: 8px;
+    border-width: 1px;
+  }
+  .fine-meme-header {
+    font-size: 6px;
+    gap: 4px;
+    margin-bottom: 3px;
+    letter-spacing: 0.04em;
+  }
+  .fine-dot {
+    width: 5px;
+    height: 5px;
+  }
+  #fine-meme-img {
+    width: clamp(62px, 19vw, 80px);
+  }
+
+  #vibe-coder-wrap {
+    height: 36%;
+    bottom: 2%;
+  }
+  #vibe-coder-bubble {
+    white-space: normal;
+    max-width: min(200px, 72vw);
+    text-align: center;
+    font-size: 7.5px;
+    line-height: 1.45;
+    padding: 7px 9px;
+    border-width: 2px;
+  }
+  #vibe-coder-bubble.shout {
+    font-size: 10.5px;
+    padding: 8px 11px;
+  }
+  #falling-nuke svg {
+    width: 34px;
+    height: 72px;
+  }
+
+  .ferris-palm.palm-left {
+    left: 24%;
+    top: 60.5%;
+  }
+  .ferris-palm.palm-right {
+    left: 76%;
+    top: 60.5%;
+  }
+  .ferris-btn {
+    font-size: 7.8px;
+    padding: 6px 9px 6px 7px;
+    gap: 5px;
+  }
+  .matrix-pill {
+    width: 14px;
+    height: 7.5px;
+  }
+  .matrix-pill::after {
+    left: 2px;
+    top: 1.5px;
+    width: 9px;
+    height: 2px;
+  }
 }

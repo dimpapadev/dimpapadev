@@ -2461,11 +2461,12 @@ export class PixelWorld {
     const aspect = this.aspect || window.innerWidth / Math.max(1, window.innerHeight)
     const isPortrait = aspect < 0.92
 
-    // Wide panoramic Aegean window on desktop/tablet; sleek edge-to-edge architectural frame on portrait mobile!
+    // Keep identical architectural proportion on BOTH desktop and portrait mobile:
+    // Left & right museum gallery walls flank the panoramic Aegean window so all 6 clickable wall posters show cleanly!
     let wallWidth
     if (isPortrait) {
-      this.winHalfW = Math.max(0.32, aspect * 0.91)
-      wallWidth = Math.max(0.03, aspect - this.winHalfW)
+      wallWidth = Math.max(0.115, aspect * 0.27)
+      this.winHalfW = Math.max(0.24, aspect - wallWidth)
     } else {
       wallWidth = Math.max(0.28, Math.min(0.46, aspect * 0.255))
       this.winHalfW = Math.max(0.55, aspect - wallWidth)
@@ -2557,27 +2558,30 @@ export class PixelWorld {
       this.curtainCapR.position.set(rodW / 2 + 0.006, curtainTopY + 0.004, 0.026)
     }
 
-    // Symmetric 3x3 museum gallery columns on left & right studio walls!
+    // Symmetric 3x3 museum gallery columns on left & right studio walls — visible & selectable on BOTH web and mobile!
     // Left wall:  Kendrick Lamar (top) · Nick Waterhouse Never Twice (middle) · Portishead Dummy (bottom)
     // Right wall: J. Cole (top)        · Fontaines D.C. Romance (middle)      · Massive Attack Mezzanine (bottom)
-    const maxFrameW = Math.max(0.14, wallWidth * 0.64)
-    const maxFrameH = 0.26
+    const maxFrameW = isPortrait ? wallWidth * 0.80 : Math.max(0.14, wallWidth * 0.64)
+    const maxFrameH = isPortrait ? 0.165 : 0.26
     this.artFrames.forEach((group) => {
       const { side, row, artAspect, imgPlane, matBoard, innerBevel, outerFrame, shadow, wallWash, lightBar } =
         group.userData
       const wallCenterX = side === 'left' ? -(this.winHalfW + wallWidth / 2) : this.winHalfW + wallWidth / 2
-      const frameY = row === 'top' ? 0.62 : row === 'middle' ? 0.26 : -0.10
+      const frameY = isPortrait
+        ? (row === 'top' ? 0.56 : row === 'middle' ? 0.24 : -0.08)
+        : (row === 'top' ? 0.62 : row === 'middle' ? 0.26 : -0.10)
       group.position.set(wallCenterX, frameY, -2.05)
 
-      let artW = Math.min(maxFrameW, 0.27) - 0.05
+      const matPad = isPortrait ? 0.007 : 0.018
+      const framePad = isPortrait ? 0.006 : 0.014
+      const padTotal = (matPad + framePad) * 2
+      let artW = Math.max(0.04, Math.min(maxFrameW, 0.27) - padTotal)
       let artH = artW / Math.max(0.4, artAspect)
-      if (artH > maxFrameH - 0.045) {
-        artH = maxFrameH - 0.045
+      if (artH > maxFrameH - padTotal) {
+        artH = Math.max(0.04, maxFrameH - padTotal)
         artW = artH * artAspect
       }
 
-      const matPad = 0.018
-      const framePad = 0.014
       const matW = artW + matPad * 2
       const matH = artH + matPad * 2
       const outW = matW + framePad * 2
@@ -2585,18 +2589,17 @@ export class PixelWorld {
 
       imgPlane.scale.set(artW / 0.28, artH / 0.28, 1)
       matBoard.scale.set(matW / 0.33, matH / 0.33, 1)
-      innerBevel.scale.set((matW + 0.006) / 0.34, (matH + 0.006) / 0.34, 1)
+      innerBevel.scale.set((matW + 0.004) / 0.34, (matH + 0.004) / 0.34, 1)
       outerFrame.scale.set(outW / 0.36, outH / 0.36, 1)
       shadow.scale.set((outW * 1.18) / 0.4, (outH * 1.18) / 0.4, 1)
-      wallWash.scale.set(outW * 2.1, outH * 1.75, 1)
+      wallWash.scale.set(outW * 2.0, outH * 1.7, 1)
       wallWash.position.set(0, outH * 0.42, -0.04)
-      lightBar.position.set(0, outH / 2 + 0.022, 0.01)
+      lightBar.position.set(0, outH / 2 + (isPortrait ? 0.012 : 0.022), 0.01)
       lightBar.scale.set(Math.min(1.1, outW / 0.26), 1, 1)
 
       group.userData.outW = outW
       group.userData.outH = outH
-      // Hide gracefully on portrait / narrow mobile screens where side wall pillars tuck in
-      group.visible = !isPortrait && aspect >= 0.95 && wallWidth > 0.24
+      group.visible = wallWidth > 0.09
     })
 
     // Sync recessed ceiling cove light, minimalist brass wall sconces & windowsill vignettes!
@@ -2777,14 +2780,16 @@ export class PixelWorld {
           ? -(this.winHalfW + wallWidth / 2)
           : this.winHalfW + wallWidth / 2
         g.position.set(wallCenterX, -0.34, -2.02)
-        g.visible = wallWidth > 0.24
+        const sScale = wallWidth < 0.22 ? 0.65 : 1.0
+        g.scale.set(sScale, sScale, 1)
+        g.visible = wallWidth > 0.09
       })
     }
 
     if (this.sillLeftVignette && this.sillRightVignette) {
       this.sillLeftVignette.position.set(-this.winHalfW * 0.80, SILL_Y + 0.005, 0)
       this.sillRightVignette.position.set(this.winHalfW * 0.82, SILL_Y + 0.005, 0)
-      this.sillGroup.visible = winW > 0.9
+      this.sillGroup.visible = winW > 0.58
     }
   }
 

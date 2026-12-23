@@ -347,8 +347,11 @@ export class NukeSequence {
 
     // Anchor "This is fine." alert card cleanly inside the upper-left corner of the Aegean window on every aspect ratio!
     if (this.fineOverlay) {
-      this.fineOverlay.style.left = `${Math.round(rect.left + Math.max(14, rect.width * 0.018))}px`
-      this.fineOverlay.style.top = `${Math.round(rect.top + Math.max(14, rect.height * 0.032))}px`
+      const compact = window.innerWidth < 680
+      const padX = compact ? 6 : Math.max(14, rect.width * 0.018)
+      const padY = compact ? 8 : Math.max(14, rect.height * 0.032)
+      this.fineOverlay.style.left = `${Math.round(rect.left + padX)}px`
+      this.fineOverlay.style.top = `${Math.round(rect.top + padY)}px`
     }
 
     if (this.fxCanvas) {
