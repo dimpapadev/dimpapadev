@@ -4,6 +4,7 @@ import { ForegroundStage } from './stage3d.js'
 import { RetroAudio } from './audio.js'
 import { AmbientTrack, POSTER_TRACKS } from './ambientTrack.js'
 import { ExitMusicScene } from './exitMusicScene.js'
+import { MysteronsScene } from './mysteronsScene.js'
 import {
   RADAR_ATTRIBUTES,
   LIFECYCLE_STAGES,
@@ -1602,25 +1603,32 @@ let cachedCatX = 1100
 let lastAccentHex = ''
 let rafRunning = false
 
-// ---------------- Bespoke Exit Music (For a Film) Lyric-Wall & Beating Heart Mini-Scene ----------------
-// Rendered to an offscreen canvas & mounted as a live WebGL plane at z = -3.4 strictly BEHIND the window mullions & black curtains!
+// ---------------- Bespoke Mini-Scenes (Exit Music & Portishead Mysterons) ----------------
+// Rendered to offscreen canvases & mounted as live WebGL planes strictly BEHIND the window mullions & black curtains!
 const exitMusicScene = new ExitMusicScene()
 world.setExitMusicCanvas(exitMusicScene.canvas)
+
+const mysteronsScene = new MysteronsScene()
+world.setMysteronsCanvas(mysteronsScene.canvas)
 
 function updateSkyLyrics(beatEnergy = 0) {
   const cur = ambient.getCurrentTrack()
   const isExit = cur?.id === 'exitmusic' && !nukeSequence?.active
-  const tSec = isExit ? ambient.getPlaybackTimeSec() : 0
-  world.setExitMusicTime(tSec)
-  stage3d.setWindowGazeMode(isExit)
-  const dirty = exitMusicScene.render({ isActive: isExit, songSec: tSec, beatEnergy })
-  world.markExitMusicDirty(dirty && exitMusicScene.active)
+  const isMysterons = cur?.id === 'portishead' && !nukeSequence?.active
+  const tSec = isExit || isMysterons ? ambient.getPlaybackTimeSec() : 0
+  world.setExitMusicTime(isExit ? tSec : 0)
+  stage3d.setWindowGazeMode(isExit || isMysterons)
+  const dirtyExit = exitMusicScene.render({ isActive: isExit, songSec: isExit ? tSec : 0, beatEnergy })
+  world.markExitMusicDirty(dirtyExit && exitMusicScene.active)
+  const dirtyMyst = mysteronsScene.render({ isActive: isMysterons, songSec: isMysterons ? tSec : 0, beatEnergy })
+  world.markMysteronsDirty(dirtyMyst && mysteronsScene.active)
 }
 
 function syncStaticStageLayout() {
   const wr = world.getWindowScreenRect()
   if (wr && wr.width > 0 && wr.height > 0) {
     exitMusicScene.resize(wr.width, wr.height)
+    mysteronsScene.resize(wr.width, wr.height)
   }
   const devHead = stage3d.getDevHeadScreen()
   const catHead = stage3d.getCatHeadScreen()

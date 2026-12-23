@@ -306,9 +306,11 @@ export class PixelWorld {
   forceCurtainsOpen(enabled) {
     this.curtainsForcedOpen = !!enabled
     if (this.curtainsForcedOpen) {
-      // Immediately clear active Exit Music sea/heart/ferryman layers so the Red Button sequence starts crisp!
+      // Immediately clear active Exit Music & Mysterons mini-scene layers so the Red Button sequence starts crisp!
       this._fxWeights.exitmusic = 0
+      this._fxWeights.portishead = 0
       if (this.exitMusicMesh) this.exitMusicMesh.visible = false
+      if (this.mysteronsMesh) this.mysteronsMesh.visible = false
       if (this.ferrymanMesh) this.ferrymanMesh.visible = false
       if (this.balloonMesh) this.balloonMesh.visible = false
     }
@@ -370,6 +372,36 @@ export class PixelWorld {
     const show = Boolean(visible) && !this.curtainsForcedOpen
     this.exitMusicMesh.visible = show
     if (show) this.exitMusicTex.needsUpdate = true
+  }
+
+  // Mount the bespoke Portishead "Mysterons" anaglyph noir glitch 2D canvas strictly BEHIND mullions & curtains!
+  setMysteronsCanvas(canvas) {
+    if (!canvas) return
+    const tex = new THREE.CanvasTexture(canvas)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.minFilter = THREE.LinearFilter
+    tex.magFilter = THREE.LinearFilter
+    tex.generateMipmaps = false
+    this.mysteronsTex = tex
+
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+    })
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat)
+    mesh.position.set(0, (SILL_Y + WIN_TOP_Y) / 2, -3.36) // Behind walls/mullions (-2.2) & curtains (-1.92), uniting sky & Beth!
+    mesh.visible = false
+    this.scene.add(mesh)
+    this.mysteronsMesh = mesh
+    this._layoutRoomAndArt()
+  }
+
+  markMysteronsDirty(visible) {
+    if (!this.mysteronsMesh || !this.mysteronsTex) return
+    const show = Boolean(visible) && !this.curtainsForcedOpen
+    this.mysteronsMesh.visible = show
+    if (show) this.mysteronsTex.needsUpdate = true
   }
 
   setHoveredWallArt(id) {
@@ -542,6 +574,19 @@ export class PixelWorld {
           vec2 res = vec2(220.0, 130.0);
           vec2 uv = uRetro > 0.5 ? (floor(vUv * res) + 0.5) / res : vUv;
 
+          // Strictly scoped to Portishead "Mysterons" mini-scene: subtle analog VHS horizontal slip on snares!
+          float fxMyst = uFxWeightsA.w;
+          float mystShear = 0.0;
+          if (fxMyst > 0.005) {
+            float mSnare = smoothstep(0.54, 0.92, uSunBeat);
+            float mTick = floor(uTime * 10.0);
+            float mRow = floor(uv.y * 30.0);
+            float mRowHash = hash(vec2(mRow, mTick));
+            float mSlice = step(0.88 - mSnare * 0.12, mRowHash) * (hash(vec2(mRow + 17.3, mTick)) - 0.5) * (0.014 + mSnare * 0.026);
+            mystShear = mSlice * fxMyst;
+            uv.x = clamp(uv.x + mystShear, 0.001, 0.999);
+          }
+
           // Subtle calm vista horizon (no jittery discrete grid shifting on mouse move)
           float px = uMouse.x * 0.008;
           float py = uMouse.y * 0.004;
@@ -558,6 +603,7 @@ export class PixelWorld {
             // === SERENE COSMIC AEGEAN TWILIGHT SKY ===
             float h = clamp((uv.y - horizon) / (1.0 - horizon), 0.0, 1.0);
             float breath = 0.16 + uSunBeat * 0.84; // smooth organic sky-breathing floor + strong beat swell
+            float noMyst = 1.0 - fxMyst * 0.96; // Suppress warm sunset nebulas/clouds ONLY during Mysterons!
 
             col = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.45, h));
             col = mix(col, uSkyTop, smoothstep(0.40, 1.0, h));
@@ -583,19 +629,19 @@ export class PixelWorld {
             float pulseA = 0.24 + uSunBeat * 0.48 * (0.65 + 0.35 * sin(uBeatPhase * 3.14159));
             float pulseB = 0.20 + uSunBeat * 0.44 * (0.65 + 0.35 * cos(uBeatPhase * 3.14159));
 
-            col += auroraColA * ribbon1 * curtainRays * skyFade * pulseA;
-            col += auroraColB * ribbon2 * (1.15 - curtainRays * 0.45) * skyFade * pulseB;
+            col += auroraColA * ribbon1 * curtainRays * skyFade * pulseA * noMyst;
+            col += auroraColB * ribbon2 * (1.15 - curtainRays * 0.45) * skyFade * pulseB * noMyst;
 
             // Subtle deep cosmic stardust nebula wash behind the stars
             float neb = smoothstep(0.32, 0.82, fbm(vec2(aUv.x * 2.1 - uTime * 0.01, h * 2.8 + 3.4)));
-            col += mix(auroraColB, uSkyHorizon, 0.45) * neb * smoothstep(0.18, 0.78, h) * (0.10 + uSunBeat * 0.18);
+            col += mix(auroraColB, uSkyHorizon, 0.45) * neb * smoothstep(0.18, 0.78, h) * (0.10 + uSunBeat * 0.18) * noMyst;
 
             // 2. VOLUMETRIC BEAT-PULSING SOLAR GOD-RAYS fanning upward from the glowing sunset sun
             float rayAng = atan(sunDelta.y, sunDelta.x);
             float rayPattern = pow(0.5 + 0.5 * sin(rayAng * 9.0 + uTime * 0.18 + warp1 * 1.4), 2.4) * 0.65
                              + pow(0.5 + 0.5 * sin(rayAng * 15.0 - uTime * 0.12), 3.0) * 0.35;
             float rayAtten = exp(-sunDist * 1.65) * smoothstep(-0.08, 0.18, sunDelta.y);
-            col += mix(uSunCore, uBeatColor, 0.48) * rayPattern * rayAtten * (0.09 + uSunBeat * 0.24);
+            col += mix(uSunCore, uBeatColor, 0.48) * rayPattern * rayAtten * (0.09 + uSunBeat * 0.24) * noMyst;
 
             // Warm solar atmospheric glow (breathes & shifts gently across palette-connected harmonics on each beat!)
             // Smoothly cracks (3.0s..11.5s) & splits apart (11.5s..23.5s) in exact sync with Exit Music's acoustic intro
@@ -609,7 +655,7 @@ export class PixelWorld {
             float mie = (exp(-sunDist * (2.4 - uSunBeat * 0.45)) * 0.44 + exp(-sunDist * 6.8) * 0.36) * beatHalo;
             mie *= (1.0 - emSplitP * 0.68);
             vec3 beatTint = mix(mix(uSunEdge, uSunCore, 0.35), uBeatColor, 0.30 + uSunBeat * 0.28);
-            col += beatTint * mie;
+            col += beatTint * mie * (1.0 - fxMyst * 0.90);
 
             // Radiant arterial-crimson & moonlight breach leaking from inside the cracking sun!
             if (emCrackP > 0.005) {
@@ -620,14 +666,14 @@ export class PixelWorld {
 
             // Subtle radial atmospheric light wave expanding gracefully outward from the sun on each beat
             float ringWave = exp(-pow((sunDist - (0.21 + fract(uBeatPhase) * 0.58)) / 0.105, 2.0));
-            col += mix(uBeatColor, uSunCore, 0.35) * ringWave * uSunBeat * 0.18 * smoothstep(0.0, 0.16, h);
+            col += mix(uBeatColor, uSunCore, 0.35) * ringWave * uSunBeat * 0.18 * smoothstep(0.0, 0.16, h) * noMyst;
 
             // Gentle drifting Mediterranean dusk clouds catching harmonic sky & aurora glow
             vec2 cuv = vec2(uv.x * 3.8 + uTime * 0.008 + px, uv.y * 5.2);
             float cl = fbm(cuv);
             float cloudBand = smoothstep(0.46, 0.78, cl) * smoothstep(0.04, 0.25, h) * smoothstep(0.92, 0.45, h);
             vec3 cloudCol = mix(uSkyHorizon * 1.15, mix(uSunCore, uBeatColor, 0.42), exp(-sunDist * 2.1) * (0.62 + uSunBeat * 0.36));
-            col = mix(col, cloudCol, cloudBand * 0.26);
+            col = mix(col, cloudCol, cloudBand * 0.26 * noMyst);
 
             // =========================================================================
             // 2B. BESPOKE LYRIC-INSPIRED TRACK ATMOSPHERES (smooth cross-fade on BPM!)
@@ -722,35 +768,64 @@ export class PixelWorld {
               }
             }
 
-            // [4] PORTISHEAD — "MYSTERONS" (Roseland NYC):
-            //     Twin eerie Mysterons spectral glowing rings orbiting through the dusk,
-            //     a trembling haunting theremin sine-wave ribbon, & sweeping noir stage spotlights!
+            // [4] PORTISHEAD — "MYSTERONS" (EDITORIAL ANAGLYPH NOIR GLITCH MINI-SCENE):
+            //     Smoky high-fashion steel-slate & charcoal noir backdrop, subtle diagonal
+            //     chiaroscuro studio mist, fine vertical pixel-sort comb veil, and electric
+            //     acid-cyan / crimson-red anaglyph glitch lighting (ZERO nebulas, ZERO HUD!)
             if (fxPortishead > 0.005) {
-              // Sweeping Roseland NYC chiaroscuro stage spotlight beams from top-left & top-right
-              vec2 spL = uv - vec2(0.14, 1.04);
-              float angL = atan(spL.y, spL.x);
-              float beamL = exp(-pow((angL + 1.18 + sin(uTime * 0.32) * 0.18) / 0.14, 2.0)) * smoothstep(0.0, 0.45, h);
-              vec2 spR = uv - vec2(0.86, 1.04);
-              float angR = atan(spR.y, spR.x);
-              float beamR = exp(-pow((angR + 1.96 - cos(uTime * 0.27) * 0.18) / 0.14, 2.0)) * smoothstep(0.0, 0.45, h);
-              col += mix(uSunCore, uBeatColor2, 0.38) * (beamL + beamR) * fxPortishead * (0.14 + uSunBeat * 0.12);
+              vec3 noirTop = vec3(0.032, 0.042, 0.056);
+              vec3 noirMid = vec3(0.088, 0.112, 0.132);
+              vec3 noirHor = vec3(0.145, 0.182, 0.200);
+              vec3 noirSky = mix(noirHor, noirMid, smoothstep(0.0, 0.52, h));
+              noirSky = mix(noirSky, noirTop, smoothstep(0.44, 0.98, h));
 
-              // Twin eerie Mysterons spectral glowing rings drifting slowly across the upper sky
-              for (int m = 0; m < 2; m++) {
-                float fm = float(m);
-                float mx = 0.5 + sin(uTime * (0.36 + fm * 0.14) + fm * 3.14159) * 0.26;
-                float my = 0.62 + cos(uTime * (0.28 + fm * 0.11) + fm * 2.1) * 0.14;
-                float md = length((uv - vec2(mx, my)) * vec2(uAspect, 1.0));
-                float mr = 0.055 + 0.014 * sin(uTime * 1.8 + fm * 2.4) + uSunBeat * 0.015;
-                float ring = exp(-pow((md - mr) / 0.009, 2.0)) * 0.85 + exp(-pow((md - mr * 0.58) / 0.014, 2.0)) * 0.35;
-                vec3 mystCol = mix(uBeatColor2, uSunCore, 0.48 + uSunBeat * 0.25);
-                col += mystCol * ring * fxPortishead * (0.55 + uSunBeat * 0.45);
-              }
+              // Soft diagonal misty silver-slate studio light shafts (35mm projector beams sweeping gently on 82 BPM!)
+              float diagLight = exp(-pow((uv.x - 0.56 + (h - 0.4) * 0.32) / 0.34, 2.0)) * smoothstep(0.02, 0.55, h);
+              vec2 beamL = uv - vec2(0.18, 1.06);
+              float bAngL = atan(beamL.y, beamL.x);
+              float projL = exp(-pow((bAngL + 1.24 + sin(uTime * 0.26) * 0.14) / 0.16, 2.0)) * smoothstep(0.04, 0.52, h);
+              vec2 beamR = uv - vec2(0.84, 1.06);
+              float bAngR = atan(beamR.y, beamR.x);
+              float projR = exp(-pow((bAngR + 1.92 - cos(uTime * 0.22) * 0.14) / 0.16, 2.0)) * smoothstep(0.04, 0.52, h);
+              noirSky += vec3(0.14, 0.18, 0.20) * diagLight * (0.65 + uSunBeat * 0.35);
+              noirSky += vec3(0.14, 0.86, 0.84) * projL * (0.09 + uSunBeat * 0.10);
+              noirSky += vec3(0.92, 0.16, 0.26) * projR * (0.09 + uSunBeat * 0.10);
 
-              // Haunting Portishead theremin sine-wave ribbon shimmering across the mid-sky
-              float thY = 0.48 + sin(uv.x * 16.0 - uTime * 2.8) * (0.018 + uSunBeat * 0.022) * sin(uv.x * 3.14159);
-              float thWave = exp(-abs(uv.y - thY) * 145.0) * smoothstep(0.04, 0.22, uv.x) * smoothstep(0.96, 0.78, uv.x);
-              col += mix(uSunCore, uBeatColor, 0.42) * thWave * fxPortishead * (0.38 + uSunBeat * 0.48);
+              // Expanding glitching anaglyph interference shock-rings rippling outward from the eclipsed sun on every beat!
+              float mWaveP = fract(uBeatPhase * 0.5);
+              float mRingR = 0.21 + mWaveP * 0.64;
+              float ringCyan = exp(-pow((length(sunDelta + vec2(0.010, 0.0)) - mRingR) / 0.008, 2.0)) * (1.0 - mWaveP);
+              float ringRed  = exp(-pow((length(sunDelta - vec2(0.010, 0.0)) - mRingR) / 0.008, 2.0)) * (1.0 - mWaveP);
+              float ringComb = 0.55 + 0.45 * sin(vUv.x * 320.0);
+              noirSky += vec3(0.14, 0.94, 0.90) * ringCyan * ringComb * (0.22 + uSunBeat * 0.34);
+              noirSky += vec3(1.00, 0.14, 0.22) * ringRed  * ringComb * (0.24 + uSunBeat * 0.36);
+
+              // Subtle fine vertical pixel-sort comb veil streaking smoothly through the dark mist
+              float colId = floor(vUv.x * 165.0);
+              float colRnd = hash(vec2(colId, 7.3));
+              float combStripe = smoothstep(0.52, 0.96, sin(vUv.x * 420.0 + colRnd * 6.28)) * (0.048 + uSunBeat * 0.048);
+              vec3 combCol = mix(vec3(0.76, 0.84, 0.88), mix(vec3(0.14, 0.94, 0.90), vec3(0.98, 0.14, 0.22), step(0.5, colRnd)), 0.42);
+              noirSky += combCol * combStripe * smoothstep(0.04, 0.35, h);
+
+              // Subtle split cyan/crimson atmospheric glow flanking the dark noir eclipse
+              float leftAura = exp(-length((uv - (sunPos - vec2(0.055, -0.02))) * vec2(uAspect, 1.0)) * 3.8);
+              float rightAura = exp(-length((uv - (sunPos + vec2(0.055, -0.02))) * vec2(uAspect, 1.0)) * 3.8);
+              noirSky += vec3(0.12, 0.88, 0.86) * leftAura * (0.14 + uSunBeat * 0.16);
+              noirSky += vec3(0.96, 0.14, 0.22) * rightAura * (0.14 + uSunBeat * 0.16);
+
+              // Brief anaglyph chromatic flash along horizontal VHS slip lines
+              float shearMag = clamp(abs(mystShear) * 48.0, 0.0, 1.0);
+              noirSky += mix(vec3(0.14, 0.94, 0.90), vec3(0.98, 0.14, 0.22), step(0.0, mystShear)) * shearMag * 0.30;
+
+              // Fine 35mm silver-halide noir film grain
+              float nGrain = (hash(floor(vUv * vec2(340.0, 220.0)) + floor(uTime * 24.0) * 17.1) - 0.5) * 0.052;
+              noirSky += vec3(nGrain);
+
+              // Classic cinema outer vignette
+              float nVig = smoothstep(0.42, 1.08, length((vUv - vec2(0.5, 0.5)) * vec2(1.14, 1.04)));
+              noirSky *= (1.0 - nVig * 0.42);
+
+              col = mix(col, noirSky, fxPortishead * 0.95);
             }
 
             // [5] MASSIVE ATTACK — "LIVE WITH ME":
@@ -1048,7 +1123,7 @@ export class PixelWorld {
 
             // 3. TRUE CIRCULAR MULTI-LAYER TWINKLING STARFIELD (ZERO blocky square rectangles!)
             if (h > 0.20) {
-              float starSkyMask = smoothstep(0.20, 0.62, h);
+              float starSkyMask = smoothstep(0.20, 0.62, h) * (1.0 - fxMyst * 0.88);
 
               // Layer A: Crisp bright hero stars with soft radial halo + subtle 4-point star glint
               vec2 g1 = vec2(uv.x * uAspect * 18.0, uv.y * 18.0);
@@ -1208,7 +1283,23 @@ export class PixelWorld {
                   float gap = mix(0.08, 0.42, pow(depth, 1.3));
                   cutMask = smoothstep(gap - 0.03, gap + 0.03, phase);
                 }
+                // Portishead "Mysterons": smoky silver-noir eclipsed orb with fine vertical comb slits!
+                if (fxMyst > 0.005) {
+                  vec3 noirOrb = mix(vec3(0.06, 0.09, 0.12), vec3(0.76, 0.84, 0.88), pow(gradT, 0.85) * 0.72);
+                  float comb = 0.82 + 0.18 * sin(vUv.x * 360.0 + uTime * 2.5);
+                  float rimRing = smoothstep(sunR * 0.78, sunR, sunDist);
+                  noirOrb = noirOrb * comb + vec3(0.86, 0.94, 0.96) * rimRing * (0.35 + uSunBeat * 0.35);
+                  sunCol = mix(sunCol, noirOrb, fxMyst);
+                }
                 col = mix(col, sunCol, disc * cutMask);
+                // Crisp electric cyan-left & crimson-red-right anaglyph glitch rim around the eclipsed sun!
+                if (fxMyst > 0.01) {
+                  float anagOff = (0.011 + uSunBeat * 0.018) * fxMyst;
+                  float discCyan = 1.0 - smoothstep(sunR - 0.005, sunR + 0.004, length(sunDelta + vec2(anagOff, 0.0)));
+                  float discRed  = 1.0 - smoothstep(sunR - 0.005, sunR + 0.004, length(sunDelta - vec2(anagOff, 0.0)));
+                  col += vec3(0.14, 0.94, 0.90) * max(0.0, discCyan - disc) * fxMyst * (0.68 + uSunBeat * 0.52);
+                  col += vec3(1.00, 0.14, 0.22) * max(0.0, discRed  - disc) * fxMyst * (0.74 + uSunBeat * 0.56);
+                }
                 // When J. Cole "cLOUDs" is active, let translucent backlit cloud tendrils swarm gently across the sun rim!
                 if (cloudSwarmVeil > 0.005) {
                   col = mix(col, cloudSwarmVeilCol * (1.05 + uSunBeat * 0.28), cloudSwarmVeil * disc * 0.44);
@@ -1221,9 +1312,16 @@ export class PixelWorld {
             if (uv.y < horizon + islH) {
               float islFade = clamp((uv.y - horizon) / max(0.001, islH), 0.0, 1.0);
               vec3 islCol = mix(uSkyMid * 0.42, uSkyHorizon * 0.36, 1.0 - islFade);
-              // Subtle sunlit rim along island ridge facing the sun
+              // Subtle sunlit rim along island ridge facing the sun (switches to glitching anaglyph cyan/red edge in Mysterons!)
               float rim = smoothstep(islH - 0.006, islH, uv.y - horizon) * exp(-abs(uv.x - 0.5) * 2.2);
-              islCol += uSunEdge * rim * 0.35;
+              islCol += uSunEdge * rim * 0.35 * (1.0 - fxMyst);
+              if (fxMyst > 0.005) {
+                vec3 darkIsl = vec3(0.025, 0.034, 0.044);
+                float edgeRim = smoothstep(islH - 0.005, islH, uv.y - horizon);
+                vec3 islAnag = mix(vec3(0.14, 0.94, 0.90), vec3(1.00, 0.14, 0.22), step(0.5, uv.x));
+                darkIsl += islAnag * edgeRim * (0.34 + uSunBeat * 0.48);
+                islCol = mix(islCol, darkIsl, fxMyst * 0.94);
+              }
 
               // Tiny warm whitewashed Aegean village lights (rock-steady, never buzzes on mouse move!)
               vec2 vCell = floor(vec2(uv.x * 180.0, (uv.y - horizon) * 240.0));
@@ -1330,6 +1428,23 @@ export class PixelWorld {
               float rhWave = 0.5 + 0.5 * sin(uv.x * 9.0 + ripple * 1.8 - uTime * 0.7);
               vec3 rhSpec = mix(vec3(0.88, 0.42, 0.24), vec3(0.28, 0.68, 0.74), rhWave);
               water += rhSpec * sunPath * uFxRadiohead * (0.10 + uSunBeat * 0.18) * smoothstep(0.0, 0.10, seaDepth);
+            }
+            if (uFxWeightsA.w > 0.005) {
+              // Portishead "Mysterons": smoky liquid-slate noir sea with glitching cyan & crimson anaglyph reflections!
+              float mSea = uFxWeightsA.w;
+              vec3 noirSea = mix(vec3(0.055, 0.072, 0.088), vec3(0.016, 0.022, 0.030), smoothstep(0.0, 0.85, seaDepth));
+              float qRow = floor(seaDepth * 44.0);
+              float qJit = (hash(vec2(qRow, floor(uTime * 8.0))) - 0.5) * 0.024 * (0.35 + uSunBeat * 0.85);
+              float sWidth = mix(0.06, 0.24, seaDepth);
+              float refCyan = exp(-pow((uv.x - (0.485 + qJit)) / sWidth, 2.0));
+              float refRed  = exp(-pow((uv.x - (0.515 - qJit)) / sWidth, 2.0));
+              float mWave = smoothstep(0.15, 0.88, sin(qRow * 1.8 - uTime * 2.8 + ripple * 2.0));
+              float vComb = 0.80 + 0.20 * sin(vUv.x * 360.0);
+              noirSea += vec3(0.14, 0.94, 0.90) * refCyan * mWave * (0.20 + uSunBeat * 0.36) * smoothstep(0.0, 0.04, seaDepth);
+              noirSea += vec3(1.00, 0.14, 0.22) * refRed  * mWave * (0.22 + uSunBeat * 0.38) * smoothstep(0.0, 0.04, seaDepth);
+              noirSea += vec3(0.76, 0.84, 0.88) * sunPath * sparkle * 0.18;
+              noirSea *= vComb;
+              water = mix(water, noirSea, mSea * 0.94);
             }
             if (uFxExitMusic > 0.005) {
               // =========================================================================
@@ -1548,10 +1663,22 @@ export class PixelWorld {
             uv.x += sin(uTime * 1.45 + uv.y * 8.0) * 0.0045 * hairZone;
             uv.y -= sin(uTime * 1.15) * 0.003 * (1.0 - hairZone * 0.4);
           } else if (uVisualMode == 3) {
-            // Portishead — Beth Gibbons live ballad sway & delicate hair breath
+            // Portishead "Mysterons" — Beth Gibbons intimate noir sway + delicate vertical pixel-comb & snare slip!
             float upperZone = smoothstep(0.28, 0.85, uv.y);
-            uv.x += sin(uTime * 0.85 + uv.y * 2.2) * 0.0055 * upperZone;
-            uv.y += sin(uTime * 1.4) * 0.0028 * upperZone;
+            uv.x += sin(uTime * 0.85 + uv.y * 2.2) * 0.0045 * upperZone;
+            uv.y += sin(uTime * 1.4) * 0.0022 * upperZone;
+            // Subtle vertical pixel-comb feathering along lower sleeves & outer silhouette edges on beat
+            float combCol = floor(uv.x * 95.0);
+            float combRnd = fract(sin(dot(vec2(combCol, floor(uTime * 6.0)), vec2(127.1, 311.7))) * 43758.5453);
+            float edgeZone = smoothstep(0.16, 0.44, abs(uv.x - 0.5));
+            uv.y += (combRnd - 0.5) * 0.012 * edgeZone * (0.35 + uSunBeat * 0.85);
+            // Crisp brief horizontal tape slip on sharp 84 BPM snare hits
+            float bSnare = smoothstep(0.56, 0.92, uSunBeat);
+            float bRow = floor(uv.y * 24.0);
+            float bRnd = fract(sin(dot(vec2(bRow, floor(uTime * 10.0)), vec2(127.1, 311.7))) * 43758.5453);
+            if (bRnd > 0.87 - bSnare * 0.10) {
+              uv.x += (fract(bRnd * 31.7) - 0.5) * (0.018 + bSnare * 0.032);
+            }
           } else if (uVisualMode == 4) {
             // Massive Attack — Heligoland eerie rhythmic rainbow & stencil micro-shimmer
             float dripZone = smoothstep(0.62, 0.12, uv.y);
@@ -1599,15 +1726,32 @@ export class PixelWorld {
           float extraFxAlpha = 0.0;
           vec3 extraFxCol = vec3(0.0);
           if (uVisualMode == 3) {
-            // Delicate curling smoke ribbon drifting upward from Beth's cigarette tip (~0.84, 0.83)
+            // Double-exposure ghosted anaglyph neon contours blooming subtly outward on 82 BPM beats!
+            float gShift = 0.016 + uSunBeat * 0.028;
+            float gCyanA = texture2D(uMap, clamp(uv + vec2(gShift, 0.0), 0.0, 1.0)).a;
+            float gRedA  = texture2D(uMap, clamp(uv - vec2(gShift, 0.0), 0.0, 1.0)).a;
+            float gCyanEdge = clamp(gCyanA - texture2D(uMap, clamp(uv + vec2(gShift + uTexel.x * 4.5, 0.0), 0.0, 1.0)).a, 0.0, 1.0);
+            float gRedEdge  = clamp(gRedA  - texture2D(uMap, clamp(uv - vec2(gShift + uTexel.x * 4.5, 0.0), 0.0, 1.0)).a, 0.0, 1.0);
+            float ghostFade = (0.28 + uSunBeat * 0.52) * (1.0 - tex.a);
+            float gComb = 0.65 + 0.35 * sin(vUv.x * 240.0);
+            float gC = gCyanEdge * ghostFade * gComb;
+            float gR = gRedEdge  * ghostFade * gComb;
+            if (gC + gR > 0.01) {
+              extraFxAlpha = clamp(gC + gR, 0.0, 0.72);
+              extraFxCol = (vec3(0.14, 0.96, 0.92) * gC + vec3(1.00, 0.14, 0.24) * gR) / max(0.001, gC + gR);
+            }
+            // Delicate curling silver-cyan noir smoke ribbon drifting upward from Beth's cigarette tip (~0.84, 0.83)
             vec2 cigOrigin = vec2(0.84, 0.83);
             if (vUv.y > cigOrigin.y - 0.02) {
               float h = (vUv.y - cigOrigin.y) / 0.22;
               float curl = sin(h * 7.5 - uTime * 2.4) * 0.032 * h + sin(h * 14.0 - uTime * 3.8) * 0.012 * h;
               float dx = abs(vUv.x - (cigOrigin.x + curl));
               float ribbon = exp(-pow(dx / (0.014 + h * 0.048), 2.0)) * smoothstep(-0.04, 0.14, h) * smoothstep(1.05, 0.25, h);
-              extraFxAlpha = ribbon * 0.34;
-              extraFxCol = mix(uSunCore, uBeatColor, 0.35);
+              float smokeA = ribbon * 0.36;
+              if (smokeA > extraFxAlpha) {
+                extraFxAlpha = smokeA;
+                extraFxCol = mix(vec3(0.80, 0.88, 0.90), vec3(0.18, 0.92, 0.90), 0.24 + uSunBeat * 0.18);
+              }
             }
           } else if (uVisualMode == 6) {
             // Soft dreamy cLOUDs mist wisps gliding peacefully behind J. Cole on the horizon
@@ -1671,9 +1815,32 @@ export class PixelWorld {
 
           // Per-poster bespoke glowing accents harmonized strictly with the studio palette
           if (uVisualMode == 3) {
+            // Portishead "Mysterons": high-fashion smoky silver-noir monochrome portrait
+            // + electric acid-cyan (left) & crimson-red (right) anaglyph neon split + chromatic glints!
+            vec3 bethNoir = mix(vec3(0.026, 0.032, 0.042), vec3(0.24, 0.30, 0.34), smoothstep(0.05, 0.54, tone));
+            bethNoir = mix(bethNoir, vec3(0.88, 0.92, 0.93), smoothstep(0.46, 0.94, tone));
+            // Fine 35mm noir silver grain & subtle vertical comb weave
+            float bComb = 0.92 + 0.08 * sin(vUv.x * 260.0);
+            float bGrain = (fract(sin(dot(floor(uv * 260.0) + floor(uTime * 24.0), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.048;
+            bethNoir = bethNoir * bComb + vec3(bGrain);
+            // Crisp anaglyph chromatic dispersion across internal high-contrast edges (hands, cheek, hair!)
+            float cOff = 0.0042 + uSunBeat * 0.0068;
+            float lumLeft  = dot(texture2D(uMap, clamp(uv - vec2(cOff, 0.0), 0.0, 1.0)).rgb, vec3(0.299, 0.587, 0.114));
+            float lumRight = dot(texture2D(uMap, clamp(uv + vec2(cOff, 0.0), 0.0, 1.0)).rgb, vec3(0.299, 0.587, 0.114));
+            bethNoir += vec3(0.14, 0.94, 0.90) * max(0.0, lumRight - lum) * (0.72 + uSunBeat * 0.68);
+            bethNoir += vec3(1.00, 0.14, 0.22) * max(0.0, lumLeft  - lum) * (0.78 + uSunBeat * 0.74);
+            // Delicate sparkling chromatic micro-glints along Beth's dark sleeves & dress (like reference sequins!)
+            vec2 gCell = floor(uv * vec2(78.0, 110.0));
+            float gSeed = fract(sin(dot(gCell, vec2(127.1, 311.7))) * 43758.5453);
+            if (gSeed > 0.968 && tone < 0.36 && uv.y < 0.62) {
+              float gTw = pow(0.5 + 0.5 * sin(uTime * (2.6 + fract(gSeed * 19.0) * 3.0) + gSeed * 40.0), 3.0);
+              vec3 gCol = gSeed > 0.986 ? vec3(1.0, 0.18, 0.26) : gSeed > 0.976 ? vec3(0.18, 0.94, 0.90) : vec3(0.95, 0.98, 1.0);
+              bethNoir += gCol * gTw * (0.55 + uSunBeat * 0.65);
+            }
+            col = mix(col, bethNoir, 0.95);
             // Warm glowing cigarette ember pulsing gently near Beth's fingers
             float ember = exp(-length((vUv - vec2(0.84, 0.825)) * vec2(1.0, 1.5)) * 28.0);
-            col += vec3(1.0, 0.46, 0.16) * ember * (0.95 + 0.45 * sin(uTime * 4.2) + uSunBeat * 0.6);
+            col += vec3(1.0, 0.36, 0.20) * ember * (1.05 + 0.45 * sin(uTime * 4.2) + uSunBeat * 0.65);
           } else if (uVisualMode == 4) {
             // Luminous eclipse halo surging across the Heligoland striped arch on the 91 BPM beat
             float archZone = smoothstep(0.50, 0.66, uv.y);
@@ -1701,18 +1868,33 @@ export class PixelWorld {
             col += vec3(filmGrain);
           }
 
-          // Luminous backlit golden sunset rim-light hugging the outer silhouette!
-          float aL = texture2D(uMap, clamp(uv - vec2(uTexel.x * 3.0, 0.0), 0.0, 1.0)).a;
-          float aR = texture2D(uMap, clamp(uv + vec2(uTexel.x * 3.0, 0.0), 0.0, 1.0)).a;
-          float aD = texture2D(uMap, clamp(uv - vec2(0.0, uTexel.y * 3.0), 0.0, 1.0)).a;
-          float aU = texture2D(uMap, clamp(uv + vec2(0.0, uTexel.y * 3.0), 0.0, 1.0)).a;
+          // Luminous backlit rim-light hugging the outer silhouette!
+          // For Mysterons (Mode 3): signature directional ANAGLYPH NEON CONTOUR (acid-cyan left, electric crimson-red right!)
+          float aL = texture2D(uMap, clamp(uv - vec2(uTexel.x * 3.5, 0.0), 0.0, 1.0)).a;
+          float aR = texture2D(uMap, clamp(uv + vec2(uTexel.x * 3.5, 0.0), 0.0, 1.0)).a;
+          float aD = texture2D(uMap, clamp(uv - vec2(0.0, uTexel.y * 3.5), 0.0, 1.0)).a;
+          float aU = texture2D(uMap, clamp(uv + vec2(0.0, uTexel.y * 3.5), 0.0, 1.0)).a;
           float rim = clamp(tex.a - min(min(aL, aR), min(aD, aU)), 0.0, 1.0);
-          vec3 rimCol = mix(uSunEdge, uSunCore, 0.55 + uSunBeat * 0.28);
-          col += rimCol * rim * (0.52 + uSunProximity * 0.54 + uSunBeat * 0.38);
+          if (uVisualMode == 3) {
+            float rimLeft  = clamp(tex.a - aL, 0.0, 1.0);
+            float rimRight = clamp(tex.a - aR, 0.0, 1.0);
+            float rimTop   = clamp(tex.a - aU, 0.0, 1.0);
+            float rimGain = 0.85 + uSunBeat * 0.72;
+            col += vec3(0.14, 0.96, 0.92) * (rimLeft * 1.15 + rimTop * 0.45) * rimGain;
+            col += vec3(1.00, 0.14, 0.24) * (rimRight * 1.20 + rimTop * 0.45) * rimGain;
+            // Subtle crisp silver-white highlight core on the brightest contour peaks
+            col += vec3(0.92, 0.96, 0.98) * rim * 0.26 * (0.6 + uSunBeat * 0.5);
+          } else {
+            vec3 rimCol = mix(uSunEdge, uSunCore, 0.55 + uSunBeat * 0.28);
+            col += rimCol * rim * (0.52 + uSunProximity * 0.54 + uSunBeat * 0.38);
+          }
 
           // Warm solar atmospheric wash syncing softly with the active BPM beat
           float sunWash = (0.10 + uSunProximity * 0.16 + uSunBeat * 0.10) * smoothstep(0.14, 0.86, tone);
-          col += mix(uSunEdge, uSunCore, 0.42) * sunWash;
+          vec3 washCol = uVisualMode == 3
+            ? mix(vec3(0.14, 0.72, 0.76), vec3(0.86, 0.18, 0.26), smoothstep(0.32, 0.68, uv.x)) * 0.45
+            : mix(uSunEdge, uSunCore, 0.42);
+          col += washCol * sunWash;
 
           // Optional bottom mist dissolve (dissolves jacket waist or shoes smoothly into twilight haze!)
           float mistFade = uBottomMist > 0.01 ? smoothstep(0.0, uBottomMist, vUv.y) : 1.0;
@@ -2480,10 +2662,14 @@ export class PixelWorld {
     this.vistaMesh.position.set(0, winCenterY, -4.5)
     this.vistaMat.uniforms.uAspect.value = winW / winH
 
-    // Keep Exit Music beating-heart & lyric-wall mini-scene pinned strictly behind the window mullions & curtains!
+    // Keep Exit Music & Mysterons bespoke mini-scenes pinned strictly behind the window mullions & curtains!
     if (this.exitMusicMesh) {
       this.exitMusicMesh.scale.set(winW, winH, 1)
       this.exitMusicMesh.position.set(0, winCenterY, -3.4)
+    }
+    if (this.mysteronsMesh) {
+      this.mysteronsMesh.scale.set(winW, winH, 1)
+      this.mysteronsMesh.position.set(0, winCenterY, -3.36)
     }
 
     // Floor window sunlight pool ratio
@@ -2988,14 +3174,25 @@ export class PixelWorld {
     this._beatPaletteColor.lerp(this._targetBeatColor, Math.min(1, dt * 2.5))
     this._beatPaletteColor2.lerp(this._targetBeatColor2, Math.min(1, dt * 2.1))
 
-    // Smoothly cross-fade all 7 lyric-inspired track atmosphere weights!
-    const fxRate = Math.min(1, dt * 1.55)
+    // Smoothly cross-fade all bespoke track atmosphere weights (snappier fade-out so track switches never overlap!)
+    const fxInRate = Math.min(1, dt * 2.2)
+    const fxOutRate = Math.min(1, dt * 4.8)
     const activeFx = this.curtainsForcedOpen ? 'none' : this.jukeboxEffectKey
     Object.keys(this._fxWeights).forEach((k) => {
       const target = activeFx === k ? 1.0 : 0.0
-      this._fxWeights[k] += (target - this._fxWeights[k]) * fxRate
-      if (this._fxWeights[k] < 0.001 && target === 0) this._fxWeights[k] = 0
+      const rate = target > this._fxWeights[k] ? fxInRate : fxOutRate
+      this._fxWeights[k] += (target - this._fxWeights[k]) * rate
+      if (this._fxWeights[k] < 0.004 && target === 0) this._fxWeights[k] = 0
     })
+
+    // Strictly scoped to Mysterons: subtle cool silver-cyan & smoky noir crimson bounce (curtains stay sleek charcoal!)
+    if (this._fxWeights.portishead > 0.005) {
+      const mw = this._fxWeights.portishead
+      this._tmpBeatHarmonic.setHex(0x3a8c94) // Muted noir acid-cyan
+      this._beatPaletteColor.lerp(this._tmpBeatHarmonic, mw * 0.62)
+      this._tmpArtColor.setHex(0x7c2230) // Moody noir crimson
+      this._beatPaletteColor2.lerp(this._tmpArtColor, mw * 0.58)
+    }
 
     // Update Aegean panoramic window shader
     const vu = this.vistaMat.uniforms
