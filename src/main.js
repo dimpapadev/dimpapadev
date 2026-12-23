@@ -8,6 +8,7 @@ import { MysteronsScene } from './mysteronsScene.js'
 import { MassiveAttackScene } from './massiveAttackScene.js'
 import { JigsawScene } from './jigsawScene.js'
 import { DiabloScene } from './diabloScene.js'
+import { TafLathosScene } from './tafLathosScene.js'
 import {
   RADAR_ATTRIBUTES,
   LIFECYCLE_STAGES,
@@ -1633,6 +1634,9 @@ world.setJigsawCanvas(jigsawScene.canvas)
 const diabloScene = new DiabloScene()
 world.setDiabloCanvas(diabloScene.canvas)
 
+const tafLathosScene = new TafLathosScene()
+world.setTafLathosCanvas(tafLathosScene.canvas)
+
 function updateSkyLyrics(beatEnergy = 0) {
   const cur = ambient.getCurrentTrack()
   const isExit = cur?.id === 'exitmusic' && !nukeSequence?.active
@@ -1640,9 +1644,10 @@ function updateSkyLyrics(beatEnergy = 0) {
   const isMassive = cur?.id === 'massiveattack' && !nukeSequence?.active
   const isJigsaw = cur?.id === 'radiohead' && !nukeSequence?.active
   const isDiablo = cur?.id === 'macmiller' && !nukeSequence?.active
-  const tSec = isExit || isMysterons || isMassive || isJigsaw || isDiablo ? ambient.getPlaybackTimeSec() : 0
+  const isTafLathos = cur?.id === 'taflathos' && !nukeSequence?.active
+  const tSec = isExit || isMysterons || isMassive || isJigsaw || isDiablo || isTafLathos ? ambient.getPlaybackTimeSec() : 0
   world.setExitMusicTime(isExit ? tSec : 0)
-  stage3d.setWindowGazeMode(isExit || isMysterons || isMassive || isJigsaw || isDiablo)
+  stage3d.setWindowGazeMode(isExit || isMysterons || isMassive || isJigsaw || isDiablo || isTafLathos)
   const dirtyExit = exitMusicScene.render({ isActive: isExit, songSec: isExit ? tSec : 0, beatEnergy })
   world.markExitMusicDirty(dirtyExit && exitMusicScene.active)
   const dirtyMyst = mysteronsScene.render({ isActive: isMysterons, songSec: isMysterons ? tSec : 0, beatEnergy })
@@ -1657,6 +1662,9 @@ function updateSkyLyrics(beatEnergy = 0) {
   const dirtyDiablo = diabloScene.render({ isActive: isDiablo, songSec: isDiablo ? tSec : 0, beatEnergy })
   world.setDiabloDream(diabloScene.dreamStorm, diabloScene.dreamFlash, diabloScene.dreamVictory)
   world.markDiabloDirty(dirtyDiablo && diabloScene.active)
+  const dirtyTaf = tafLathosScene.render({ isActive: isTafLathos, songSec: isTafLathos ? tSec : 0, beatEnergy })
+  world.setTafLathosEpoch(tafLathosScene.seasonCycle, tafLathosScene.veinPulse, tafLathosScene.rainWeight)
+  world.markTafLathosDirty(dirtyTaf && tafLathosScene.active)
 }
 
 function syncStaticStageLayout() {
@@ -1667,6 +1675,7 @@ function syncStaticStageLayout() {
     massiveAttackScene.resize(wr.width, wr.height)
     jigsawScene.resize(wr.width, wr.height)
     diabloScene.resize(wr.width, wr.height)
+    tafLathosScene.resize(wr.width, wr.height)
   }
   const devHead = stage3d.getDevHeadScreen()
   const catHead = stage3d.getCatHeadScreen()

@@ -312,11 +312,13 @@ export class PixelWorld {
       this._fxWeights.massiveattack = 0
       this._fxWeights.radiohead = 0
       this._fxWeights.macmiller = 0
+      this._fxWeights.taflathos = 0
       if (this.exitMusicMesh) this.exitMusicMesh.visible = false
       if (this.mysteronsMesh) this.mysteronsMesh.visible = false
       if (this.massiveAttackMesh) this.massiveAttackMesh.visible = false
       if (this.jigsawMesh) this.jigsawMesh.visible = false
       if (this.diabloMesh) this.diabloMesh.visible = false
+      if (this.tafLathosMesh) this.tafLathosMesh.visible = false
       if (this.ferrymanMesh) this.ferrymanMesh.visible = false
       if (this.balloonMesh) this.balloonMesh.visible = false
     }
@@ -521,6 +523,42 @@ export class PixelWorld {
     this.diabloVictory = Math.max(0, Math.min(1, victory))
   }
 
+  // Mount the bespoke Solti ft. Taf Lathos "Me Lene Zoi" Tree of Life 4-Epoch 2D canvas strictly BEHIND mullions & curtains!
+  setTafLathosCanvas(canvas) {
+    if (!canvas) return
+    const tex = new THREE.CanvasTexture(canvas)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.minFilter = THREE.LinearFilter
+    tex.magFilter = THREE.LinearFilter
+    tex.generateMipmaps = false
+    this.tafLathosTex = tex
+
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+    })
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat)
+    mesh.position.set(0, (SILL_Y + WIN_TOP_Y) / 2, -3.31) // Behind mullions (-2.2) & curtains (-1.92)!
+    mesh.visible = false
+    this.scene.add(mesh)
+    this.tafLathosMesh = mesh
+    this._layoutRoomAndArt()
+  }
+
+  markTafLathosDirty(visible) {
+    if (!this.tafLathosMesh || !this.tafLathosTex) return
+    const show = Boolean(visible) && !this.curtainsForcedOpen
+    this.tafLathosMesh.visible = show
+    if (show) this.tafLathosTex.needsUpdate = true
+  }
+
+  setTafLathosEpoch(seasonCycle = 0, veinPulse = 0, rainWeight = 0) {
+    this.tafSeason = seasonCycle
+    this.tafPulse = Math.max(0, Math.min(1, veinPulse))
+    this.tafRain = Math.max(0, Math.min(1, rainWeight))
+  }
+
   setHoveredWallArt(id) {
     this.hoveredWallArt = id || null
   }
@@ -618,6 +656,9 @@ export class PixelWorld {
         uDiabloDream: { value: 0.0 },
         uDiabloFlash: { value: 0.0 },
         uDiabloVictory: { value: 0.0 },
+        uTafSeason: { value: 0.0 },
+        uTafPulse: { value: 0.0 },
+        uTafRain: { value: 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -663,6 +704,9 @@ export class PixelWorld {
         uniform float uDiabloDream;
         uniform float uDiabloFlash;
         uniform float uDiabloVictory;
+        uniform float uTafSeason;
+        uniform float uTafPulse;
+        uniform float uTafRain;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -742,7 +786,8 @@ export class PixelWorld {
             float breath = 0.16 + uSunBeat * 0.84; // smooth organic sky-breathing floor + strong beat swell
             float fxMassSky = uFxWeightsB.x;
             float fxDiabloSky = uFxWeightsA.x;
-            float noMyst = (1.0 - fxMyst * 0.96) * (1.0 - fxMassSky * 0.92) * (1.0 - uFxRadiohead * 0.92) * (1.0 - fxDiabloSky * 0.94); // Suppress generic nebulas ONLY during bespoke scenes!
+            float fxTafSky = uFxWeightsA.y;
+            float noMyst = (1.0 - fxMyst * 0.96) * (1.0 - fxMassSky * 0.92) * (1.0 - uFxRadiohead * 0.92) * (1.0 - fxDiabloSky * 0.94) * (1.0 - fxTafSky * 0.94); // Suppress generic nebulas ONLY during bespoke scenes!
 
             col = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.45, h));
             col = mix(col, uSkyTop, smoothstep(0.40, 1.0, h));
@@ -794,7 +839,7 @@ export class PixelWorld {
             float mie = (exp(-sunDist * (2.4 - uSunBeat * 0.45)) * 0.44 + exp(-sunDist * 6.8) * 0.36) * beatHalo;
             mie *= (1.0 - emSplitP * 0.68);
             vec3 beatTint = mix(mix(uSunEdge, uSunCore, 0.35), uBeatColor, 0.30 + uSunBeat * 0.28);
-            col += beatTint * mie * (1.0 - fxMyst * 0.90) * (1.0 - fxDiabloSky * 0.97);
+            col += beatTint * mie * (1.0 - fxMyst * 0.90) * (1.0 - fxDiabloSky * 0.97) * (1.0 - fxTafSky * 0.95);
 
             // Radiant arterial-crimson & moonlight breach leaking from inside the cracking sun!
             if (emCrackP > 0.005) {
@@ -846,27 +891,34 @@ export class PixelWorld {
               col = mix(col, dreamSky, fxDiablo * 0.96);
             }
 
-            // [2] SOLTI ft. TAF LATHOS & ASARKOS — "ME LENE ZOI" (Με λένε Ζωή):
-            //     Poetic nocturnal Athens rain streaks shimmering through dusk mist
-            //     + warm steady heartbeat wave radiating across the twilight horizon on 88 BPM!
+            // [2] SOLTI ft. TAF LATHOS & ASARKOS — "ME LENE ZOI" (TREE OF LIFE 4-EPOCH LIVING SKY!):
+            //     Smoothly cycles across Winter Frost -> Spring Dawn -> Summer Golden Hour -> Autumn Rain Storm
+            //     in exact sync with TafLathosScene's Tree of Life foliage & 88 BPM arterial vein heartbeat!
             if (fxTafLathos > 0.005) {
-              // Slanted fine silver-gold nocturnal rain falling across the panoramic glass
-              vec2 rUv = vec2(uv.x * uAspect * 34.0 + uv.y * 6.5, uv.y * 9.0 + uTime * 3.8);
-              vec2 rId = floor(rUv);
-              vec2 rF = fract(rUv);
-              float rSeed = hash(rId);
-              if (rSeed > 0.72) {
-                float dropX = abs(rF.x - (0.2 + 0.6 * fract(rSeed * 19.7)));
-                float dropY = smoothstep(0.0, 0.22, rF.y) * smoothstep(0.92, 0.28, rF.y);
-                float streak = exp(-dropX * 26.0) * dropY;
-                vec3 rainCol = mix(uSunCore, uBeatColor2, 0.42);
-                col += rainCol * streak * fxTafLathos * (0.22 + uSunBeat * 0.20) * smoothstep(0.0, 0.16, h);
-              }
-              // Steady warm "Life" heartbeat pulse gliding horizontally across the low mist
-              float hbX = fract(uBeatPhase * 0.5);
-              float hbDist = abs(abs(uv.x - 0.5) - hbX * 0.58);
-              float hbWave = exp(-pow(hbDist / 0.045, 2.0)) * exp(-pow((h - 0.12) / 0.14, 2.0));
-              col += mix(uSunEdge, uSunCore, 0.5) * hbWave * fxTafLathos * (0.28 + uSunBeat * 0.45);
+              float tPh = mod(uTafSeason, 4.0);
+              float seg = floor(tPh);
+              float sf = smoothstep(0.0, 1.0, fract(tPh));
+              // 4 cohesive 35mm cinema epoch sky gradients (top -> horizon):
+              // 0: Winter silver-indigo twilight | 1: Spring dawn cerulean-rose | 2: Summer golden Mediterranean | 3: Autumn copper storm dusk
+              vec3 top0 = vec3(0.042, 0.068, 0.125); vec3 hor0 = vec3(0.24, 0.34, 0.48);
+              vec3 top1 = vec3(0.14, 0.26, 0.44);    vec3 hor1 = vec3(0.68, 0.48, 0.46);
+              vec3 top2 = vec3(0.10, 0.22, 0.38);    vec3 hor2 = vec3(0.84, 0.56, 0.28);
+              vec3 top3 = vec3(0.075, 0.078, 0.115); vec3 hor3 = vec3(0.46, 0.24, 0.16);
+              vec3 tTop = seg < 0.5 ? mix(top0, top1, sf) : seg < 1.5 ? mix(top1, top2, sf) : seg < 2.5 ? mix(top2, top3, sf) : mix(top3, top0, sf);
+              vec3 tHor = seg < 0.5 ? mix(hor0, hor1, sf) : seg < 1.5 ? mix(hor1, hor2, sf) : seg < 2.5 ? mix(hor2, hor3, sf) : mix(hor3, hor0, sf);
+              vec3 tafSky = mix(tHor, tTop, smoothstep(0.0, 0.88, h));
+
+              // Layered drifting epoch clouds catching seasonal sun/moonlight
+              vec2 tcUv = vec2(uv.x * 2.4 + uTime * (0.015 + uTafRain * 0.025), h * 2.5);
+              float tcn = fbm(tcUv + vec2(fbm(tcUv * 1.8) * 0.8, 0.0));
+              float tCloud = smoothstep(0.38, 0.80, tcn) * smoothstep(0.06, 0.35, h);
+              vec3 cloudTint = mix(tHor * 1.25, vec3(0.22, 0.24, 0.30), uTafRain * 0.65);
+              tafSky = mix(tafSky, cloudTint, tCloud * (0.28 + uTafRain * 0.32));
+
+              // Soft warm arterial Tree-of-Life heartbeat glow pulsing behind the canopy on 88 BPM!
+              float treeCoreDist = length((uv - vec2(0.47, horizon + 0.34)) * vec2(uAspect * 0.72, 1.0));
+              tafSky += mix(tHor, vec3(1.0, 0.86, 0.56), 0.55) * exp(-treeCoreDist * 2.4) * (0.12 + uTafPulse * 0.24);
+              col = mix(col, tafSky, fxTafLathos * 0.96);
             }
 
             // [3] ACTIVE MEMBER — "ΑΣΤΕΓΗ ΜΠΑΛΑΝΤΑ" (Homeless Ballad — "Roof of Stars"):
@@ -1548,9 +1600,12 @@ export class PixelWorld {
                   sunCol = mix(sunCol, jSunCol, uFxRadiohead);
                   disc = mix(disc, disc * (1.0 - jigSunHide), uFxRadiohead);
                 }
-                // Mac Miller "Diablo" (Blinkink Stop-Motion): hide sunset disc 100% cleanly so the giant cratered moon owns the cosmos!
+                // Mac Miller "Diablo" & Taf Lathos "Me Lene Zoi": hide retro sunset disc 100% cleanly!
                 if (fxDiabloSky > 0.005) {
                   disc *= (1.0 - smoothstep(0.0, 0.55, fxDiabloSky));
+                }
+                if (fxTafSky > 0.005) {
+                  disc *= (1.0 - smoothstep(0.0, 0.55, fxTafSky));
                 }
                 col = mix(col, sunCol, disc * cutMask);
                 // Crisp electric cyan-left & crimson-red-right anaglyph glitch rim around the eclipsed sun!
@@ -1589,9 +1644,9 @@ export class PixelWorld {
               float vRnd = hash(vCell);
               if (vRnd > 0.968 && islFade < 0.42 && islFade > 0.06) {
                 float twinkle = 0.75 + 0.25 * sin(uTime * 1.4 + vRnd * 40.0);
-                islCol += vec3(1.0, 0.86, 0.58) * twinkle * 0.7 * (1.0 - fxDiabloSky);
+                islCol += vec3(1.0, 0.86, 0.58) * twinkle * 0.7 * (1.0 - max(fxDiabloSky, fxTafSky));
               }
-              col = mix(col, islCol, 1.0 - smoothstep(0.0, 0.65, fxDiabloSky));
+              col = mix(col, islCol, 1.0 - smoothstep(0.0, 0.65, max(fxDiabloSky, fxTafSky)));
             }
 
             // Dramatic Act II/III crashing storm-wave crests & coastal salt spray rising cleanly above the horizon seam!
@@ -1728,6 +1783,19 @@ export class PixelWorld {
               blinkSea += vec3(0.76, 0.86, 0.96) * moonRefl * (0.28 + sparkle * 0.45) * (1.0 + uDiabloFlash * 0.6);
               blinkSea += vec3(0.82, 0.48, 0.20) * sunPath * uDiabloVictory * (0.24 + sparkle * 0.35);
               water = mix(water, blinkSea, uFxWeightsA.x * 0.94);
+            }
+            if (uFxWeightsA.y > 0.005) {
+              // Solti ft. Taf Lathos "Me Lene Zoi": seamlessly hide blue Aegean ocean bar behind the animated rolling Grass Sea!
+              float tPhS = mod(uTafSeason, 4.0);
+              float sSeg = floor(tPhS);
+              float sSf = smoothstep(0.0, 1.0, fract(tPhS));
+              vec3 mHor0 = vec3(0.14, 0.20, 0.28);
+              vec3 mHor1 = vec3(0.32, 0.28, 0.26);
+              vec3 mHor2 = vec3(0.36, 0.28, 0.16);
+              vec3 mHor3 = vec3(0.24, 0.14, 0.11);
+              vec3 mMist = sSeg < 0.5 ? mix(mHor0, mHor1, sSf) : sSeg < 1.5 ? mix(mHor1, mHor2, sSf) : sSeg < 2.5 ? mix(mHor2, mHor3, sSf) : mix(mHor3, mHor0, sSf);
+              vec3 meadowUnder = mix(mMist, vec3(0.04, 0.06, 0.05), smoothstep(0.0, 0.55, seaDepth));
+              water = mix(water, meadowUnder, uFxWeightsA.y * 0.98);
             }
             if (uFxWeightsA.w > 0.005) {
               // Portishead "Mysterons": smoky liquid-slate noir sea with glitching cyan & crimson anaglyph reflections!
@@ -2991,6 +3059,10 @@ export class PixelWorld {
       this.diabloMesh.scale.set(winW, winH, 1)
       this.diabloMesh.position.set(0, winCenterY, -3.30)
     }
+    if (this.tafLathosMesh) {
+      this.tafLathosMesh.scale.set(winW, winH, 1)
+      this.tafLathosMesh.position.set(0, winCenterY, -3.31)
+    }
 
     // Floor window sunlight pool ratio
     if (this.floorMat) {
@@ -3555,6 +3627,18 @@ export class PixelWorld {
       this._beatPaletteColor2.lerp(this._tmpArtColor, dw * 0.65)
     }
 
+    // Strictly scoped to Solti ft. Taf Lathos "Me Lene Zoi": 4-epoch Tree of Life room light bounce!
+    if (this._fxWeights.taflathos > 0.005) {
+      const tw = this._fxWeights.taflathos
+      const tPh = (this.tafSeason || 0) % 4
+      const tHexA = tPh < 1 ? 0x9ab8d8 : tPh < 2 ? 0xdca08c : tPh < 3 ? 0xe8b454 : 0xc46c38
+      const tHexB = tPh < 1 ? 0x2a4466 : tPh < 2 ? 0x5c8a5c : tPh < 3 ? 0x5c7238 : 0x483844
+      this._tmpBeatHarmonic.setHex(tHexA)
+      this._beatPaletteColor.lerp(this._tmpBeatHarmonic, tw * 0.65)
+      this._tmpArtColor.setHex(tHexB)
+      this._beatPaletteColor2.lerp(this._tmpArtColor, tw * 0.65)
+    }
+
     // Update Aegean panoramic window shader
     const vu = this.vistaMat.uniforms
     vu.uTime.value = t
@@ -3595,6 +3679,9 @@ export class PixelWorld {
     vu.uDiabloDream.value = this._fxWeights.macmiller > 0.01 ? (this.diabloDream || 0) : 0
     vu.uDiabloFlash.value = this._fxWeights.macmiller > 0.01 ? (this.diabloFlash || 0) : 0
     vu.uDiabloVictory.value = this._fxWeights.macmiller > 0.01 ? (this.diabloVictory || 0) : 0
+    vu.uTafSeason.value = this._fxWeights.taflathos > 0.01 ? (this.tafSeason || 0) : 0
+    vu.uTafPulse.value = this._fxWeights.taflathos > 0.01 ? (this.tafPulse || 0) : 0
+    vu.uTafRain.value = this._fxWeights.taflathos > 0.01 ? (this.tafRain || 0) : 0
     // Progressive sun-crack/split timer & 4-Act ocean/cinema envelope STRICTLY locked to YouTube's real playback time!
     //   0:00–0:23.5 (Intro):   Sun cracks (3–11.5s) & splits (11.5–23.5s) -> Heart arrives right on "Wake from your sleep"!
     //   0:39–1:26.5 (Verse):   Calm midnight sea gradually deepens (wave 0.16 -> 0.38)
@@ -3766,7 +3853,7 @@ export class PixelWorld {
 
     // Update active Interactive Vinyl Jukebox / Wall Poster Twilight Window Visual (restarts cleanly on every click!)
     if (this.balloonMesh && this.balloonMat && this.balloonMat.uniforms.uMap.value) {
-      if (this.curtainsForcedOpen || this.jukeboxVisualKey === 'exitmusic' || this.jukeboxVisualKey === 'massiveattack' || this.jukeboxVisualKey === 'radiohead' || this.jukeboxEffectKey === 'macmiller') {
+      if (this.curtainsForcedOpen || this.jukeboxVisualKey === 'exitmusic' || this.jukeboxVisualKey === 'massiveattack' || this.jukeboxVisualKey === 'radiohead' || this.jukeboxEffectKey === 'macmiller' || this.jukeboxEffectKey === 'taflathos') {
         this.balloonMesh.visible = false
       } else {
         this.balloonMesh.visible = true
