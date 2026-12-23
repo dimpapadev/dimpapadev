@@ -1639,7 +1639,8 @@ function syncStaticStageLayout() {
   }
 
   if (catDock) {
-    const dockX = Math.max(175, Math.min(window.innerWidth - 175, catHead.x))
+    const dockPad = window.innerWidth < 520 ? 115 : 175
+    const dockX = Math.max(dockPad, Math.min(window.innerWidth - dockPad, catHead.x))
     catDock.style.left = `${dockX}px`
     catDock.style.top = `${catHead.y}px`
   }
@@ -1660,7 +1661,11 @@ function syncStaticStageLayout() {
       return
     }
     const rect = stage3d.getPropScreenRect(propId)
-    if (!rect) return
+    if (!rect) {
+      btn.style.display = 'none'
+      return
+    }
+    btn.style.display = 'block'
     btn.style.left = `${rect.left}px`
     btn.style.top = `${rect.top}px`
     btn.style.width = `${rect.width}px`
@@ -1737,7 +1742,8 @@ function tick() {
     }
 
     if (dogDock && activePetDock === 'dog') {
-      const dockX = Math.max(165, Math.min(window.innerWidth - 165, dogHead.x))
+      const dockPad = window.innerWidth < 520 ? 115 : 165
+      const dockX = Math.max(dockPad, Math.min(window.innerWidth - dockPad, dogHead.x))
       dogDock.style.left = `${dockX}px`
       dogDock.style.top = `${dogHead.y}px`
     }

@@ -610,24 +610,40 @@ export class ForegroundStage {
     //       - Sleeping cat curled cozily ON the upper-right carpet (y = -0.84)
     //       - Dev desk grounded firmly in the left foreground workspace (y = -0.935)
     //       - Yorkshire Terrier patrolling the clear foreground carpet lane (y = -0.948) WELL IN FRONT of MPC & cat!
-    const specs = [
-      { id: 'hearth', h: compact ? 0.18 : 0.258, x: 0.0,                                y: -0.606, shW: 1.06, shH: 0.12, shY: 0.005 },
-      { id: 'plant',  h: compact ? 0.36 : 0.485, x: aspect * 0.875,                     y: -0.635, shW: 0.78, shH: 0.14, shY: 0.018 },
-      { id: 'vinyl',  h: compact ? 0.22 : 0.305, x: -aspect * (compact ? 0.18 : 0.385), y: -0.628, shW: 0.94, shH: 0.14, shY: 0.014 },
-      { id: 'lamp',   h: compact ? 0.16 : 0.225, x: aspect * 0.38,                      y: -0.675, shW: 0.88, shH: 0.22, shY: 0.032 },
-      { id: 'mpc',        h: compact ? 0.15 : 0.205, x: -aspect * (compact ? 0.08 : 0.31),  y: -0.825, shW: 0.94, shH: 0.20, shY: 0.035 },
-      { id: 'radiohead',  h: compact ? 0.075 : 0.106, x: -0.152,                            y: -0.742, shW: 0.96, shH: 0.42, shY: 0.045 },
-      { id: 'okcomputer', h: compact ? 0.075 : 0.106, x:  0.152,                            y: -0.742, shW: 0.96, shH: 0.42, shY: 0.045 },
-      { id: 'cat',        h: compact ? 0.18 : 0.235, x: aspect * (compact ? 0.50 : 0.59),   y: -0.845, shW: 0.92, shH: 0.22, shY: 0.032 },
-      { id: 'dev',     h: compact ? 0.44 : 0.625, x: -aspect * (compact ? 0.54 : 0.72),  y: -0.935, shW: 0.92, shH: 0.16, shY: 0.055 },
-      { id: 'devGaze', h: compact ? 0.40 : 0.585, x: 0.04,                                y: -0.845, shW: 1.05, shH: 0.14, shY: 0.022 },
-      { id: 'dog',     h: compact ? 0.16 : 0.21,  x: this.dogX,                           y: -0.95,  shW: 0.82, shH: 0.22, shY: 0.028 },
-    ]
+    const specs = compact
+      ? [
+          // Clean, pixel-verified portrait-mobile studio arrangement (zero left/right clipping, zero hotspot overlap!)
+          { id: 'hearth',     h: 0.162, x: 0.0,               y: -0.606, shW: 1.06, shH: 0.12, shY: 0.005 },
+          { id: 'plant',      h: 0.36,  x: aspect * 0.875,    y: -0.635, shW: 0.78, shH: 0.14, shY: 0.018 },
+          { id: 'vinyl',      h: 0.174, x: -aspect * 0.71,    y: -0.620, shW: 0.94, shH: 0.14, shY: 0.014 },
+          { id: 'lamp',       h: 0.132, x: aspect * 0.72,     y: -0.648, shW: 0.88, shH: 0.22, shY: 0.032 },
+          { id: 'mpc',        h: 0.14,  x: -aspect * 0.30,    y: -0.825, shW: 0.94, shH: 0.20, shY: 0.035 },
+          { id: 'radiohead',  h: 0.062, x: -0.085,            y: -0.706, shW: 0.96, shH: 0.42, shY: 0.045 },
+          { id: 'okcomputer', h: 0.062, x:  0.095,            y: -0.706, shW: 0.96, shH: 0.42, shY: 0.045 },
+          { id: 'cat',        h: 0.132, x: aspect * 0.62,     y: -0.896, shW: 0.92, shH: 0.22, shY: 0.032 },
+          { id: 'dev',        h: 0.312, x: -aspect * 0.64,    y: -0.942, shW: 0.92, shH: 0.16, shY: 0.055 },
+          { id: 'devGaze',    h: 0.325, x: 0.02,              y: -0.862, shW: 1.05, shH: 0.14, shY: 0.022 },
+          { id: 'dog',        h: 0.122, x: this.dogX,         y: -0.962, shW: 0.82, shH: 0.22, shY: 0.028 },
+        ]
+      : [
+          { id: 'hearth',     h: 0.258, x: 0.0,               y: -0.606, shW: 1.06, shH: 0.12, shY: 0.005 },
+          { id: 'plant',      h: 0.485, x: aspect * 0.875,    y: -0.635, shW: 0.78, shH: 0.14, shY: 0.018 },
+          { id: 'vinyl',      h: 0.305, x: -aspect * 0.385,   y: -0.628, shW: 0.94, shH: 0.14, shY: 0.014 },
+          { id: 'lamp',       h: 0.225, x: aspect * 0.38,     y: -0.675, shW: 0.88, shH: 0.22, shY: 0.032 },
+          { id: 'mpc',        h: 0.205, x: -aspect * 0.31,    y: -0.825, shW: 0.94, shH: 0.20, shY: 0.035 },
+          { id: 'radiohead',  h: 0.106, x: -0.152,            y: -0.742, shW: 0.96, shH: 0.42, shY: 0.045 },
+          { id: 'okcomputer', h: 0.106, x:  0.152,            y: -0.742, shW: 0.96, shH: 0.42, shY: 0.045 },
+          { id: 'cat',        h: 0.235, x: aspect * 0.59,     y: -0.845, shW: 0.92, shH: 0.22, shY: 0.032 },
+          { id: 'dev',        h: 0.625, x: -aspect * 0.72,    y: -0.935, shW: 0.92, shH: 0.16, shY: 0.055 },
+          { id: 'devGaze',    h: 0.585, x: 0.04,              y: -0.845, shW: 1.05, shH: 0.14, shY: 0.022 },
+          { id: 'dog',        h: 0.21,  x: this.dogX,         y: -0.95,  shW: 0.82, shH: 0.22, shY: 0.028 },
+        ]
 
     specs.forEach(({ id, h, x, y, shW, shH, shY }) => {
       const p = this.props[id]
       if (!p) return
-      if (id === 'plant' || id === 'lamp' || id === 'hearth' || id === 'mpc' || id === 'radiohead' || id === 'okcomputer') p.group.visible = !compact
+      if (id === 'plant' || id === 'mpc') p.group.visible = !compact
+      else if (id !== 'devGaze') p.group.visible = true
       const w = h * p.aspect
       p.w = w
       p.h = h
@@ -843,7 +859,7 @@ export class ForegroundStage {
 
   getPropScreenRect(id) {
     const p = this.props[id]
-    if (!p) return null
+    if (!p || !p.group.visible) return null
     const gx = p.group.position.x
     const gy = p.group.position.y
     const tl = this._worldToScreen(gx - p.w * 0.5, gy + p.h)
@@ -851,22 +867,23 @@ export class ForegroundStage {
     return {
       left: tl.x,
       top: tl.y,
-      width: Math.max(32, br.x - tl.x),
-      height: Math.max(32, br.y - tl.y),
+      width: Math.max(28, br.x - tl.x),
+      height: Math.max(28, br.y - tl.y),
     }
   }
 
   _updateDog(dt) {
     const aspect = this.aspect || 1.6
-    const minBound = -aspect * 0.46
-    const maxBound = aspect * 0.76
+    const compact = window.innerWidth < 760
+    const minBound = compact ? -aspect * 0.62 : -aspect * 0.46
+    const maxBound = compact ? aspect * 0.66 : aspect * 0.76
     const catX = this.props.cat.baseX
-    const jumpTrigger = 0.28
+    const jumpTrigger = compact ? 0.18 : 0.28
 
     // During Exit Music (For a Film), the Yorkie trots over and sits faithfully right behind & next to his owner's feet!
     if (this.windowGazeMode && !this.dogMenuOpen && this.dogState !== 'jump' && this.dogState !== 'spin') {
       const ownerTargetX = this.props.devGaze ? this.props.devGaze.baseX : 0.04
-      const loyalSpotX = ownerTargetX - 0.20
+      const loyalSpotX = ownerTargetX - (compact ? 0.14 : 0.20)
       const dx = loyalSpotX - this.dogX
       if (Math.abs(dx) > 0.032) {
         this.dogState = 'walk'

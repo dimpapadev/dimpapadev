@@ -2459,10 +2459,17 @@ export class PixelWorld {
 
   _layoutRoomAndArt() {
     const aspect = this.aspect || window.innerWidth / Math.max(1, window.innerHeight)
+    const isPortrait = aspect < 0.92
 
-    // Wide panoramic Aegean window leaving clean architectural wall pillars on left & right
-    const wallWidth = Math.max(0.28, Math.min(0.46, aspect * 0.255))
-    this.winHalfW = Math.max(0.55, aspect - wallWidth)
+    // Wide panoramic Aegean window on desktop/tablet; sleek edge-to-edge architectural frame on portrait mobile!
+    let wallWidth
+    if (isPortrait) {
+      this.winHalfW = Math.max(0.32, aspect * 0.91)
+      wallWidth = Math.max(0.03, aspect - this.winHalfW)
+    } else {
+      wallWidth = Math.max(0.28, Math.min(0.46, aspect * 0.255))
+      this.winHalfW = Math.max(0.55, aspect - wallWidth)
+    }
     const winW = this.winHalfW * 2
     const winH = WIN_TOP_Y - SILL_Y
     const winCenterY = (SILL_Y + WIN_TOP_Y) / 2
@@ -2588,8 +2595,8 @@ export class PixelWorld {
 
       group.userData.outW = outW
       group.userData.outH = outH
-      // Hide gracefully on ultra-narrow mobile screens where wall pillars shrink
-      group.visible = wallWidth > 0.24
+      // Hide gracefully on portrait / narrow mobile screens where side wall pillars tuck in
+      group.visible = !isPortrait && aspect >= 0.95 && wallWidth > 0.24
     })
 
     // Sync recessed ceiling cove light, minimalist brass wall sconces & windowsill vignettes!
@@ -3067,7 +3074,7 @@ export class PixelWorld {
         const targetPitch = Math.max(-0.34, Math.min(0.34, Math.atan(slopeWorld) * (1.15 + waveE * 0.45 + climE * 0.35)))
         this.ferrymanPitch += (targetPitch - this.ferrymanPitch) * Math.min(1, dt * 5.2)
 
-        const boatH = Math.min(0.24, winW * 0.118)
+        const boatH = Math.min(0.24, Math.max(0.135, winW * 0.145))
         const boatW = boatH * (540 / 460)
         const worldX = -this.winHalfW + uX * winW
         const worldY = SILL_Y + wyC * winH + boatH * 0.36

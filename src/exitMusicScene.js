@@ -261,7 +261,7 @@ export class ExitMusicScene {
     const topY = h * 0.11
     const botY = h * 0.68
     const rowStep = (botY - topY) / (rows - 1)
-    const baseFontSize = Math.max(28, Math.min(54, Math.round(h * 0.072)))
+    const baseFontSize = Math.max(24, Math.min(54, Math.round(Math.min(h * 0.072, w * 0.115))))
 
     const drawLyricWall = (phrase, alphaMult, yOffset = 0) => {
       if (!phrase || alphaMult <= 0.01 || lyricReveal <= 0.01) return
@@ -330,7 +330,7 @@ export class ExitMusicScene {
     //    Bloom open smoothly as the heart emerges from inside the split sun!
     // =========================================================================
     const emergeScale = lerp(0.28, 1.0, emergeEase)
-    const heartBaseH = Math.min(h * 0.36, w * 0.235) * emergeScale
+    const heartBaseH = Math.min(h * 0.36, w * 0.46) * emergeScale
     const heartAspect = 250 / 420
     const scaleX = 1.0 + cardiac * (0.048 + climax * 0.036) + choir * 0.03
     const scaleY = 1.0 + cardiac * (0.060 + climax * 0.044) + choir * 0.03
