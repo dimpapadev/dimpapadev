@@ -335,6 +335,7 @@ function handlePropClick(propId, e) {
     world.setActiveWallArt(null)
     world.setJukeboxVisual(next.visualKey, next.id)
     stage3d.setAudioPlaying(true)
+    enterSceneModeForSong()
     if (stageTooltip && PROP_TOOLTIPS.vinyl) stageTooltip.textContent = PROP_TOOLTIPS.vinyl
     audio.playClick()
     stats.studioJams++
@@ -355,6 +356,7 @@ function handlePropClick(propId, e) {
       world.setActiveWallArt(track.posterId || null)
       world.setJukeboxVisual(track.visualKey, track.id)
       stage3d.setAudioPlaying(true)
+      enterSceneModeForSong()
       audio.playClick()
       stats.studioJams++
       addBonusXp(75, cx, cy - 28, `♪ ${track.shortLabel}`)
@@ -694,7 +696,7 @@ toggleCrtBtn.addEventListener('click', toggleCrt)
 
 const toggleSceneBtn = document.getElementById('toggle-scene')
 let sceneOnly = false
-function toggleSceneMode(forceState = null) {
+function toggleSceneMode(forceState = null, silent = false) {
   sceneOnly = forceState === null ? !sceneOnly : !!forceState
   document.body.classList.toggle('scene-only', sceneOnly)
   world.setSceneViewOpen(sceneOnly)
@@ -706,10 +708,16 @@ function toggleSceneMode(forceState = null) {
       ? 'Return to CV panels (H or Esc)'
       : 'Hide CV panels & enjoy the studio scene (H)'
   }
+  if (silent) return
   audio.playClick()
   showToast(sceneOnly ? '✦ Scene Mode ON — Enjoy the Studio (Esc or SHOW CV to return)' : '✦ CV View Restored')
 }
 toggleSceneBtn?.addEventListener('click', () => toggleSceneMode())
+
+// Every song-playing click (jukebox vinyl, wall posters, floor vinyls) auto-enters Scene Mode so the bespoke window scene is front & center!
+function enterSceneModeForSong() {
+  if (!sceneOnly) toggleSceneMode(true, true)
+}
 
 const hudHearts = document.getElementById('hud-hearts')
 if (hudHearts) {
