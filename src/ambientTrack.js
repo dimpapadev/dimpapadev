@@ -69,7 +69,7 @@ export const RADIOHEAD_TRACKS = [
     id: 'radiohead',
     posterId: null,
     visualKey: 'radiohead',
-    videoId: 'GoLJJRIWCLU',
+    videoId: 'TR2HPSjcJ7I',
     bpm: 83,
     title: 'Radiohead — Jigsaw Falling Into Place',
     shortLabel: 'JIGSAW',
@@ -170,7 +170,7 @@ export const POSTER_TRACKS = {
     id: 'radiohead',
     posterId: null,
     visualKey: 'radiohead',
-    videoId: 'GoLJJRIWCLU',
+    videoId: 'TR2HPSjcJ7I',
     bpm: 83,
     title: 'Radiohead — Jigsaw Falling Into Place',
     shortLabel: 'IN RAINBOWS',
@@ -262,8 +262,15 @@ export class AmbientTrack {
 
   _initPlayer() {
     if (this.player) return
-    const host = document.getElementById('yt-ambient-host')
+    let host = document.getElementById('yt-ambient-host')
     if (!host) return
+    // If Vite HMR or a prior mount left a stale <iframe> in #yt-ambient-host, replace it cleanly with a fresh div!
+    if (host.tagName === 'IFRAME' && host.parentElement) {
+      const fresh = document.createElement('div')
+      fresh.id = 'yt-ambient-host'
+      host.parentElement.replaceChild(fresh, host)
+      host = fresh
+    }
 
     const initialTrack = this.getCurrentTrack()
     this._loadedVideoId = initialTrack.videoId
@@ -319,7 +326,17 @@ export class AmbientTrack {
               this.player.seekTo(0, true)
               if (!this.userMuted && !this.ducked) this.player.playVideo()
             } catch {}
-          } else if (e.data === YTState.PAUSED || e.data === YTState.CUED) {
+          } else if (e.data === YTState.CUED) {
+            this.playing = false
+            if (this.hasInteracted && !this.userMuted && !this.ducked && this.targetVolume > 0) {
+              try {
+                this.player.unMute()
+                this.player.setVolume(this.targetVolume)
+                this.player.playVideo()
+              } catch {}
+            }
+            this._notify()
+          } else if (e.data === YTState.PAUSED) {
             this.playing = false
             this._notify()
           }
@@ -484,6 +501,10 @@ export class AmbientTrack {
     this._lastYtPollMs = performance.now()
     this._localFallbackStartMs = performance.now()
 
+    if (!this.player && window.YT && window.YT.Player) {
+      this._initPlayer()
+    }
+
     if (this.ready && this.player && this.targetVolume > 0) {
       this._loadedVideoId = track.videoId
       try {
@@ -491,7 +512,10 @@ export class AmbientTrack {
         this.player.setVolume(this.targetVolume)
         this.currentVolume = this.targetVolume
         this.player.loadVideoById({ videoId: track.videoId, startSeconds: 0 })
+        this.player.playVideo()
       } catch {}
+    } else if (!this.ready && !document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+      this._loadYouTubeApi()
     }
 
     this._notify()

@@ -310,9 +310,11 @@ export class PixelWorld {
       this._fxWeights.exitmusic = 0
       this._fxWeights.portishead = 0
       this._fxWeights.massiveattack = 0
+      this._fxWeights.radiohead = 0
       if (this.exitMusicMesh) this.exitMusicMesh.visible = false
       if (this.mysteronsMesh) this.mysteronsMesh.visible = false
       if (this.massiveAttackMesh) this.massiveAttackMesh.visible = false
+      if (this.jigsawMesh) this.jigsawMesh.visible = false
       if (this.ferrymanMesh) this.ferrymanMesh.visible = false
       if (this.balloonMesh) this.balloonMesh.visible = false
     }
@@ -445,6 +447,42 @@ export class PixelWorld {
     this.mystScratchEnergy = Math.max(0, Math.min(1, energy))
   }
 
+  // Mount the bespoke Radiohead "Jigsaw Falling Into Place" 4-chapter mini-scene strictly BEHIND mullions & curtains!
+  setJigsawCanvas(canvas) {
+    if (!canvas) return
+    const tex = new THREE.CanvasTexture(canvas)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.minFilter = THREE.LinearFilter
+    tex.magFilter = THREE.LinearFilter
+    tex.generateMipmaps = false
+    this.jigsawTex = tex
+
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+    })
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat)
+    mesh.position.set(0, (SILL_Y + WIN_TOP_Y) / 2, -3.32) // Strictly behind mullions (-2.2) & curtains (-1.92)!
+    mesh.visible = false
+    this.scene.add(mesh)
+    this.jigsawMesh = mesh
+    this._layoutRoomAndArt()
+  }
+
+  markJigsawDirty(visible) {
+    if (!this.jigsawMesh || !this.jigsawTex) return
+    const show = Boolean(visible) && !this.curtainsForcedOpen
+    this.jigsawMesh.visible = show
+    if (show) this.jigsawTex.needsUpdate = true
+  }
+
+  setJigsawChapters(ch2 = 0, ch3 = 0, ch4 = 0) {
+    this.jigsawCh2 = Math.max(0, Math.min(1, ch2))
+    this.jigsawCh3 = Math.max(0, Math.min(1, ch3))
+    this.jigsawCh4 = Math.max(0, Math.min(1, ch4))
+  }
+
   setHoveredWallArt(id) {
     this.hoveredWallArt = id || null
   }
@@ -535,6 +573,9 @@ export class PixelWorld {
         uMassiveSplit: { value: 0.0 },
         uMystScratchAngle: { value: 0.0 },
         uMystScratchEnergy: { value: 0.0 },
+        uJigsawCh2: { value: 0.0 },
+        uJigsawCh3: { value: 0.0 },
+        uJigsawCh4: { value: 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -573,6 +614,9 @@ export class PixelWorld {
         uniform float uMassiveSplit;
         uniform float uMystScratchAngle;
         uniform float uMystScratchEnergy;
+        uniform float uJigsawCh2;
+        uniform float uJigsawCh3;
+        uniform float uJigsawCh4;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -651,7 +695,7 @@ export class PixelWorld {
             float h = clamp((uv.y - horizon) / (1.0 - horizon), 0.0, 1.0);
             float breath = 0.16 + uSunBeat * 0.84; // smooth organic sky-breathing floor + strong beat swell
             float fxMassSky = uFxWeightsB.x;
-            float noMyst = (1.0 - fxMyst * 0.96) * (1.0 - fxMassSky * 0.92); // Suppress generic nebulas ONLY during bespoke scenes!
+            float noMyst = (1.0 - fxMyst * 0.96) * (1.0 - fxMassSky * 0.92) * (1.0 - uFxRadiohead * 0.92); // Suppress generic nebulas ONLY during bespoke scenes!
 
             col = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.45, h));
             col = mix(col, uSkyTop, smoothstep(0.40, 1.0, h));
@@ -1093,32 +1137,61 @@ export class PixelWorld {
               }
             }
 
-            // [10] RADIOHEAD — "JIGSAW FALLING INTO PLACE" (In Rainbows Prismatic Twilight):
-            //      Restrained, classy glass-prism spectral dispersion beam refracting off the sunset
-            //      + subtle interlocking geometric "jigsaw" light facets snapping on the 83 BPM pulse!
+            // [10] RADIOHEAD — "JIGSAW FALLING INTO PLACE" (4-CHAPTER CINEMATIC EVOLUTION):
+            //      Ch1: Dark Stanley Donwood charcoal/ochre/vermilion handshake atmosphere
+            //      Ch2: Dark painterly "In Rainbows" molten wax-pigment folds (same rich restraint as Massive Attack!)
+            //      Ch3: Stark 16mm monochrome B&W noir rehearsal-room darkroom void
+            //      Ch4: Archival Stanley Donwood pen-and-ink etched crosshatched sky
             if (uFxRadiohead > 0.005) {
-              // Slightly deepen the outer night sky so the delicate prism beam reads cleanly & moodily
-              col *= (1.0 - uFxRadiohead * 0.16 * smoothstep(0.22, 0.85, sunDist));
+              vec2 jP = vec2((uv.x - 0.5) * uAspect, h - 0.36);
+              float jw1 = fbm(jP * 2.2 + vec2(uTime * 0.05, -uTime * 0.038));
+              float jw2 = fbm(jP * 3.3 + vec2(jw1 * 2.0 - uTime * 0.04, -jw1 * 1.6 + uTime * 0.045));
 
-              // Diagonal optical-prism spectral dispersion beam slanting gracefully across the upper sky
-              float prismCoord = (uv.x - 0.5) * 0.52 + (uv.y - 0.52) * 0.86;
-              float beamEnv = exp(-pow(prismCoord / 0.14, 2.0)) * smoothstep(0.04, 0.26, h);
-              float disp = (prismCoord + 0.12) / 0.24; // 0..1 across the thin glass-prism spectrum
-              // Muted twilight In Rainbows spectrum (vermilion -> warm gold -> seafoam -> deep indigo)
-              vec3 pCol = mix(vec3(0.88, 0.28, 0.22), vec3(0.96, 0.74, 0.30), smoothstep(0.05, 0.35, disp));
-              pCol = mix(pCol, vec3(0.30, 0.76, 0.58), smoothstep(0.35, 0.65, disp));
-              pCol = mix(pCol, vec3(0.32, 0.52, 0.86), smoothstep(0.65, 0.95, disp));
-              float beamMod = 0.65 + 0.35 * sin(uv.x * 10.0 - uTime * 0.55);
-              col += pCol * beamEnv * beamMod * uFxRadiohead * (0.20 + uSunBeat * 0.26);
+              // Chapter 1: Deep Stanley Donwood charcoal split (subtle warm ochre left / muted vermilion right)
+              vec3 ch1Base = mix(vec3(0.055, 0.052, 0.058), vec3(0.115, 0.105, 0.102), smoothstep(0.0, 0.72, 1.0 - h));
+              float splitSide = smoothstep(0.32, 0.68, uv.x);
+              vec3 ch1Tint = mix(vec3(0.24, 0.17, 0.07), vec3(0.24, 0.06, 0.05), splitSide);
+              vec3 jigSky = ch1Base + ch1Tint * (0.28 + 0.32 * jw2) * (0.75 + uSunBeat * 0.35);
 
-              // Subtle interlocking geometric "jigsaw" crystalline diamond facets locking in on 83 BPM
-              vec2 jUv = vec2(uv.x * uAspect * 7.5 + sin(uBeatPhase * 1.57) * 0.12, uv.y * 7.5);
-              vec2 jCell = abs(fract(jUv) - 0.5);
-              float jDiamond = abs(jCell.x + jCell.y - 0.48);
-              float jLine = exp(-jDiamond * 72.0) * smoothstep(0.14, 0.52, h) * exp(-sunDist * 1.35);
-              float jId = hash(floor(jUv));
-              float jFlick = smoothstep(0.42, 0.95, sin(uBeatPhase * 3.14159 + jId * 12.0));
-              col += mix(uSunCore, pCol, 0.55) * jLine * jFlick * uFxRadiohead * (0.18 + uSunBeat * 0.32);
+              // Chapter 2: Dark painterly In Rainbows wax-oil domain folds (obsidian + vermilion/saffron/emerald/cerulean!)
+              if (uJigsawCh2 > 0.005) {
+                vec3 irDark = vec3(0.038, 0.030, 0.042);
+                vec3 irVerm = vec3(0.68, 0.16, 0.11);
+                vec3 irGold = vec3(0.76, 0.46, 0.11);
+                vec3 irEmer = vec3(0.12, 0.42, 0.31);
+                vec3 irBlue = vec3(0.14, 0.27, 0.52);
+                float band = fract(jw2 * 1.35 + uv.x * 0.45 - uTime * 0.035);
+                vec3 irCol = mix(irVerm, irGold, smoothstep(0.05, 0.32, band));
+                irCol = mix(irCol, irEmer, smoothstep(0.32, 0.62, band));
+                irCol = mix(irCol, irBlue, smoothstep(0.62, 0.90, band));
+                vec3 ch2Sky = mix(irDark, irCol, smoothstep(0.26, 0.84, jw1 * 0.55 + jw2 * 0.45) * (0.48 + uSunBeat * 0.24));
+                // Luminous molten pigment vein snaking smoothly across the dark canvas
+                float irVein = exp(-abs(jw2 - 0.52) * 18.0) * smoothstep(0.05, 0.45, h);
+                ch2Sky += irCol * irVein * (0.38 + uSunBeat * 0.36);
+                jigSky = mix(jigSky, ch2Sky, uJigsawCh2);
+              }
+
+              // Chapter 3: Stark 16mm B&W noir rehearsal-room shadow
+              if (uJigsawCh3 > 0.005) {
+                float mono = dot(jigSky, vec3(0.299, 0.587, 0.114));
+                vec3 ch3Sky = vec3(0.035 + mono * 0.18);
+                jigSky = mix(jigSky, ch3Sky, uJigsawCh3);
+              }
+
+              // Chapter 4: High-contrast etched archival monochrome sky
+              if (uJigsawCh4 > 0.005) {
+                float hatch = sin((uv.x * uAspect * 145.0 + uv.y * 190.0) + jw1 * 4.0);
+                vec3 ch4Sky = mix(vec3(0.14), vec3(0.78, 0.76, 0.72), smoothstep(-0.35, 0.55, hatch) * (0.65 + 0.35 * (1.0 - h * 0.4)));
+                jigSky = mix(jigSky, ch4Sky, uJigsawCh4);
+              }
+
+              // Fine 16mm film grain & cohesive cinema vignette
+              float jGrain = (hash(floor(vUv * vec2(320.0, 210.0)) + floor(uTime * 20.0) * 19.3) - 0.5) * 0.055;
+              jigSky += vec3(jGrain);
+              float jVig = smoothstep(0.42, 1.10, length((vUv - vec2(0.5, 0.48)) * vec2(1.12, 1.02)));
+              jigSky *= (1.0 - jVig * 0.42);
+
+              col = mix(col, jigSky, uFxRadiohead * 0.94);
             }
 
             // [11] RADIOHEAD — "EXIT MUSIC (FOR A FILM)" (GRAND 35MM ANTHEMIC CINEMA SKY!!):
@@ -1214,7 +1287,7 @@ export class PixelWorld {
 
             // 3. TRUE CIRCULAR MULTI-LAYER TWINKLING STARFIELD (ZERO blocky square rectangles!)
             if (h > 0.20) {
-              float starSkyMask = smoothstep(0.20, 0.62, h) * (1.0 - fxMyst * 0.88) * (1.0 - fxMassSky * 0.86);
+              float starSkyMask = smoothstep(0.20, 0.62, h) * (1.0 - fxMyst * 0.88) * (1.0 - fxMassSky * 0.86) * (1.0 - uFxRadiohead * 0.88);
 
               // Layer A: Crisp bright hero stars with soft radial halo + subtle 4-point star glint
               vec2 g1 = vec2(uv.x * uAspect * 18.0, uv.y * 18.0);
@@ -1400,6 +1473,18 @@ export class PixelWorld {
                   sunCol = mix(sunCol, waxCol, fxMassSky);
                   disc = mix(disc, meltDisc * (1.0 - uMassiveSplit * 0.82), fxMassSky);
                 }
+                // Radiohead "Jigsaw Falling Into Place": sun evolves cleanly across all 4 chapters
+                // (Ch1 dark charcoal-gold -> Ch2 molten dark wax prism -> Ch3/4 recedes behind noir room & etched bears!)
+                if (uFxRadiohead > 0.005) {
+                  float jigSunHide = clamp(uJigsawCh3 * 0.96 + uJigsawCh4 * 0.94, 0.0, 1.0);
+                  vec3 jSunCol = mix(vec3(0.42, 0.16, 0.12), vec3(0.88, 0.68, 0.34), pow(gradT, 0.8));
+                  if (uJigsawCh2 > 0.01) {
+                    vec3 jPrism = mix(vec3(0.84, 0.24, 0.18), vec3(0.24, 0.62, 0.56), 0.5 + 0.5 * sin(sunDelta.x * 12.0 + uTime * 1.2));
+                    jSunCol = mix(jSunCol, jPrism, uJigsawCh2 * 0.65);
+                  }
+                  sunCol = mix(sunCol, jSunCol, uFxRadiohead);
+                  disc = mix(disc, disc * (1.0 - jigSunHide), uFxRadiohead);
+                }
                 col = mix(col, sunCol, disc * cutMask);
                 // Crisp electric cyan-left & crimson-red-right anaglyph glitch rim around the eclipsed sun!
                 if (fxMyst > 0.01) {
@@ -1546,10 +1631,28 @@ export class PixelWorld {
               water += vec3(0.68, 0.16, 0.22) * sbSea * uFxStarburster * (0.06 + uSunBeat * 0.12) * (1.0 - seaDepth * 0.5);
             }
             if (uFxRadiohead > 0.005) {
-              // Delicate muted In Rainbows prismatic oil-sheen shimmer across the dark Aegean waves
-              float rhWave = 0.5 + 0.5 * sin(uv.x * 9.0 + ripple * 1.8 - uTime * 0.7);
-              vec3 rhSpec = mix(vec3(0.88, 0.42, 0.24), vec3(0.28, 0.68, 0.74), rhWave);
-              water += rhSpec * sunPath * uFxRadiohead * (0.10 + uSunBeat * 0.18) * smoothstep(0.0, 0.10, seaDepth);
+              // Acts 1–3: cohesive dark charcoal/ochre (Act 1) -> dark oil-prism In Rainbows (Act 2) -> stark 16mm monochrome (Act 3)
+              vec3 jSea = mix(vec3(0.065, 0.055, 0.058), vec3(0.022, 0.020, 0.025), smoothstep(0.0, 0.85, seaDepth));
+              float jSplit = smoothstep(0.32, 0.68, uv.x);
+              jSea += mix(vec3(0.58, 0.38, 0.14), vec3(0.56, 0.16, 0.14), jSplit) * sunPath * (0.20 + sparkle * 0.32) * (1.0 + uSunBeat * 0.35);
+              if (uJigsawCh2 > 0.01) {
+                float rhW = 0.5 + 0.5 * sin(uv.x * 8.5 - uTime * 0.85 + ripple * 1.8);
+                vec3 irOil = mix(vec3(0.76, 0.24, 0.16), vec3(0.18, 0.52, 0.54), rhW);
+                vec3 ch2Sea = mix(vec3(0.028, 0.022, 0.034), irOil * (0.28 + sunPath * 0.52), smoothstep(0.04, 0.65, sparkle * 0.65 + 0.35));
+                jSea = mix(jSea, ch2Sea, uJigsawCh2);
+              }
+              if (uJigsawCh3 > 0.01) {
+                float mL = dot(jSea, vec3(0.299, 0.587, 0.114));
+                jSea = mix(jSea, vec3(0.04 + mL * 0.25), uJigsawCh3);
+              }
+              // Act 4 ONLY ("Jigsaw falling into place" finale): Stanley Donwood "The Eraser" linocut woodblock sea!
+              if (uJigsawCh4 > 0.005) {
+                float linoPhase = seaDepth * 42.0 + sin(uv.x * 9.5 + uTime * 1.35 + seaDepth * 3.0) * 3.4 + sin(uv.x * 19.0 - uTime * 1.9) * 1.15;
+                float linoStripe = smoothstep(-0.18, 0.22, sin(linoPhase));
+                vec3 eraserSea = mix(vec3(0.04, 0.04, 0.048), vec3(0.92, 0.90, 0.86) * (0.78 + uSunBeat * 0.28), linoStripe);
+                jSea = mix(jSea, eraserSea, uJigsawCh4);
+              }
+              water = mix(water, jSea, uFxRadiohead * 0.92);
             }
             if (uFxWeightsA.w > 0.005) {
               // Portishead "Mysterons": smoky liquid-slate noir sea with glitching cyan & crimson anaglyph reflections!
@@ -2797,6 +2900,10 @@ export class PixelWorld {
       this.massiveAttackMesh.scale.set(winW, winH, 1)
       this.massiveAttackMesh.position.set(0, winCenterY, -3.34)
     }
+    if (this.jigsawMesh) {
+      this.jigsawMesh.scale.set(winW, winH, 1)
+      this.jigsawMesh.position.set(0, winCenterY, -3.32)
+    }
 
     // Floor window sunlight pool ratio
     if (this.floorMat) {
@@ -3328,6 +3435,16 @@ export class PixelWorld {
       this._beatPaletteColor2.lerp(this._tmpArtColor, aw * 0.72)
     }
 
+    // Strictly scoped to Radiohead Jigsaw: cohesive chapter-driven studio bounce (charcoal/ochre -> In Rainbows -> monochrome noir!)
+    if (this._fxWeights.radiohead > 0.005) {
+      const rw = this._fxWeights.radiohead
+      const mono = Math.min(1, (this.jigsawCh3 || 0) + (this.jigsawCh4 || 0))
+      this._tmpBeatHarmonic.setHex(mono > 0.45 ? 0x9aa0a8 : (this.jigsawCh2 || 0) > 0.35 ? 0xd0582c : 0xc88c42)
+      this._beatPaletteColor.lerp(this._tmpBeatHarmonic, rw * 0.68)
+      this._tmpArtColor.setHex(mono > 0.45 ? 0x4a4e56 : (this.jigsawCh2 || 0) > 0.35 ? 0x2a6c66 : 0x7c2824)
+      this._beatPaletteColor2.lerp(this._tmpArtColor, rw * 0.68)
+    }
+
     // Update Aegean panoramic window shader
     const vu = this.vistaMat.uniforms
     vu.uTime.value = t
@@ -3362,6 +3479,9 @@ export class PixelWorld {
     vu.uMassiveSplit.value = this._fxWeights.massiveattack > 0.01 ? (this.massiveSplit || 0) : 0
     vu.uMystScratchAngle.value = this._fxWeights.portishead > 0.01 ? (this.mystScratchAngle || 0) : 0
     vu.uMystScratchEnergy.value = this._fxWeights.portishead > 0.01 ? (this.mystScratchEnergy || 0) : 0
+    vu.uJigsawCh2.value = this._fxWeights.radiohead > 0.01 ? (this.jigsawCh2 || 0) : 0
+    vu.uJigsawCh3.value = this._fxWeights.radiohead > 0.01 ? (this.jigsawCh3 || 0) : 0
+    vu.uJigsawCh4.value = this._fxWeights.radiohead > 0.01 ? (this.jigsawCh4 || 0) : 0
     // Progressive sun-crack/split timer & 4-Act ocean/cinema envelope STRICTLY locked to YouTube's real playback time!
     //   0:00–0:23.5 (Intro):   Sun cracks (3–11.5s) & splits (11.5–23.5s) -> Heart arrives right on "Wake from your sleep"!
     //   0:39–1:26.5 (Verse):   Calm midnight sea gradually deepens (wave 0.16 -> 0.38)
@@ -3527,7 +3647,7 @@ export class PixelWorld {
 
     // Update active Interactive Vinyl Jukebox / Wall Poster Twilight Window Visual (restarts cleanly on every click!)
     if (this.balloonMesh && this.balloonMat && this.balloonMat.uniforms.uMap.value) {
-      if (this.curtainsForcedOpen || this.jukeboxVisualKey === 'exitmusic' || this.jukeboxVisualKey === 'massiveattack') {
+      if (this.curtainsForcedOpen || this.jukeboxVisualKey === 'exitmusic' || this.jukeboxVisualKey === 'massiveattack' || this.jukeboxVisualKey === 'radiohead') {
         this.balloonMesh.visible = false
       } else {
         this.balloonMesh.visible = true
