@@ -3664,4 +3664,14 @@ body.nuke-active main {
     width: 9px;
     height: 2px;
   }
+
+  #stage-tooltip {
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    max-width: calc(100vw - 24px);
+    white-space: normal;
+    text-align: center;
+    font-size: 9px;
+    line-height: 1.35;
+  }
 }

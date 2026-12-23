@@ -741,7 +741,8 @@ export class PixelWorld {
             float h = clamp((uv.y - horizon) / (1.0 - horizon), 0.0, 1.0);
             float breath = 0.16 + uSunBeat * 0.84; // smooth organic sky-breathing floor + strong beat swell
             float fxMassSky = uFxWeightsB.x;
-            float noMyst = (1.0 - fxMyst * 0.96) * (1.0 - fxMassSky * 0.92) * (1.0 - uFxRadiohead * 0.92); // Suppress generic nebulas ONLY during bespoke scenes!
+            float fxDiabloSky = uFxWeightsA.x;
+            float noMyst = (1.0 - fxMyst * 0.96) * (1.0 - fxMassSky * 0.92) * (1.0 - uFxRadiohead * 0.92) * (1.0 - fxDiabloSky * 0.94); // Suppress generic nebulas ONLY during bespoke scenes!
 
             col = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.45, h));
             col = mix(col, uSkyTop, smoothstep(0.40, 1.0, h));
@@ -793,7 +794,7 @@ export class PixelWorld {
             float mie = (exp(-sunDist * (2.4 - uSunBeat * 0.45)) * 0.44 + exp(-sunDist * 6.8) * 0.36) * beatHalo;
             mie *= (1.0 - emSplitP * 0.68);
             vec3 beatTint = mix(mix(uSunEdge, uSunCore, 0.35), uBeatColor, 0.30 + uSunBeat * 0.28);
-            col += beatTint * mie * (1.0 - fxMyst * 0.90);
+            col += beatTint * mie * (1.0 - fxMyst * 0.90) * (1.0 - fxDiabloSky * 0.97);
 
             // Radiant arterial-crimson & moonlight breach leaking from inside the cracking sun!
             if (emCrackP > 0.005) {
@@ -825,50 +826,24 @@ export class PixelWorld {
             float fxJCole        = uFxWeightsB.z;
             float fxWaterhouse   = uFxWeightsB.w;
 
-            // [1] MAC MILLER — "DIABLO" (5-ACT BALLOONERISM DOGGY DREAM LIGHTING!):
-            //     Act 1 (Sleep): Dreamy twilight dusk -> Act 2-3 (Monsters & Bark Battle): Brooding storm clouds,
-            //     crimson-amber under-glow & blinding bark/lightning sky flashes -> Act 4-5 (Victory): Warm golden dawn!
+            // [1] MAC MILLER — "DIABLO" (BLINKINK STOP-MOTION PITCH-BLACK STARRY COSMOS!):
+            //     Deep velvet-black miniature studio night sky with crisp silver stars, subtle smoky
+            //     chiaroscuro clouds lit by storm lightning / heroic bark flashes -> warm victory dawn!
             if (fxDiablo > 0.005) {
-              vec2 dUv = vec2(uv.x * 2.4 + uTime * 0.024, h * 2.3 - uTime * 0.011);
+              vec2 dUv = vec2(uv.x * 2.5 + uTime * 0.022, h * 2.4 - uTime * 0.010);
               float dn1 = fbm(dUv);
-              float dn2 = fbm(dUv * 2.1 + vec2(dn1 * 1.6, -dn1 * 1.2) - vec2(uTime * 0.020, 0.0));
-              float stormBillow = smoothstep(0.22, 0.80, dn1 * 0.52 + dn2 * 0.48);
-              vec3 stormSlate = mix(vec3(0.055, 0.088, 0.135), vec3(0.14, 0.10, 0.16), uDiabloVictory * 0.55);
-              vec3 stormSmoke = mix(vec3(0.16, 0.22, 0.28), vec3(0.42, 0.29, 0.22), uDiabloVictory * 0.72);
-              vec3 stormAmber = mix(vec3(0.68, 0.30, 0.14), vec3(0.96, 0.66, 0.28), uDiabloVictory);
-              vec3 dreamSky = mix(stormSlate, stormSmoke, stormBillow);
-              // Animated dream under-lighting + blazing victory sunrise horizon glow!
-              float underGlow = exp(-pow((h - (0.18 + uDiabloVictory * 0.12)) / (0.26 + uDiabloVictory * 0.16), 2.0)) * (0.45 + 0.55 * dn2);
-              dreamSky += stormAmber * underGlow * (0.55 + uSunBeat * 0.38 + uDiabloVictory * 0.62);
-              // Dramatic storm lightning / heroic bark flash lighting up the cloud interiors!
-              dreamSky += mix(vec3(0.68, 0.84, 1.0), vec3(1.0, 0.84, 0.48), 0.55) * stormBillow * uDiabloFlash * 0.78;
-              dreamSky *= (1.0 - smoothstep(0.45, 1.0, h) * (0.22 + uDiabloDream * 0.28 - uDiabloVictory * 0.18));
-              col = mix(col, dreamSky, fxDiablo * (0.48 + uDiabloDream * 0.42 + uDiabloVictory * 0.26));
-
-              float absX = abs(sunDelta.x);
-              // Twin graceful curved horns sweeping upward & inward from the sun's crown
-              float hornY = sunDelta.y - 0.12;
-              float hornCurveX = 0.21 + hornY * 0.42 - hornY * hornY * 1.15;
-              float hornDist = abs(absX - hornCurveX);
-              float hornTaper = mix(0.048, 0.008, clamp(hornY / 0.34, 0.0, 1.0));
-              float hornNoise = fbm(vec2(absX * 9.0, hornY * 11.0 - uTime * 2.6));
-              float hornMask = exp(-pow(hornDist / (hornTaper * (0.75 + 0.5 * hornNoise)), 2.0))
-                             * smoothstep(-0.02, 0.05, hornY) * smoothstep(0.36, 0.08, hornY);
-              vec3 diabloCol = mix(vec3(0.95, 0.32, 0.16), mix(uSunCore, uBeatColor, 0.45), hornNoise * 0.72 + uSunBeat * 0.28);
-              col += diabloCol * hornMask * fxDiablo * (0.68 + uSunBeat * 0.62);
-
-              // Subtle rising crimson-gold jazz embers floating upward through the dusk
-              for (int e = 0; e < 8; e++) {
-                float fe = float(e);
-                float ep = fract(uTime * (0.09 + 0.03 * fract(fe * 0.71)) + fe * 0.137);
-                float ex = 0.18 + 0.64 * hash(vec2(fe * 11.3, floor(uTime * (0.09 + 0.03 * fract(fe * 0.71)) + fe * 0.137)));
-                ex += sin(ep * 6.0 + fe * 2.1) * 0.025;
-                float ey = horizon + 0.02 + ep * 0.76;
-                float ed = length((uv - vec2(ex, ey)) * vec2(uAspect, 1.0));
-                float ember = exp(-ed * 95.0) * 1.25 + exp(-ed * 28.0) * 0.25;
-                float eFade = smoothstep(0.0, 0.12, ep) * smoothstep(1.0, 0.62, ep);
-                col += mix(vec3(1.0, 0.45, 0.18), uSunCore, fract(fe * 0.37)) * ember * eFade * fxDiablo * (0.55 + uSunBeat * 0.45);
-              }
+              float dn2 = fbm(dUv * 2.1 + vec2(dn1 * 1.5, -dn1 * 1.1) - vec2(uTime * 0.018, 0.0));
+              float stormBillow = smoothstep(0.32, 0.84, dn1 * 0.52 + dn2 * 0.48);
+              // Pitch-black stop-motion velvet cosmos (exact Blinkink GIF contrast!)
+              vec3 cosmosBase = mix(vec3(0.014, 0.016, 0.026), vec3(0.032, 0.024, 0.038), uDiabloVictory * 0.65);
+              vec3 smokeTone  = mix(vec3(0.065, 0.088, 0.118), vec3(0.24, 0.16, 0.11), uDiabloVictory * 0.78);
+              vec3 dreamSky = mix(cosmosBase, smokeTone, stormBillow * (0.28 + uDiabloDream * 0.48 + uDiabloVictory * 0.30));
+              // Warm amber-gold victory glow rising gently along the lower horizon after the monsters collapse!
+              float winGlow = exp(-pow((h - 0.14) / 0.28, 2.0)) * (0.45 + 0.55 * dn2);
+              dreamSky += vec3(0.86, 0.52, 0.20) * winGlow * (0.14 + uSunBeat * 0.18 + uDiabloVictory * 0.58);
+              // Blinding storm lightning / golden sonic bark flash illuminating the dark smoke!
+              dreamSky += mix(vec3(0.68, 0.84, 1.0), vec3(1.0, 0.84, 0.48), 0.55) * stormBillow * uDiabloFlash * 0.85;
+              col = mix(col, dreamSky, fxDiablo * 0.96);
             }
 
             // [2] SOLTI ft. TAF LATHOS & ASARKOS — "ME LENE ZOI" (Με λένε Ζωή):
@@ -1573,6 +1548,10 @@ export class PixelWorld {
                   sunCol = mix(sunCol, jSunCol, uFxRadiohead);
                   disc = mix(disc, disc * (1.0 - jigSunHide), uFxRadiohead);
                 }
+                // Mac Miller "Diablo" (Blinkink Stop-Motion): hide sunset disc 100% cleanly so the giant cratered moon owns the cosmos!
+                if (fxDiabloSky > 0.005) {
+                  disc *= (1.0 - smoothstep(0.0, 0.55, fxDiabloSky));
+                }
                 col = mix(col, sunCol, disc * cutMask);
                 // Crisp electric cyan-left & crimson-red-right anaglyph glitch rim around the eclipsed sun!
                 if (fxMyst > 0.01) {
@@ -1610,9 +1589,9 @@ export class PixelWorld {
               float vRnd = hash(vCell);
               if (vRnd > 0.968 && islFade < 0.42 && islFade > 0.06) {
                 float twinkle = 0.75 + 0.25 * sin(uTime * 1.4 + vRnd * 40.0);
-                islCol += vec3(1.0, 0.86, 0.58) * twinkle * 0.7;
+                islCol += vec3(1.0, 0.86, 0.58) * twinkle * 0.7 * (1.0 - fxDiabloSky);
               }
-              col = islCol;
+              col = mix(col, islCol, 1.0 - smoothstep(0.0, 0.65, fxDiabloSky));
             }
 
             // Dramatic Act II/III crashing storm-wave crests & coastal salt spray rising cleanly above the horizon seam!
@@ -1741,6 +1720,14 @@ export class PixelWorld {
                 jSea = mix(jSea, eraserSea, uJigsawCh4);
               }
               water = mix(water, jSea, uFxRadiohead * 0.92);
+            }
+            if (uFxWeightsA.x > 0.005) {
+              // Mac Miller "Diablo" (Blinkink Stop-Motion): pitch-dark nocturnal water with silver moonlight & warm victory sheen!
+              vec3 blinkSea = mix(vec3(0.025, 0.032, 0.048), vec3(0.008, 0.009, 0.014), smoothstep(0.0, 0.85, seaDepth));
+              float moonRefl = exp(-pow((uv.x - 0.78) / mix(0.04, 0.14, seaDepth), 2.0));
+              blinkSea += vec3(0.76, 0.86, 0.96) * moonRefl * (0.28 + sparkle * 0.45) * (1.0 + uDiabloFlash * 0.6);
+              blinkSea += vec3(0.82, 0.48, 0.20) * sunPath * uDiabloVictory * (0.24 + sparkle * 0.35);
+              water = mix(water, blinkSea, uFxWeightsA.x * 0.94);
             }
             if (uFxWeightsA.w > 0.005) {
               // Portishead "Mysterons": smoky liquid-slate noir sea with glitching cyan & crimson anaglyph reflections!
@@ -3779,7 +3766,7 @@ export class PixelWorld {
 
     // Update active Interactive Vinyl Jukebox / Wall Poster Twilight Window Visual (restarts cleanly on every click!)
     if (this.balloonMesh && this.balloonMat && this.balloonMat.uniforms.uMap.value) {
-      if (this.curtainsForcedOpen || this.jukeboxVisualKey === 'exitmusic' || this.jukeboxVisualKey === 'massiveattack' || this.jukeboxVisualKey === 'radiohead') {
+      if (this.curtainsForcedOpen || this.jukeboxVisualKey === 'exitmusic' || this.jukeboxVisualKey === 'massiveattack' || this.jukeboxVisualKey === 'radiohead' || this.jukeboxEffectKey === 'macmiller') {
         this.balloonMesh.visible = false
       } else {
         this.balloonMesh.visible = true
