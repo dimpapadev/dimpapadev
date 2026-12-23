@@ -5,6 +5,7 @@ import { RetroAudio } from './audio.js'
 import { AmbientTrack, POSTER_TRACKS } from './ambientTrack.js'
 import { ExitMusicScene } from './exitMusicScene.js'
 import { MysteronsScene } from './mysteronsScene.js'
+import { MassiveAttackScene } from './massiveAttackScene.js'
 import {
   RADAR_ATTRIBUTES,
   LIFECYCLE_STAGES,
@@ -1603,7 +1604,7 @@ let cachedCatX = 1100
 let lastAccentHex = ''
 let rafRunning = false
 
-// ---------------- Bespoke Mini-Scenes (Exit Music & Portishead Mysterons) ----------------
+// ---------------- Bespoke Mini-Scenes (Exit Music, Portishead Mysterons & Massive Attack) ----------------
 // Rendered to offscreen canvases & mounted as live WebGL planes strictly BEHIND the window mullions & black curtains!
 const exitMusicScene = new ExitMusicScene()
 world.setExitMusicCanvas(exitMusicScene.canvas)
@@ -1611,17 +1612,25 @@ world.setExitMusicCanvas(exitMusicScene.canvas)
 const mysteronsScene = new MysteronsScene()
 world.setMysteronsCanvas(mysteronsScene.canvas)
 
+const massiveAttackScene = new MassiveAttackScene()
+world.setMassiveAttackCanvas(massiveAttackScene.canvas)
+
 function updateSkyLyrics(beatEnergy = 0) {
   const cur = ambient.getCurrentTrack()
   const isExit = cur?.id === 'exitmusic' && !nukeSequence?.active
   const isMysterons = cur?.id === 'portishead' && !nukeSequence?.active
-  const tSec = isExit || isMysterons ? ambient.getPlaybackTimeSec() : 0
+  const isMassive = cur?.id === 'massiveattack' && !nukeSequence?.active
+  const tSec = isExit || isMysterons || isMassive ? ambient.getPlaybackTimeSec() : 0
   world.setExitMusicTime(isExit ? tSec : 0)
-  stage3d.setWindowGazeMode(isExit || isMysterons)
+  stage3d.setWindowGazeMode(isExit || isMysterons || isMassive)
   const dirtyExit = exitMusicScene.render({ isActive: isExit, songSec: isExit ? tSec : 0, beatEnergy })
   world.markExitMusicDirty(dirtyExit && exitMusicScene.active)
   const dirtyMyst = mysteronsScene.render({ isActive: isMysterons, songSec: isMysterons ? tSec : 0, beatEnergy })
+  world.setMysteronsScratch(mysteronsScene.sunScratchAngle, mysteronsScene.sunScratchEnergy)
   world.markMysteronsDirty(dirtyMyst && mysteronsScene.active)
+  const dirtyMass = massiveAttackScene.render({ isActive: isMassive, songSec: isMassive ? tSec : 0, beatEnergy })
+  world.setMassiveSplit(massiveAttackScene.splitFactor)
+  world.markMassiveAttackDirty(dirtyMass && massiveAttackScene.active)
 }
 
 function syncStaticStageLayout() {
@@ -1629,6 +1638,7 @@ function syncStaticStageLayout() {
   if (wr && wr.width > 0 && wr.height > 0) {
     exitMusicScene.resize(wr.width, wr.height)
     mysteronsScene.resize(wr.width, wr.height)
+    massiveAttackScene.resize(wr.width, wr.height)
   }
   const devHead = stage3d.getDevHeadScreen()
   const catHead = stage3d.getCatHeadScreen()

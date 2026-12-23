@@ -1,3 +1,5 @@
+import djHandSrc from './assets/mysterons-dj-hand.webp'
+
 // ============================================================================
 // MysteronsScene — Editorial Anaglyph Noir Glitch Mini-Scene
 //   For Portishead — "Mysterons" (Roseland NYC Live, YouTube rRZdai5UPjE, 5:40)
@@ -15,45 +17,49 @@
 //     35mm optical film-soundtrack wave along the horizon & chromatic micro-glints
 // ============================================================================
 
-// Exact synced lyrics for Portishead — "Mysterons" (Roseland NYC Live, 5:40 / rRZdai5UPjE)
-//   0:00–0:24: Live audience, eerie theremin & orchestral swell
-//   0:24–0:50: Signature Bristol drums & bass drop in
-//   0:50–2:19: Verse 1 + Chorus 1 ("Did you really want?" x4)
-//   2:19–2:47: Instrumental turntable scratch & theremin bridge
-//   2:47–3:43: Verse 2 + Chorus 2 ("Did you really want?" x4)
-//   3:43–5:40: Extended orchestral swell, scratching & fading theremin finale
+// Exact verified studio "Dummy" (1994, 5:06 / YouTube l77slEARpLQ) synced LRC timestamps
+//   0:00–0:25.3: Eerie theremin & 81 BPM Bristol breakbeat intro
+//   0:25.3–1:53.3: Verse 1 & Chorus 1 ("Did you really want?" x4)
+//   1:53.3–2:22.2: Instrumental turntable scratch & theremin bridge
+//   2:22.2–3:17.1: Verse 2 & Chorus 2 ("Did you really want?" x4)
+//   3:17.1–5:09: Extended haunted instrumental & theremin outro
 const MYSTERONS_LYRICS_TIMELINE = [
-  { start: 0.0,   end: 24.0,  text: 'MYSTERONS',                      mood: 'intro' },
-  { start: 24.0,  end: 50.0,  text: '',                               mood: 'groove' },
-  { start: 50.0,  end: 55.7,  text: "INSIDE YOU'RE PRETENDING",       mood: 'pretend' },
-  { start: 55.7,  end: 62.7,  text: 'CRIMES HAVE BEEN SWEPT ASIDE',   mood: 'sweep' },
-  { start: 62.7,  end: 66.7,  text: 'SOMEWHERE',                      mood: 'pretend' },
-  { start: 66.7,  end: 83.7,  text: 'WHERE THEY CAN FORGET',          mood: 'phantom' },
-  { start: 83.7,  end: 92.3,  text: 'DIVINE UPPER REACHES',           mood: 'sweep' },
-  { start: 92.3,  end: 98.0,  text: 'STILL HOLDING ON',               mood: 'pretend' },
-  { start: 98.0,  end: 103.0, text: 'THIS OCEAN',                     mood: 'ocean' },
-  { start: 103.0, end: 109.2, text: 'WILL NOT BE GRASPED',            mood: 'ocean' },
-  { start: 109.2, end: 117.3, text: 'ALL FOR NOTHING',                mood: 'corrode' },
-  { start: 117.3, end: 123.2, text: 'DID YOU REALLY WANT?',           mood: 'peak' },
-  { start: 123.2, end: 129.1, text: 'DID YOU REALLY WANT?',           mood: 'peak' },
-  { start: 129.1, end: 135.0, text: 'DID YOU REALLY WANT?',           mood: 'peak' },
-  { start: 135.0, end: 141.5, text: 'DID YOU REALLY WANT?',           mood: 'peak' },
-  { start: 141.5, end: 166.9, text: '',                               mood: 'bridge' },
-  { start: 166.9, end: 172.9, text: 'REFUSE TO SURRENDER',            mood: 'corrode' },
-  { start: 172.9, end: 179.9, text: 'STRUNG OUT UNTIL RIPPED APART',  mood: 'rip' },
-  { start: 179.9, end: 185.0, text: 'WHO DARES',                      mood: 'pretend' },
-  { start: 185.0, end: 191.0, text: 'WHO DARES TO CONDEMN?',          mood: 'corrode' },
-  { start: 191.0, end: 199.3, text: 'ALL FOR NOTHING',                mood: 'corrode' },
-  { start: 199.3, end: 205.1, text: 'DID YOU REALLY WANT?',           mood: 'peak' },
-  { start: 205.1, end: 211.0, text: 'DID YOU REALLY WANT?',           mood: 'peak' },
-  { start: 211.0, end: 216.9, text: 'DID YOU REALLY WANT?',           mood: 'peak' },
-  { start: 216.9, end: 224.0, text: 'DID YOU REALLY WANT?',           mood: 'peak' },
-  { start: 224.0, end: 360.0, text: 'MYSTERONS',                      mood: 'outro' },
+  { start: 0.0,    end: 25.31,  text: 'MYSTERONS',                     mood: 'intro' },
+  { start: 25.31,  end: 31.04,  text: "INSIDE YOU'RE PRETENDING",      mood: 'pretend' },
+  { start: 31.04,  end: 38.06,  text: 'CRIMES HAVE BEEN SWEPT ASIDE',  mood: 'sweep' },
+  { start: 38.06,  end: 42.03,  text: 'SOMEWHERE',                     mood: 'pretend' },
+  { start: 42.03,  end: 47.33,  text: 'WHERE THEY CAN FORGET',         mood: 'phantom' },
+  { start: 47.33,  end: 59.06,  text: '',                              mood: 'groove' },
+  { start: 59.06,  end: 67.65,  text: 'DIVINE UPPER REACHES',          mood: 'sweep' },
+  { start: 67.65,  end: 73.30,  text: 'STILL HOLDING ON',              mood: 'pretend' },
+  { start: 73.30,  end: 78.34,  text: 'THIS OCEAN',                    mood: 'ocean' },
+  { start: 78.34,  end: 84.53,  text: 'WILL NOT BE GRASPED',           mood: 'ocean' },
+  { start: 84.53,  end: 92.60,  text: 'ALL FOR NOTHING',               mood: 'corrode' },
+  { start: 92.60,  end: 98.53,  text: 'DID YOU REALLY WANT?',          mood: 'peak' },
+  { start: 98.53,  end: 104.42, text: 'DID YOU REALLY WANT?',          mood: 'peak' },
+  { start: 104.42, end: 110.30, text: 'DID YOU REALLY WANT?',          mood: 'peak' },
+  { start: 110.30, end: 114.20, text: 'DID YOU REALLY WANT?',          mood: 'peak' },
+  { start: 114.20, end: 142.26, text: '',                              mood: 'bridge' },
+  { start: 142.26, end: 148.24, text: 'REFUSE TO SURRENDER',           mood: 'corrode' },
+  { start: 148.24, end: 155.23, text: 'STRUNG OUT UNTIL RIPPED APART', mood: 'rip' },
+  { start: 155.23, end: 160.31, text: 'WHO DARES',                     mood: 'pretend' },
+  { start: 160.31, end: 166.32, text: 'WHO DARES TO CONDEMN?',         mood: 'corrode' },
+  { start: 166.32, end: 174.62, text: 'ALL FOR NOTHING',               mood: 'corrode' },
+  { start: 174.62, end: 180.43, text: 'DID YOU REALLY WANT?',          mood: 'peak' },
+  { start: 180.43, end: 186.32, text: 'DID YOU REALLY WANT?',          mood: 'peak' },
+  { start: 186.32, end: 192.18, text: 'DID YOU REALLY WANT?',          mood: 'peak' },
+  { start: 192.18, end: 197.50, text: 'DID YOU REALLY WANT?',          mood: 'peak' },
+  { start: 197.50, end: 320.0,  text: 'MYSTERONS',                     mood: 'outro' },
 ]
 
 function hash1(n) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123
   return x - Math.floor(x)
+}
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)))
+  return t * t * (3 - 2 * t)
 }
 
 function evalQuad(p0, p1, p2, u) {
@@ -82,10 +88,36 @@ export class MysteronsScene {
     this.glitchBurst = 0
     this.glitchSeed = 1
     this._prevSnareSlot = -1
+    this.sunScratchAngle = 0
+    this.sunScratchEnergy = 0
 
     // Offscreen scratch buffer for clean anaglyph + vertical pixel-comb lyric rendering
     this.textBuf = document.createElement('canvas')
     this.textCtx = this.textBuf.getContext('2d')
+
+    // Real 35mm editorial noir DJ hand + pre-tinted cyan/crimson anaglyph contour buffers!
+    this.djHandImg = new Image()
+    this.djHandImg.src = djHandSrc
+    this.handCyanBuf = null
+    this.handRedBuf = null
+    this.djHandImg.onload = () => {
+      const iw = this.djHandImg.naturalWidth
+      const ih = this.djHandImg.naturalHeight
+      if (!iw || !ih) return
+      const makeTint = (color) => {
+        const c = document.createElement('canvas')
+        c.width = iw
+        c.height = ih
+        const g = c.getContext('2d')
+        g.drawImage(this.djHandImg, 0, 0)
+        g.globalCompositeOperation = 'source-in'
+        g.fillStyle = color
+        g.fillRect(0, 0, iw, ih)
+        return c
+      }
+      this.handCyanBuf = makeTint('#24f2ea')
+      this.handRedBuf = makeTint('#ff2238')
+    }
 
     // 6 floating dark-glass noir refraction prism panes edged with glitching cyan/red neon contours!
     this.prisms = [
@@ -235,7 +267,7 @@ export class MysteronsScene {
     //   Uses real YouTube playback clock once playing, gentle ambient pulse while buffering
     // =========================================================================
     const grooveClock = tSong > 0.05 ? tSong : this.elapsed
-    const beatPos = (grooveClock * 82.0) / 60.0
+    const beatPos = (grooveClock * 81.0) / 60.0
     const halfBar = (beatPos * 0.5) % 1
     const kickEnv = Math.exp(-halfBar * 5.6)
     const snarePhase = (beatPos * 0.5 + 0.5) % 1
@@ -249,6 +281,21 @@ export class MysteronsScene {
       this.glitchBurst = Math.max(this.glitchBurst, Math.min(1.0, boost * (0.68 + beatEnergy * 0.45)))
       this.glitchSeed = snareSlot * 19.3 + 5.1
     }
+
+    // Exact 81 BPM vinyl-scratch clock driving BOTH the spinning noir sun AND the DJ silhouette hand!
+    const scratchBarFrac = (beatPos * 0.25) % 1.0
+    const isScratchPeak = cue.mood === 'bridge' || isPeak
+    let handEngage = 0
+    let handRub = 0
+    if (scratchBarFrac > 0.52 && scratchBarFrac < 0.97) {
+      const sp = (scratchBarFrac - 0.52) / 0.45 // 0..1 scratch phrase
+      handEngage = Math.sin(sp * Math.PI)
+      const rubs = isScratchPeak ? 3.5 : 2.0
+      const saw = Math.sin(sp * Math.PI * 2.0 * rubs)
+      handRub = Math.sign(saw) * Math.pow(Math.abs(saw), 0.65) * handEngage
+    }
+    this.sunScratchAngle = grooveClock * 0.85 + handRub * (isScratchPeak ? 0.72 : 0.48)
+    this.sunScratchEnergy = handEngage
 
     this.glitchBurst = Math.max(0, this.glitchBurst - dt * 4.0)
     this.lineGlitch = Math.max(0, this.lineGlitch - dt * 2.2)
@@ -456,22 +503,72 @@ export class MysteronsScene {
         }
       }
 
-      // Twin counter-gliding luminous anaglyph light beads racing along the optical arcs!
+      // Twin counter-gliding luminous anaglyph light beads with authentic Portishead DJ VINYL SCRATCH choreography!
+      // Smoothly glide -> catch the 81 BPM snare/scratch bar -> snap back-and-forth like a turntable needle (leaving
+      // luminous comet scratch trails!) -> release & glide forward again!
+      const isBridgeScratch = cue.mood === 'bridge' || cue.mood === 'peak'
       for (let b = 0; b < 2; b++) {
         const dir = b === 0 ? 1 : -1
-        const speed = (0.085 + arcIdx * 0.022) * (isPeak ? 1.45 : 1.0)
-        const rawU = (t * speed * dir + arcIdx * 0.37 + b * 0.52) % 1.0
-        const nodeU = rawU < 0 ? rawU + 1.0 : rawU
+        const barFrac = (beatPos * 0.25 + arcIdx * 0.17 + b * 0.5) % 1.0
+        const barIdx = Math.floor(beatPos * 0.25 + arcIdx * 0.17 + b * 0.5)
+
+        // Glide smoothly during first 58% of the musical bar, then vinyl-scratch back-and-forth during 58%..94%!
+        const glideBase = (barIdx * 0.175 + Math.min(1, barFrac / 0.58) * 0.175) * dir + arcIdx * 0.37 + b * 0.52
+        let scratchOffset = 0
+        let scratchEnergy = 0
+        if (barFrac > 0.58 && barFrac < 0.96) {
+          const sp = (barFrac - 0.58) / 0.38 // 0..1 scratch window
+          const env = Math.sin(sp * Math.PI)
+          // Crisp "wicka-wicka" vinyl pull-back & forward-flick reversals synced to 81 BPM subdivisions!
+          const rubs = isBridgeScratch ? 3.5 : 2.0
+          const saw = Math.sin(sp * Math.PI * 2.0 * rubs)
+          const sharp = Math.sign(saw) * Math.pow(Math.abs(saw), 0.65)
+          scratchOffset = sharp * (isBridgeScratch ? 0.095 : 0.068) * env * dir
+          scratchEnergy = env * (0.65 + 0.35 * Math.abs(Math.cos(sp * Math.PI * 2.0 * rubs)))
+        }
+
+        const wrapU = (u) => {
+          const m = u % 1.0
+          return m < 0 ? m + 1.0 : m
+        }
+        const nodeU = wrapU(glideBase + scratchOffset)
         const np = evalQuad(p0, p1, p2, nodeU)
-        const nr = (b === 0 ? 3.8 : 2.6) + kickEnv * 3.8
-        const ng = ctx.createRadialGradient(np.x, np.y, 0, np.x, np.y, nr * 3.4)
-        ng.addColorStop(0, 'rgba(248, 252, 255, 0.95)')
-        ng.addColorStop(0.35, (arcIdx + b) % 2 === 0 ? 'rgba(36, 242, 234, 0.58)' : 'rgba(255, 34, 56, 0.58)')
+        const isCyan = (arcIdx + b) % 2 === 0
+
+        // Luminous turntable-scratch motion-blur comet tail along the arc when scratching or snapping on beat!
+        const tailSteps = scratchEnergy > 0.08 ? 7 : 3
+        const tailDir = scratchEnergy > 0.08 ? -Math.sign(scratchOffset || dir) : -dir
+        for (let ts = tailSteps; ts >= 1; ts--) {
+          const tu = wrapU(nodeU + tailDir * ts * (0.008 + scratchEnergy * 0.011))
+          const tp = evalQuad(p0, p1, p2, tu)
+          const ta = (1 - ts / (tailSteps + 1)) * (0.28 + scratchEnergy * 0.42)
+          const tr = (1.6 + (1 - ts / tailSteps) * 2.4) * (1 + scratchEnergy * 0.45)
+          ctx.fillStyle = isCyan
+            ? `rgba(36, 242, 234, ${ta.toFixed(3)})`
+            : `rgba(255, 34, 56, ${ta.toFixed(3)})`
+          ctx.beginPath()
+          ctx.arc(tp.x, tp.y, tr, 0, Math.PI * 2)
+          ctx.fill()
+        }
+
+        const nr = (b === 0 ? 3.8 : 2.8) + kickEnv * 3.2 + scratchEnergy * 3.4
+        const ng = ctx.createRadialGradient(np.x, np.y, 0, np.x, np.y, nr * 3.6)
+        ng.addColorStop(0, 'rgba(252, 254, 255, 0.98)')
+        ng.addColorStop(0.32, isCyan ? 'rgba(36, 242, 234, 0.68)' : 'rgba(255, 34, 56, 0.68)')
         ng.addColorStop(1, 'rgba(0, 0, 0, 0)')
         ctx.fillStyle = ng
         ctx.beginPath()
-        ctx.arc(np.x, np.y, nr * 3.4, 0, Math.PI * 2)
+        ctx.arc(np.x, np.y, nr * 3.6, 0, Math.PI * 2)
         ctx.fill()
+
+        // Crisp vertical anaglyph needle glint when the bead reverses direction during a scratch!
+        if (scratchEnergy > 0.25) {
+          const rayH = (12 + scratchEnergy * 24) * (1 + kickEnv * 0.4)
+          ctx.fillStyle = isCyan
+            ? `rgba(148, 252, 248, ${(scratchEnergy * 0.55).toFixed(3)})`
+            : `rgba(255, 118, 134, ${(scratchEnergy * 0.55).toFixed(3)})`
+          ctx.fillRect(np.x - 0.6, np.y - rayH * 0.5, 1.2, rayH)
+        }
       }
       ctx.restore()
     }
@@ -555,6 +652,69 @@ export class MysteronsScene {
       ctx.fillRect(gx - 0.45, gy - gr * 4.2, 0.9, gr * 8.4)
     }
     ctx.restore()
+
+    // =========================================================================
+    // 5B. PERSISTENT EDITORIAL ANAGLYPH NOIR DJ HAND SCRATCHING THE VINYL SUN!
+    //     Photorealistic 35mm monochrome hand persistently poised right on the
+    //     upper-right rim of the eclipsed spinning sun, riding the 81 BPM vinyl
+    //     groove and scratching back-and-forth in exact 1:1 sync with the sun
+    //     grooves & glowing beads, edged with cyan/crimson anaglyph neon contours!
+    // =========================================================================
+    if (this.djHandImg.complete && this.djHandImg.naturalWidth > 0) {
+      const sunCx = w * 0.5
+      const sunCy = h * (1.0 - 0.315)
+      const sunR = h * 0.195
+
+      // Fingertips rest persistently right on the upper-right vinyl rim (~-42 deg), rocking tangentially on every scratch!
+      const baseAng = -Math.PI * 0.24
+      const grooveRock = Math.sin(beatPos * Math.PI) * 0.018 * (1 - handEngage)
+      const rimAng = baseAng + handRub * 0.22 + grooveRock
+      const contactX = sunCx + Math.cos(rimAng) * (sunR * 0.96)
+      const contactY = sunCy + Math.sin(rimAng) * (sunR * 0.96)
+
+      // Radial cyan & crimson rotational vinyl-scratch spark arcs right under the scratching fingertips!
+      if (handEngage > 0.12) {
+        ctx.save()
+        const sparkA = handEngage * (0.48 + pulse * 0.45)
+        for (let sr = 0; sr < 2; sr++) {
+          const rArc = sunR * (1.03 + sr * 0.062)
+          const sweep = 0.24 + Math.abs(handRub) * 0.44
+          ctx.strokeStyle = sr === 0
+            ? `rgba(36, 242, 234, ${sparkA.toFixed(3)})`
+            : `rgba(255, 34, 56, ${(sparkA * 1.05).toFixed(3)})`
+          ctx.lineWidth = 1.65
+          ctx.beginPath()
+          ctx.arc(sunCx, sunCy, rArc, rimAng - sweep * 0.65, rimAng + sweep * 0.65)
+          ctx.stroke()
+        }
+        ctx.restore()
+      }
+
+      const handW = Math.min(w * (isPortrait ? 0.44 : 0.22), sunR * (isPortrait ? 1.55 : 1.72))
+      const handH = handW * (this.djHandImg.naturalHeight / this.djHandImg.naturalWidth)
+      // Index & middle fingertips sit at exact (0.12 * handW, 0.88 * handH) in mysterons-dj-hand.webp!
+      const pivX = handW * 0.12
+      const pivY = handH * 0.88
+      const splitPx = 2.6 + kickEnv * 2.4 + Math.abs(handRub) * 4.2
+      const rot = handRub * 0.20 + grooveRock * 1.4 - kickEnv * 0.025
+
+      ctx.save()
+      ctx.translate(contactX, contactY)
+      ctx.rotate(rot)
+
+      // Directional anaglyph neon contours (cyan shifted left, crimson shifted right — matching Beth!)
+      if (this.handCyanBuf && this.handRedBuf) {
+        ctx.save()
+        ctx.globalAlpha *= 0.72 + pulse * 0.24
+        ctx.drawImage(this.handCyanBuf, -pivX - splitPx, -pivY - 0.8, handW, handH)
+        ctx.drawImage(this.handRedBuf, -pivX + splitPx, -pivY + 0.8, handW, handH)
+        ctx.restore()
+      }
+
+      // Primary crisp 35mm monochrome noir photographic DJ hand
+      ctx.drawImage(this.djHandImg, -pivX, -pivY, handW, handH)
+      ctx.restore()
+    }
 
     // =========================================================================
     // 6. SYNCED EDITORIAL ANAGLYPH NOIR LYRICS (UPPER SKY, ZERO CLUTTER!)

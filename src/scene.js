@@ -306,11 +306,13 @@ export class PixelWorld {
   forceCurtainsOpen(enabled) {
     this.curtainsForcedOpen = !!enabled
     if (this.curtainsForcedOpen) {
-      // Immediately clear active Exit Music & Mysterons mini-scene layers so the Red Button sequence starts crisp!
+      // Immediately clear active bespoke mini-scene layers so the Red Button sequence starts crisp!
       this._fxWeights.exitmusic = 0
       this._fxWeights.portishead = 0
+      this._fxWeights.massiveattack = 0
       if (this.exitMusicMesh) this.exitMusicMesh.visible = false
       if (this.mysteronsMesh) this.mysteronsMesh.visible = false
+      if (this.massiveAttackMesh) this.massiveAttackMesh.visible = false
       if (this.ferrymanMesh) this.ferrymanMesh.visible = false
       if (this.balloonMesh) this.balloonMesh.visible = false
     }
@@ -390,7 +392,7 @@ export class PixelWorld {
       depthWrite: false,
     })
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat)
-    mesh.position.set(0, (SILL_Y + WIN_TOP_Y) / 2, -3.36) // Behind walls/mullions (-2.2) & curtains (-1.92), uniting sky & Beth!
+    mesh.position.set(0, (SILL_Y + WIN_TOP_Y) / 2, -3.85) // Strictly BEHIND Beth (-3.6), mullions (-2.2) & curtains (-1.92), right over the spinning sun (-4.5)!
     mesh.visible = false
     this.scene.add(mesh)
     this.mysteronsMesh = mesh
@@ -402,6 +404,45 @@ export class PixelWorld {
     const show = Boolean(visible) && !this.curtainsForcedOpen
     this.mysteronsMesh.visible = show
     if (show) this.mysteronsTex.needsUpdate = true
+  }
+
+  // Mount the bespoke Massive Attack "Protection" dark-warm fever-dream animation BEHIND mullions & curtains!
+  setMassiveAttackCanvas(canvas) {
+    if (!canvas) return
+    const tex = new THREE.CanvasTexture(canvas)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.minFilter = THREE.LinearFilter
+    tex.magFilter = THREE.LinearFilter
+    tex.generateMipmaps = false
+    this.massiveAttackTex = tex
+
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+    })
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat)
+    mesh.position.set(0, (SILL_Y + WIN_TOP_Y) / 2, -3.34) // Behind walls/mullions (-2.2) & curtains (-1.92), in front of sky (-4.5)!
+    mesh.visible = false
+    this.scene.add(mesh)
+    this.massiveAttackMesh = mesh
+    this._layoutRoomAndArt()
+  }
+
+  markMassiveAttackDirty(visible) {
+    if (!this.massiveAttackMesh || !this.massiveAttackTex) return
+    const show = Boolean(visible) && !this.curtainsForcedOpen
+    this.massiveAttackMesh.visible = show
+    if (show) this.massiveAttackTex.needsUpdate = true
+  }
+
+  setMassiveSplit(split = 0) {
+    this.massiveSplit = Math.max(0, Math.min(1, split))
+  }
+
+  setMysteronsScratch(angle = 0, energy = 0) {
+    this.mystScratchAngle = angle
+    this.mystScratchEnergy = Math.max(0, Math.min(1, energy))
   }
 
   setHoveredWallArt(id) {
@@ -491,6 +532,9 @@ export class PixelWorld {
         uExitChoir: { value: 0.0 },
         uExitClimax: { value: 0.0 },
         uExitWave: { value: 0.0 },
+        uMassiveSplit: { value: 0.0 },
+        uMystScratchAngle: { value: 0.0 },
+        uMystScratchEnergy: { value: 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -526,6 +570,9 @@ export class PixelWorld {
         uniform float uExitChoir;
         uniform float uExitClimax;
         uniform float uExitWave;
+        uniform float uMassiveSplit;
+        uniform float uMystScratchAngle;
+        uniform float uMystScratchEnergy;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -603,7 +650,8 @@ export class PixelWorld {
             // === SERENE COSMIC AEGEAN TWILIGHT SKY ===
             float h = clamp((uv.y - horizon) / (1.0 - horizon), 0.0, 1.0);
             float breath = 0.16 + uSunBeat * 0.84; // smooth organic sky-breathing floor + strong beat swell
-            float noMyst = 1.0 - fxMyst * 0.96; // Suppress warm sunset nebulas/clouds ONLY during Mysterons!
+            float fxMassSky = uFxWeightsB.x;
+            float noMyst = (1.0 - fxMyst * 0.96) * (1.0 - fxMassSky * 0.92); // Suppress generic nebulas ONLY during bespoke scenes!
 
             col = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.45, h));
             col = mix(col, uSkyTop, smoothstep(0.40, 1.0, h));
@@ -828,28 +876,71 @@ export class PixelWorld {
               col = mix(col, noirSky, fxPortishead * 0.95);
             }
 
-            // [5] MASSIVE ATTACK — "LIVE WITH ME":
-            //     Dark hypnotic solar-eclipse concentric pulse rings behind Heligoland's arch
-            //     + moody Bristol nocturnal rain-on-glass streaks on the 91 BPM heartbeat!
+            // [5] MASSIVE ATTACK — "LIVE WITH ME" / "PROTECTION" (DARK-WARM FEVER-DREAM PSYCHEDELIC SKY!):
+            //     Slow melting darkroom liquid-oil / warm oxblood-amber bad-dream folds,
+            //     molten burnt-sienna & subtle sulfurous acid-ochre fever veins breathing on 91 BPM!
+            //     (ZERO tacky rainbow mandalas, ZERO glitch — pure warm dark surreal cinema!)
             if (fxMassive > 0.005) {
-              // Concentric moody eclipse rings rippling smoothly out from the sun on 91 BPM
-              for (int er = 0; er < 3; er++) {
-                float fer = float(er);
-                float rp = fract(uBeatPhase * 0.333 + fer * 0.333);
-                float rDist = 0.21 + rp * 0.62;
-                float eRing = exp(-pow((sunDist - rDist) / 0.016, 2.0)) * (1.0 - rp) * smoothstep(0.0, 0.12, rp);
-                col += mix(uBeatColor, uSunCore, 0.35) * eRing * fxMassive * (0.36 + uSunBeat * 0.42);
+              vec2 mP = vec2((uv.x - 0.5) * uAspect, h - 0.35);
+              // Slow liquid-gel domain warping (molten oil-lamp / surreal cartoon fever sky!)
+              float wA = fbm(mP * 2.1 + vec2(uTime * 0.055, -uTime * 0.042));
+              float wB = fbm(mP * 3.0 + vec2(wA * 2.15 - uTime * 0.038, -wA * 1.75 + uTime * 0.048));
+              float wC = fbm(mP * 4.4 + vec2(wB * 1.85, wA * 1.45 - uTime * 0.055));
+
+              // Rich dark-warm palette: charred plum-black -> velvet oxblood -> molten burnt-amber -> acidic ochre-gold vein
+              vec3 feverAbyss = vec3(0.055, 0.018, 0.028);
+              vec3 feverBlood = vec3(0.28, 0.055, 0.068);
+              vec3 feverAmber = vec3(0.78, 0.30, 0.10);
+              vec3 feverAcid  = vec3(0.84, 0.68, 0.18);
+
+              float fold1 = smoothstep(0.22, 0.82, wB);
+              float fold2 = smoothstep(0.36, 0.86, wC);
+              vec3 feverSky = mix(feverAbyss, feverBlood, smoothstep(0.0, 0.68, 1.0 - h * 0.65) * (0.45 + 0.55 * fold1));
+              feverSky = mix(feverSky, feverAmber, fold2 * (0.34 + 0.36 * exp(-sunDist * 1.4)) * (0.78 + uSunBeat * 0.38));
+
+              // Luminous molten acid-ochre & vermilion liquid fever veins snaking smoothly through the dark warm clouds!
+              float vein = exp(-abs(wB - 0.54) * 18.0) * smoothstep(0.06, 0.45, h);
+              float vein2 = exp(-abs(wC - 0.60) * 22.0) * smoothstep(0.10, 0.55, h);
+              feverSky += mix(vec3(0.92, 0.28, 0.12), feverAcid, 0.48 + 0.52 * sin(wA * 6.0 + uTime * 0.45)) * vein * (0.36 + uSunBeat * 0.42);
+              feverSky += feverAcid * vein2 * (0.20 + uSunBeat * 0.28);
+
+              // Deep warm glowing hearth-fever bloom radiating behind the Protection figure & melting sun
+              float warmCore = exp(-sunDist * (2.1 - uSunBeat * 0.38)) * 0.52;
+              feverSky += mix(vec3(0.86, 0.24, 0.12), vec3(0.96, 0.58, 0.22), 0.5 + 0.5 * sin(uTime * 0.5)) * warmCore;
+
+              // Vintage warm 16mm celluloid grain & moody dark-room edge vignette
+              float fGrain = (hash(floor(vUv * vec2(280.0, 190.0)) + floor(uTime * 18.0) * 13.7) - 0.5) * 0.048;
+              feverSky += vec3(fGrain * 1.15, fGrain * 0.85, fGrain * 0.65);
+              float fVig = smoothstep(0.40, 1.08, length((vUv - vec2(0.5, 0.46)) * vec2(1.12, 1.02)));
+              feverSky *= (1.0 - fVig * 0.48);
+
+              // CHAPTER 2 SPLIT-SCREEN TRANSITION ("Live With Me" Twin Figures):
+              // Organic painted vertical split down x = 0.5 -> Dark Warm Ochre/Amber (Left) vs Deep Verdigris-Teal/Cobalt (Right)!
+              if (uMassiveSplit > 0.005) {
+                float seamWave = (fbm(vec2(h * 5.2 - uTime * 0.14, 3.7)) - 0.5) * 0.065;
+                float rightSide = smoothstep(0.47 + seamWave, 0.53 + seamWave, uv.x);
+
+                // Left half: warm smoky raw-umber / charred ivory / glowing burnt-ochre painterly wash
+                vec3 splitLeft = mix(vec3(0.08, 0.042, 0.026), vec3(0.46, 0.24, 0.095), smoothstep(0.18, 0.82, wB));
+                splitLeft += vec3(0.86, 0.42, 0.12) * exp(-length((uv - vec2(0.32, 0.62)) * vec2(uAspect, 1.0)) * 2.5) * (0.34 + uSunBeat * 0.26);
+
+                // Right half: dark hypnotic verdigris-teal / midnight-cerulean / bruised electric-indigo wash
+                float wCool = fbm(vec2(uv.x * 3.2 - uTime * 0.05, h * 3.6 + uTime * 0.06));
+                vec3 splitRight = mix(vec3(0.025, 0.078, 0.095), vec3(0.14, 0.40, 0.44), smoothstep(0.18, 0.85, wCool));
+                splitRight += vec3(0.24, 0.56, 0.72) * exp(-length((uv - vec2(0.68, 0.62)) * vec2(uAspect, 1.0)) * 2.5) * (0.32 + uSunBeat * 0.26);
+
+                vec3 splitCol = mix(splitLeft, splitRight, rightSide);
+                // Luminous electric-indigo & warm-ivory liquid paint bleed right down the center seam!
+                float seamDist = abs(uv.x - (0.5 + seamWave));
+                float seamGlow = exp(-seamDist * 26.0);
+                splitCol += mix(vec3(0.28, 0.26, 0.98), vec3(0.92, 0.90, 0.86), exp(-seamDist * 65.0)) * seamGlow * (0.45 + uSunBeat * 0.35);
+                splitCol += vec3(fGrain);
+                splitCol *= (1.0 - fVig * 0.36);
+
+                feverSky = mix(feverSky, splitCol, uMassiveSplit);
               }
-              // Fine moody vertical Bristol night-rain mist streaks
-              vec2 mUv = vec2(uv.x * uAspect * 44.0, uv.y * 7.5 + uTime * 4.4);
-              vec2 mId = floor(mUv);
-              vec2 mF = fract(mUv);
-              float mSeed = hash(mId + 53.1);
-              if (mSeed > 0.76) {
-                float mdx = abs(mF.x - (0.15 + 0.7 * fract(mSeed * 13.3)));
-                float mdy = smoothstep(0.0, 0.25, mF.y) * smoothstep(0.95, 0.30, mF.y);
-                col += mix(uSkyHorizon, uBeatColor2, 0.55) * exp(-mdx * 30.0) * mdy * fxMassive * 0.24 * smoothstep(0.0, 0.14, h);
-              }
+
+              col = mix(col, feverSky, fxMassive * 0.94);
             }
 
             // [6] KENDRICK LAMAR — "HUMBLE.":
@@ -1123,7 +1214,7 @@ export class PixelWorld {
 
             // 3. TRUE CIRCULAR MULTI-LAYER TWINKLING STARFIELD (ZERO blocky square rectangles!)
             if (h > 0.20) {
-              float starSkyMask = smoothstep(0.20, 0.62, h) * (1.0 - fxMyst * 0.88);
+              float starSkyMask = smoothstep(0.20, 0.62, h) * (1.0 - fxMyst * 0.88) * (1.0 - fxMassSky * 0.86);
 
               // Layer A: Crisp bright hero stars with soft radial halo + subtle 4-point star glint
               vec2 g1 = vec2(uv.x * uAspect * 18.0, uv.y * 18.0);
@@ -1283,13 +1374,31 @@ export class PixelWorld {
                   float gap = mix(0.08, 0.42, pow(depth, 1.3));
                   cutMask = smoothstep(gap - 0.03, gap + 0.03, phase);
                 }
-                // Portishead "Mysterons": smoky silver-noir eclipsed orb with fine vertical comb slits!
+                // Portishead "Mysterons": spinning smoky silver-noir vinyl sun with DJ-scratched grooves & specular sheen!
                 if (fxMyst > 0.005) {
-                  vec3 noirOrb = mix(vec3(0.06, 0.09, 0.12), vec3(0.76, 0.84, 0.88), pow(gradT, 0.85) * 0.72);
-                  float comb = 0.82 + 0.18 * sin(vUv.x * 360.0 + uTime * 2.5);
-                  float rimRing = smoothstep(sunR * 0.78, sunR, sunDist);
-                  noirOrb = noirOrb * comb + vec3(0.86, 0.94, 0.96) * rimRing * (0.35 + uSunBeat * 0.35);
+                  vec3 noirOrb = mix(vec3(0.055, 0.082, 0.110), vec3(0.76, 0.84, 0.88), pow(gradT, 0.85) * 0.72);
+                  float vAng = atan(sunDelta.y, sunDelta.x) - uMystScratchAngle;
+                  float vGrooves = 0.82 + 0.18 * sin(sunDist * 210.0 + sin(vAng * 2.0) * 1.4);
+                  float vSheen = pow(abs(cos(vAng * 2.0)), 3.2) * (0.28 + uMystScratchEnergy * 0.36);
+                  float comb = 0.86 + 0.14 * sin(vUv.x * 360.0 + uTime * 2.5);
+                  float rimRing = smoothstep(sunR * 0.76, sunR, sunDist);
+                  noirOrb = noirOrb * comb * vGrooves + vec3(0.88, 0.95, 0.98) * (rimRing * (0.35 + uSunBeat * 0.35) + vSheen * smoothstep(0.03, sunR * 0.88, sunDist));
+                  // Subtle cyan/red rotational sheen glint when the noir DJ hand scratches the sun!
+                  if (uMystScratchEnergy > 0.05) {
+                    vec3 scrTint = mix(vec3(0.14, 0.94, 0.90), vec3(1.00, 0.14, 0.22), 0.5 + 0.5 * sin(vAng * 3.0));
+                    noirOrb += scrTint * vSheen * uMystScratchEnergy * 0.48;
+                  }
                   sunCol = mix(sunCol, noirOrb, fxMyst);
+                }
+                // Massive Attack "Protection" fever-dream: softly warping molten wax-amber sun (fades softly during Chapter 2 split!)
+                if (fxMassSky > 0.005) {
+                  float meltAng = atan(sunDelta.y, sunDelta.x);
+                  float meltWob = sin(meltAng * 3.0 + uTime * 0.9) * 0.012 + cos(meltAng * 5.0 - uTime * 1.2) * 0.007;
+                  float meltDisc = 1.0 - smoothstep(sunR + meltWob - 0.008, sunR + meltWob + 0.012, sunDist);
+                  vec3 waxCol = mix(vec3(0.76, 0.16, 0.09), vec3(0.96, 0.64, 0.22), pow(gradT, 0.75));
+                  waxCol += vec3(0.88, 0.74, 0.22) * smoothstep(0.55, 0.98, fbm(sunDelta * 9.0 + vec2(0.0, uTime * 0.35))) * (0.28 + uSunBeat * 0.30);
+                  sunCol = mix(sunCol, waxCol, fxMassSky);
+                  disc = mix(disc, meltDisc * (1.0 - uMassiveSplit * 0.82), fxMassSky);
                 }
                 col = mix(col, sunCol, disc * cutMask);
                 // Crisp electric cyan-left & crimson-red-right anaglyph glitch rim around the eclipsed sun!
@@ -1404,9 +1513,22 @@ export class PixelWorld {
               }
             }
             if (fxSeaMass > 0.005) {
-              // Moody fractured mirror reflections shimmering on dark Bristol water for Massive Attack
-              float shard = smoothstep(0.55, 0.96, sin(uv.x * 38.0 + ripple * 4.2 + uBeatPhase * 3.14));
-              water += mix(uBeatColor, uSunCore, 0.3) * shard * fxSeaMass * (0.08 + uSunBeat * 0.14) * (1.0 - seaDepth * 0.5);
+              // Massive Attack: Chapter 1 molten ink-amber sea -> Chapter 2 warm-left / cool-teal-right split sea with indigo center seam!
+              vec3 inkSea = mix(vec3(0.14, 0.032, 0.028), vec3(0.035, 0.010, 0.015), smoothstep(0.0, 0.85, seaDepth));
+              float oilWarp = fbm(vec2(uv.x * 5.5 + uTime * 0.14, seaDepth * 4.5 - uTime * 0.22));
+              float moltenCrest = smoothstep(0.32, 0.84, oilWarp + ripple * 0.24);
+              vec3 moltenTint = mix(vec3(0.86, 0.22, 0.10), vec3(0.92, 0.64, 0.20), smoothstep(0.35, 0.85, oilWarp));
+              inkSea += moltenTint * moltenCrest * (0.26 + sunPath * 0.52) * (0.72 + uSunBeat * 0.45) * smoothstep(0.0, 0.05, seaDepth);
+              inkSea += vec3(0.84, 0.70, 0.20) * exp(-abs(oilWarp - 0.56) * 20.0) * sunPath * (0.25 + uSunBeat * 0.35);
+              if (uMassiveSplit > 0.005) {
+                float sRight = smoothstep(0.46, 0.54, uv.x);
+                vec3 seaL = mix(vec3(0.18, 0.085, 0.035), vec3(0.045, 0.022, 0.014), seaDepth) + vec3(0.84, 0.44, 0.14) * moltenCrest * 0.28;
+                vec3 seaR = mix(vec3(0.045, 0.17, 0.20), vec3(0.014, 0.045, 0.068), seaDepth) + vec3(0.24, 0.68, 0.74) * moltenCrest * 0.28;
+                vec3 splitSea = mix(seaL, seaR, sRight);
+                splitSea += vec3(0.30, 0.28, 1.0) * exp(-abs(uv.x - 0.5) * 24.0) * (0.42 + uSunBeat * 0.35);
+                inkSea = mix(inkSea, splitSea, uMassiveSplit);
+              }
+              water = mix(water, inkSea, fxSeaMass * 0.92);
             }
             if (fxSeaKend > 0.005) {
               // Fiery golden-amber reflection pulsing on the Aegean waves beneath Kendrick's flaming head
@@ -2662,14 +2784,18 @@ export class PixelWorld {
     this.vistaMesh.position.set(0, winCenterY, -4.5)
     this.vistaMat.uniforms.uAspect.value = winW / winH
 
-    // Keep Exit Music & Mysterons bespoke mini-scenes pinned strictly behind the window mullions & curtains!
+    // Keep bespoke mini-scenes pinned strictly behind the window mullions & curtains!
     if (this.exitMusicMesh) {
       this.exitMusicMesh.scale.set(winW, winH, 1)
       this.exitMusicMesh.position.set(0, winCenterY, -3.4)
     }
     if (this.mysteronsMesh) {
       this.mysteronsMesh.scale.set(winW, winH, 1)
-      this.mysteronsMesh.position.set(0, winCenterY, -3.36)
+      this.mysteronsMesh.position.set(0, winCenterY, -3.85)
+    }
+    if (this.massiveAttackMesh) {
+      this.massiveAttackMesh.scale.set(winW, winH, 1)
+      this.massiveAttackMesh.position.set(0, winCenterY, -3.34)
     }
 
     // Floor window sunlight pool ratio
@@ -3193,6 +3319,14 @@ export class PixelWorld {
       this._tmpArtColor.setHex(0x7c2230) // Moody noir crimson
       this._beatPaletteColor2.lerp(this._tmpArtColor, mw * 0.58)
     }
+    // Strictly scoped to Massive Attack: rich dark-warm molten amber & deep oxblood-vermilion studio bounce!
+    if (this._fxWeights.massiveattack > 0.005) {
+      const aw = this._fxWeights.massiveattack
+      this._tmpBeatHarmonic.setHex(0xd65c24) // Molten burnt-amber vermilion
+      this._beatPaletteColor.lerp(this._tmpBeatHarmonic, aw * 0.72)
+      this._tmpArtColor.setHex(0x881c22) // Deep velvet oxblood
+      this._beatPaletteColor2.lerp(this._tmpArtColor, aw * 0.72)
+    }
 
     // Update Aegean panoramic window shader
     const vu = this.vistaMat.uniforms
@@ -3225,6 +3359,9 @@ export class PixelWorld {
     vu.uFxStarburster.value = this._fxWeights.fontainesdc
     vu.uFxRadiohead.value = this._fxWeights.radiohead
     vu.uFxExitMusic.value = this._fxWeights.exitmusic
+    vu.uMassiveSplit.value = this._fxWeights.massiveattack > 0.01 ? (this.massiveSplit || 0) : 0
+    vu.uMystScratchAngle.value = this._fxWeights.portishead > 0.01 ? (this.mystScratchAngle || 0) : 0
+    vu.uMystScratchEnergy.value = this._fxWeights.portishead > 0.01 ? (this.mystScratchEnergy || 0) : 0
     // Progressive sun-crack/split timer & 4-Act ocean/cinema envelope STRICTLY locked to YouTube's real playback time!
     //   0:00–0:23.5 (Intro):   Sun cracks (3–11.5s) & splits (11.5–23.5s) -> Heart arrives right on "Wake from your sleep"!
     //   0:39–1:26.5 (Verse):   Calm midnight sea gradually deepens (wave 0.16 -> 0.38)
@@ -3390,7 +3527,7 @@ export class PixelWorld {
 
     // Update active Interactive Vinyl Jukebox / Wall Poster Twilight Window Visual (restarts cleanly on every click!)
     if (this.balloonMesh && this.balloonMat && this.balloonMat.uniforms.uMap.value) {
-      if (this.curtainsForcedOpen || this.jukeboxVisualKey === 'exitmusic') {
+      if (this.curtainsForcedOpen || this.jukeboxVisualKey === 'exitmusic' || this.jukeboxVisualKey === 'massiveattack') {
         this.balloonMesh.visible = false
       } else {
         this.balloonMesh.visible = true
