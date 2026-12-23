@@ -313,12 +313,14 @@ export class PixelWorld {
       this._fxWeights.radiohead = 0
       this._fxWeights.macmiller = 0
       this._fxWeights.taflathos = 0
+      this._fxWeights.activemember = 0
       if (this.exitMusicMesh) this.exitMusicMesh.visible = false
       if (this.mysteronsMesh) this.mysteronsMesh.visible = false
       if (this.massiveAttackMesh) this.massiveAttackMesh.visible = false
       if (this.jigsawMesh) this.jigsawMesh.visible = false
       if (this.diabloMesh) this.diabloMesh.visible = false
       if (this.tafLathosMesh) this.tafLathosMesh.visible = false
+      if (this.activeMemberMesh) this.activeMemberMesh.visible = false
       if (this.ferrymanMesh) this.ferrymanMesh.visible = false
       if (this.balloonMesh) this.balloonMesh.visible = false
     }
@@ -559,6 +561,41 @@ export class PixelWorld {
     this.tafRain = Math.max(0, Math.min(1, rainWeight))
   }
 
+  // Mount the bespoke Active Member ("Άστεγη Μπαλάντα" — FIERA -> Μέρες Παράξενες) darkwave 2D canvas strictly BEHIND mullions & curtains!
+  setActiveMemberCanvas(canvas) {
+    if (!canvas) return
+    const tex = new THREE.CanvasTexture(canvas)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.minFilter = THREE.LinearFilter
+    tex.magFilter = THREE.LinearFilter
+    tex.generateMipmaps = false
+    this.activeMemberTex = tex
+
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+    })
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat)
+    mesh.position.set(0, (SILL_Y + WIN_TOP_Y) / 2, -3.305) // Behind mullions (-2.2) & curtains (-1.92)!
+    mesh.visible = false
+    this.scene.add(mesh)
+    this.activeMemberMesh = mesh
+    this._layoutRoomAndArt()
+  }
+
+  markActiveMemberDirty(visible) {
+    if (!this.activeMemberMesh || !this.activeMemberTex) return
+    const show = Boolean(visible) && !this.curtainsForcedOpen
+    this.activeMemberMesh.visible = show
+    if (show) this.activeMemberTex.needsUpdate = true
+  }
+
+  setActiveMemberLights(flare = 0, crimson = 0) {
+    this.activeFlare = Math.max(0, Math.min(1, flare))
+    this.activeCrimson = Math.max(0, Math.min(1, crimson))
+  }
+
   setHoveredWallArt(id) {
     this.hoveredWallArt = id || null
   }
@@ -659,6 +696,8 @@ export class PixelWorld {
         uTafSeason: { value: 0.0 },
         uTafPulse: { value: 0.0 },
         uTafRain: { value: 0.0 },
+        uActiveFlare: { value: 0.0 },
+        uActiveCrimson: { value: 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -707,6 +746,8 @@ export class PixelWorld {
         uniform float uTafSeason;
         uniform float uTafPulse;
         uniform float uTafRain;
+        uniform float uActiveFlare;
+        uniform float uActiveCrimson;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -787,7 +828,8 @@ export class PixelWorld {
             float fxMassSky = uFxWeightsB.x;
             float fxDiabloSky = uFxWeightsA.x;
             float fxTafSky = uFxWeightsA.y;
-            float noMyst = (1.0 - fxMyst * 0.96) * (1.0 - fxMassSky * 0.92) * (1.0 - uFxRadiohead * 0.92) * (1.0 - fxDiabloSky * 0.94) * (1.0 - fxTafSky * 0.94); // Suppress generic nebulas ONLY during bespoke scenes!
+            float fxActiveSky = uFxWeightsA.z;
+            float noMyst = (1.0 - fxMyst * 0.96) * (1.0 - fxMassSky * 0.92) * (1.0 - uFxRadiohead * 0.92) * (1.0 - fxDiabloSky * 0.94) * (1.0 - fxTafSky * 0.94) * (1.0 - fxActiveSky * 0.94); // Suppress generic nebulas ONLY during bespoke scenes!
 
             col = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.45, h));
             col = mix(col, uSkyTop, smoothstep(0.40, 1.0, h));
@@ -839,7 +881,7 @@ export class PixelWorld {
             float mie = (exp(-sunDist * (2.4 - uSunBeat * 0.45)) * 0.44 + exp(-sunDist * 6.8) * 0.36) * beatHalo;
             mie *= (1.0 - emSplitP * 0.68);
             vec3 beatTint = mix(mix(uSunEdge, uSunCore, 0.35), uBeatColor, 0.30 + uSunBeat * 0.28);
-            col += beatTint * mie * (1.0 - fxMyst * 0.90) * (1.0 - fxDiabloSky * 0.97) * (1.0 - fxTafSky * 0.95);
+            col += beatTint * mie * (1.0 - fxMyst * 0.90) * (1.0 - fxDiabloSky * 0.97) * (1.0 - fxTafSky * 0.95) * (1.0 - fxActiveSky * 0.95);
 
             // Radiant arterial-crimson & moonlight breach leaking from inside the cracking sun!
             if (emCrackP > 0.005) {
@@ -921,32 +963,36 @@ export class PixelWorld {
               col = mix(col, tafSky, fxTafLathos * 0.96);
             }
 
-            // [3] ACTIVE MEMBER — "ΑΣΤΕΓΗ ΜΠΑΛΑΝΤΑ" (Homeless Ballad — "Roof of Stars"):
-            //     10 warm floating sky-lantern embers ascending gently toward a luminous
-            //     poetic constellation arch ("roofless under the open sky") on 78 BPM!
+            // [3] ACTIVE MEMBER — "ΑΣΤΕΓΗ ΜΠΑΛΑΝΤΑ" (DARKWAVE LOW-BAP STAGE: FIERA -> ΜΕΡΕΣ ΠΑΡΑΞΕΝΕΣ):
+            //     Brooding velvet obsidian-black & arterial blood-crimson billowing stage smoke lit by
+            //     molten firelight & diagonal 78 BPM darkwave pulses (strictly isolated, zero disco!)
             if (fxActiveMember > 0.005) {
-              // Delicate glowing star-dome constellation arc sheltering the upper twilight sky
-              vec2 domeDelta = (uv - vec2(0.5, horizon + 0.04)) * vec2(uAspect * 0.62, 1.0);
-              float domeR = length(domeDelta);
-              float domeArc = exp(-pow((domeR - 0.68) / 0.018, 2.0)) * smoothstep(0.18, 0.45, h);
-              float domeDash = 0.55 + 0.45 * sin(atan(domeDelta.y, domeDelta.x) * 26.0 + uTime * 0.35);
-              col += mix(uSunCore, uBeatColor2, 0.45) * domeArc * domeDash * fxActiveMember * (0.26 + uSunBeat * 0.32);
+              vec3 amTop = vec3(0.022, 0.008, 0.012);
+              vec3 amMid = vec3(0.078, 0.015, 0.020);
+              vec3 amHor = vec3(0.165, 0.028, 0.026);
+              vec3 amSky = mix(amHor, amMid, smoothstep(0.0, 0.45, h));
+              amSky = mix(amSky, amTop, smoothstep(0.42, 0.96, h));
 
-              // Warm rising golden sky-lantern orbs drifting serenely into the night
-              for (int l = 0; l < 10; l++) {
-                float fl = float(l);
-                float lSpd = 0.032 + 0.014 * fract(fl * 0.618);
-                float lp = fract(uTime * lSpd + fl * 0.113);
-                float lCyc = floor(uTime * lSpd + fl * 0.113);
-                float lx = 0.12 + 0.76 * hash(vec2(fl * 23.1, lCyc * 17.9)) + sin(uTime * 0.55 + fl * 1.9) * 0.022;
-                float ly = horizon + 0.03 + lp * 0.78;
-                float ld = length((uv - vec2(lx, ly)) * vec2(uAspect, 1.0));
-                float core = exp(-ld * 125.0) * 1.45;
-                float glow = exp(-ld * 26.0) * (0.32 + uSunBeat * 0.24);
-                float lFade = smoothstep(0.0, 0.14, lp) * smoothstep(1.0, 0.72, lp);
-                vec3 lanternCol = mix(vec3(1.0, 0.68, 0.30), mix(uSunCore, uBeatColor, 0.3), fract(fl * 0.43));
-                col += lanternCol * (core + glow) * lFade * fxActiveMember * 0.82;
-              }
+              // Billowing darkwave theater haze drifting upward in warm firelight
+              vec2 amUv = vec2(uv.x * 2.6 + sin(uTime * 0.14) * 0.12, h * 2.2 - uTime * 0.085);
+              float amN1 = fbm(amUv);
+              float amN2 = fbm(amUv * 1.9 + vec2(amN1 * 1.1, -uTime * 0.05));
+              float amSmoke = smoothstep(0.28, 0.84, amN2) * smoothstep(0.0, 0.28, h);
+              vec3 amCrimson = mix(vec3(0.56, 0.05, 0.06), vec3(0.88, 0.42, 0.12), uActiveFlare * 0.55);
+              amSky += amCrimson * amSmoke * (0.20 + uActiveCrimson * 0.24 + uSunBeat * 0.12);
+
+              // Subtle golden-ember & crimson ambient glow aligned cleanly with the 3-pane triptych:
+              //   Left pane (0.18): warm amber behind Μέρες Παράξενες skeleton
+              //   Center pane (0.50): molten solar gold behind Flaming Barbed-Wire Sun & Sadahzinia
+              //   Right pane (0.84): deep blood-crimson behind FIERA poster & glowing orb
+              float leftSkelD = length((uv - vec2(0.18, horizon + 0.42)) * vec2(uAspect * 0.78, 1.0));
+              amSky += vec3(0.76, 0.34, 0.12) * exp(-leftSkelD * 2.5) * (0.12 + uActiveFlare * 0.18);
+              float sunStageD = length((uv - vec2(0.50, horizon + 0.58)) * vec2(uAspect * 0.82, 1.0));
+              amSky += vec3(0.92, 0.46, 0.14) * exp(-sunStageD * 2.8) * (0.16 + uActiveFlare * 0.24);
+              float postStageD = length((uv - vec2(0.84, horizon + 0.42)) * vec2(uAspect * 0.78, 1.0));
+              amSky += vec3(0.62, 0.05, 0.07) * exp(-postStageD * 2.4) * (0.16 + uActiveCrimson * 0.22);
+
+              col = mix(col, amSky, fxActiveMember * 0.96);
             }
 
             // [4] PORTISHEAD — "MYSTERONS" (EDITORIAL ANAGLYPH NOIR GLITCH MINI-SCENE):
@@ -1600,12 +1646,15 @@ export class PixelWorld {
                   sunCol = mix(sunCol, jSunCol, uFxRadiohead);
                   disc = mix(disc, disc * (1.0 - jigSunHide), uFxRadiohead);
                 }
-                // Mac Miller "Diablo" & Taf Lathos "Me Lene Zoi": hide retro sunset disc 100% cleanly!
+                // Mac Miller "Diablo", Taf Lathos "Me Lene Zoi", & Active Member: hide retro sunset disc 100% cleanly!
                 if (fxDiabloSky > 0.005) {
                   disc *= (1.0 - smoothstep(0.0, 0.55, fxDiabloSky));
                 }
                 if (fxTafSky > 0.005) {
                   disc *= (1.0 - smoothstep(0.0, 0.55, fxTafSky));
+                }
+                if (fxActiveSky > 0.005) {
+                  disc *= (1.0 - smoothstep(0.0, 0.55, fxActiveSky));
                 }
                 col = mix(col, sunCol, disc * cutMask);
                 // Crisp electric cyan-left & crimson-red-right anaglyph glitch rim around the eclipsed sun!
@@ -1644,9 +1693,9 @@ export class PixelWorld {
               float vRnd = hash(vCell);
               if (vRnd > 0.968 && islFade < 0.42 && islFade > 0.06) {
                 float twinkle = 0.75 + 0.25 * sin(uTime * 1.4 + vRnd * 40.0);
-                islCol += vec3(1.0, 0.86, 0.58) * twinkle * 0.7 * (1.0 - max(fxDiabloSky, fxTafSky));
+                islCol += vec3(1.0, 0.86, 0.58) * twinkle * 0.7 * (1.0 - max(max(fxDiabloSky, fxTafSky), fxActiveSky));
               }
-              col = mix(col, islCol, 1.0 - smoothstep(0.0, 0.65, max(fxDiabloSky, fxTafSky)));
+              col = mix(col, islCol, 1.0 - smoothstep(0.0, 0.65, max(max(fxDiabloSky, fxTafSky), fxActiveSky)));
             }
 
             // Dramatic Act II/III crashing storm-wave crests & coastal salt spray rising cleanly above the horizon seam!
@@ -1796,6 +1845,13 @@ export class PixelWorld {
               vec3 mMist = sSeg < 0.5 ? mix(mHor0, mHor1, sSf) : sSeg < 1.5 ? mix(mHor1, mHor2, sSf) : sSeg < 2.5 ? mix(mHor2, mHor3, sSf) : mix(mHor3, mHor0, sSf);
               vec3 meadowUnder = mix(mMist, vec3(0.04, 0.06, 0.05), smoothstep(0.0, 0.55, seaDepth));
               water = mix(water, meadowUnder, uFxWeightsA.y * 0.98);
+            }
+            if (uFxWeightsA.z > 0.005) {
+              // Active Member "Άστεγη Μπαλάντα": obsidian-crimson darkwave stage floor sheen (zero bright blue Aegean seam!)
+              vec3 amFloor = mix(vec3(0.11, 0.018, 0.020), vec3(0.018, 0.007, 0.010), smoothstep(0.0, 0.75, seaDepth));
+              float amRefl = exp(-pow((uv.x - 0.66) / mix(0.12, 0.34, seaDepth), 2.0));
+              amFloor += mix(vec3(0.66, 0.07, 0.08), vec3(0.95, 0.48, 0.14), uActiveFlare * 0.55) * amRefl * (0.20 + sparkle * 0.28 + uActiveCrimson * 0.22) * smoothstep(0.0, 0.08, seaDepth);
+              water = mix(water, amFloor, uFxWeightsA.z * 0.97);
             }
             if (uFxWeightsA.w > 0.005) {
               // Portishead "Mysterons": smoky liquid-slate noir sea with glitching cyan & crimson anaglyph reflections!
@@ -3063,6 +3119,10 @@ export class PixelWorld {
       this.tafLathosMesh.scale.set(winW, winH, 1)
       this.tafLathosMesh.position.set(0, winCenterY, -3.31)
     }
+    if (this.activeMemberMesh) {
+      this.activeMemberMesh.scale.set(winW, winH, 1)
+      this.activeMemberMesh.position.set(0, winCenterY, -3.305)
+    }
 
     // Floor window sunlight pool ratio
     if (this.floorMat) {
@@ -3639,6 +3699,16 @@ export class PixelWorld {
       this._beatPaletteColor2.lerp(this._tmpArtColor, tw * 0.65)
     }
 
+    // Strictly scoped to Active Member "Άστεγη Μπαλάντα": darkwave crimson & molten-gold firelight room bounce (curtains stay charcoal!)
+    if (this._fxWeights.activemember > 0.005) {
+      const amw = this._fxWeights.activemember
+      const fl = this.activeFlare || 0
+      this._tmpBeatHarmonic.setHex(fl > 0.42 ? 0xe89034 : 0xb82224)
+      this._beatPaletteColor.lerp(this._tmpBeatHarmonic, amw * (0.64 + fl * 0.24))
+      this._tmpArtColor.setHex(0x6b1218)
+      this._beatPaletteColor2.lerp(this._tmpArtColor, amw * 0.68)
+    }
+
     // Update Aegean panoramic window shader
     const vu = this.vistaMat.uniforms
     vu.uTime.value = t
@@ -3682,6 +3752,8 @@ export class PixelWorld {
     vu.uTafSeason.value = this._fxWeights.taflathos > 0.01 ? (this.tafSeason || 0) : 0
     vu.uTafPulse.value = this._fxWeights.taflathos > 0.01 ? (this.tafPulse || 0) : 0
     vu.uTafRain.value = this._fxWeights.taflathos > 0.01 ? (this.tafRain || 0) : 0
+    vu.uActiveFlare.value = this._fxWeights.activemember > 0.01 ? (this.activeFlare || 0) : 0
+    vu.uActiveCrimson.value = this._fxWeights.activemember > 0.01 ? (this.activeCrimson || 0) : 0
     // Progressive sun-crack/split timer & 4-Act ocean/cinema envelope STRICTLY locked to YouTube's real playback time!
     //   0:00–0:23.5 (Intro):   Sun cracks (3–11.5s) & splits (11.5–23.5s) -> Heart arrives right on "Wake from your sleep"!
     //   0:39–1:26.5 (Verse):   Calm midnight sea gradually deepens (wave 0.16 -> 0.38)
@@ -3853,7 +3925,7 @@ export class PixelWorld {
 
     // Update active Interactive Vinyl Jukebox / Wall Poster Twilight Window Visual (restarts cleanly on every click!)
     if (this.balloonMesh && this.balloonMat && this.balloonMat.uniforms.uMap.value) {
-      if (this.curtainsForcedOpen || this.jukeboxVisualKey === 'exitmusic' || this.jukeboxVisualKey === 'massiveattack' || this.jukeboxVisualKey === 'radiohead' || this.jukeboxEffectKey === 'macmiller' || this.jukeboxEffectKey === 'taflathos') {
+      if (this.curtainsForcedOpen || this.jukeboxVisualKey === 'exitmusic' || this.jukeboxVisualKey === 'massiveattack' || this.jukeboxVisualKey === 'radiohead' || this.jukeboxEffectKey === 'macmiller' || this.jukeboxEffectKey === 'taflathos' || this.jukeboxEffectKey === 'activemember') {
         this.balloonMesh.visible = false
       } else {
         this.balloonMesh.visible = true
