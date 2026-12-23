@@ -1,5 +1,8 @@
 import heartLinesSrc from './assets/exit-heart-lines.webp'
 import heartMaskSrc from './assets/exit-heart-mask.webp'
+import okcLostChildSrc from './assets/exit-okc-lostchild.webp'
+import okcEscapeSrc from './assets/exit-okc-escape.webp'
+import okcHighwaySrc from './assets/exit-okc-highway.webp'
 
 // ============================================================================
 // ExitMusicScene — Poetic Night-Sky Lyric Wall & Beating Anatomical Heart
@@ -75,6 +78,12 @@ export class ExitMusicScene {
     this.heartLinesImg.src = heartLinesSrc
     this.heartMaskImg = new Image()
     this.heartMaskImg.src = heartMaskSrc
+    this.okcLostChildImg = new Image()
+    this.okcLostChildImg.src = okcLostChildSrc
+    this.okcEscapeImg = new Image()
+    this.okcEscapeImg.src = okcEscapeSrc
+    this.okcHighwayImg = new Image()
+    this.okcHighwayImg.src = okcHighwaySrc
 
     // Reusable offscreen buffer for smooth dynamic color tinting of the anatomical heart linework
     this.tintCanvas = document.createElement('canvas')
@@ -357,6 +366,67 @@ export class ExitMusicScene {
     ctx.fillStyle = edgeGrad
     ctx.fillRect(0, 0, w, h)
     ctx.restore()
+
+    // =========================================================================
+    // 1B. GHOSTLY OK COMPUTER ARTWORK DOUBLE-EXPOSURES (Subtle, Lyric-Timed!)
+    //     Composited AFTER the lyric vignette so left/right sky bays stay crisp!
+    // =========================================================================
+    // A. Dreamy OK Computer Highway Interchange veil (whispers in from 0:06+, swells on "TODAY WE ESCAPE" & Act III)
+    if (this.okcHighwayImg.complete && this.okcHighwayImg.naturalWidth) {
+      const hwIntro = Math.max(0, Math.min(1, (tSong - 6.0) / 7.0))
+      const hwEscape = Math.max(0, Math.min(1, (tSong - 36.0) / 6.0)) * (1 - Math.max(0, Math.min(1, (tSong - 96.0) / 10.0)))
+      const hwOp = (0.16 * hwIntro + 0.16 * hwEscape + 0.14 * climax) * (0.28 + 0.72 * outroCalm)
+      if (hwOp > 0.01) {
+        const hW = Math.min(w * 0.44, h * 0.68)
+        const hH = hW * (this.okcHighwayImg.naturalHeight / Math.max(1, this.okcHighwayImg.naturalWidth))
+        const hx = w * 0.21 + Math.sin(this.elapsed * 0.18) * 12
+        const hy = h * 0.54 + Math.cos(this.elapsed * 0.15) * 5
+        ctx.save()
+        ctx.globalCompositeOperation = 'screen'
+        ctx.globalAlpha = this.opacity * hwOp * (0.85 + cardiac * 0.22)
+        ctx.drawImage(this.okcHighwayImg, hx - hW * 0.5, hy - hH * 0.5, hW, hH)
+        ctx.restore()
+      }
+    }
+
+    // B. "Lost Child" twin ghostly silhouettes materializing in upper-right sky bay
+    if (this.okcLostChildImg.complete && this.okcLostChildImg.naturalWidth) {
+      const lcEarly = Math.max(0, Math.min(1, (tSong - 12.0) / 7.0)) * 0.18
+      const lcChoir = Math.max(0, Math.min(1, (tSong - 68.0) / 7.0)) * (1 - Math.max(0, Math.min(1, (tSong - 154.0) / 9.0))) * 0.28
+      const lcOutro = Math.max(0, Math.min(1, (tSong - 216.0) / 6.0)) * 0.20
+      const lcOp = Math.max(lcEarly, lcChoir, lcOutro) * (0.80 + 0.20 * Math.sin(this.elapsed * 0.62))
+      if (lcOp > 0.01) {
+        const lcH = Math.min(h * 0.28, w * 0.22)
+        const lcW = lcH * (this.okcLostChildImg.naturalWidth / Math.max(1, this.okcLostChildImg.naturalHeight))
+        const lcx = w * 0.81 + Math.sin(this.elapsed * 0.24) * 7
+        const lcy = h * 0.25 + Math.cos(this.elapsed * 0.28) * 5
+        ctx.save()
+        ctx.globalCompositeOperation = 'screen'
+        ctx.globalAlpha = this.opacity * lcOp * (0.85 + cardiac * 0.24)
+        ctx.drawImage(this.okcLostChildImg, lcx - lcW * 0.5, lcy - lcH * 0.5, lcW, lcH)
+        ctx.restore()
+      }
+    }
+
+    // C. Safety-diagram Escaping Figures + Airplane + Bold X gliding in lower-right sky bay
+    if (this.okcEscapeImg.complete && this.okcEscapeImg.naturalWidth) {
+      const escCue1 = Math.max(0, Math.min(1, (tSong - 38.0) / 4.0)) * (1 - Math.max(0, Math.min(1, (tSong - 76.0) / 6.0)))
+      const escCueEarly = Math.max(0, Math.min(1, (tSong - 18.0) / 5.0)) * 0.20
+      const escOp = Math.max(escCueEarly, escCue1 * 0.36, climax * 0.46) * (0.30 + 0.70 * outroCalm)
+      if (escOp > 0.01) {
+        const eH = Math.min(h * 0.31, w * 0.23)
+        const eW = eH * (this.okcEscapeImg.naturalWidth / Math.max(1, this.okcEscapeImg.naturalHeight))
+        const ex = w * 0.83 + Math.sin(this.elapsed * 0.32 + 1.2) * 8
+        const ey = h * 0.52 + Math.cos(this.elapsed * 0.26) * 6
+        ctx.save()
+        ctx.globalCompositeOperation = 'screen'
+        ctx.globalAlpha = this.opacity * escOp * (0.84 + cardiac * 0.26 + stormFlash * 0.35)
+        ctx.shadowColor = `rgba(${rgbStr}, ${(0.45 + climax * 0.40).toFixed(2)})`
+        ctx.shadowBlur = 10 + climax * 10
+        ctx.drawImage(this.okcEscapeImg, ex - eW * 0.5, ey - eH * 0.5, eW, eH)
+        ctx.restore()
+      }
+    }
 
     // =========================================================================
     // 2. FINE CELESTIAL ASTROLABE RINGS & DELICATE HORIZON ECG HEARTBEAT LINE

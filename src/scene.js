@@ -570,6 +570,7 @@ export class PixelWorld {
         uExitChoir: { value: 0.0 },
         uExitClimax: { value: 0.0 },
         uExitWave: { value: 0.0 },
+        uExitWavePhase: { value: 0.0 },
         uMassiveSplit: { value: 0.0 },
         uMystScratchAngle: { value: 0.0 },
         uMystScratchEnergy: { value: 0.0 },
@@ -611,6 +612,7 @@ export class PixelWorld {
         uniform float uExitChoir;
         uniform float uExitClimax;
         uniform float uExitWave;
+        uniform float uExitWavePhase;
         uniform float uMassiveSplit;
         uniform float uMystScratchAngle;
         uniform float uMystScratchEnergy;
@@ -1202,43 +1204,69 @@ export class PixelWorld {
             //      • Act II (1:10+): Rising Mellotron choir light-columns & darkening majestic storm fronts
             //      • Act III (2:46+): Cathartic IMAX thunderstorm crescendo + branching silver sky lightning!
             if (uFxExitMusic > 0.005) {
-              // 1. Rich velvet midnight-indigo & pale glacial-silver cinema sky grade (retains subtle warm studio gold near horizon!)
+              // 0. DARK AESTHETICALLY PLEASING COLOR-SHIFTING NEBULA PALETTE (cycles smoothly across 4 moody OK Computer / noir palettes!)
+              //    0: Deep Glacial Indigo -> 1: Bruised Twilight Amethyst -> 2: Abyssal Nocturnal Teal -> 3: Velvet Oxblood-Crimson
+              float nPh = fract(uTime * 0.022);
+              vec3 palA0 = vec3(0.07, 0.19, 0.38);  vec3 palB0 = vec3(0.28, 0.56, 0.80); // Glacial Indigo + Ice-Cerulean
+              vec3 palA1 = vec3(0.18, 0.09, 0.30);  vec3 palB1 = vec3(0.48, 0.28, 0.62); // Bruised Plum + Dusty Amethyst
+              vec3 palA2 = vec3(0.05, 0.21, 0.27);  vec3 palB2 = vec3(0.20, 0.54, 0.62); // Abyssal Teal + Sea-Glass Cyan
+              vec3 palA3 = vec3(0.24, 0.07, 0.14);  vec3 palB3 = vec3(0.68, 0.20, 0.30); // Velvet Oxblood + Arterial Crimson
+              float seg = nPh * 4.0;
+              float sf = smoothstep(0.0, 1.0, fract(seg));
+              vec3 nebDark = seg < 1.0 ? mix(palA0, palA1, sf) : seg < 2.0 ? mix(palA1, palA2, sf) : seg < 3.0 ? mix(palA2, palA3, sf) : mix(palA3, palA0, sf);
+              vec3 nebLit  = seg < 1.0 ? mix(palB0, palB1, sf) : seg < 2.0 ? mix(palB1, palB2, sf) : seg < 3.0 ? mix(palB2, palB3, sf) : mix(palB3, palB0, sf);
+              // During Act III climax (2:50+), deepen toward stormy arterial crimson & glacial silver!
+              nebDark = mix(nebDark, vec3(0.24, 0.06, 0.13), uExitClimax * 0.45);
+              nebLit  = mix(nebLit,  vec3(0.76, 0.26, 0.36), uExitClimax * 0.38);
+
+              // 1. Rich velvet midnight cinema sky grade infused with dark color-shifting nebula glow!
               float lumaSky = dot(col, vec3(0.299, 0.587, 0.114));
-              vec3 moonDark = vec3(0.028, 0.048, 0.105);
-              vec3 moonMid  = vec3(0.26, 0.42, 0.60);
-              vec3 moonHi   = mix(vec3(0.84, 0.91, 0.98), uSunCore, 0.28);
+              vec3 moonDark = mix(vec3(0.022, 0.036, 0.082), nebDark * 0.42, 0.65);
+              vec3 moonMid  = mix(vec3(0.22, 0.36, 0.54), nebLit * 0.72, 0.52);
+              vec3 moonHi   = mix(vec3(0.84, 0.91, 0.98), mix(uSunCore, nebLit, 0.32), 0.34);
               vec3 cinemaSky = mix(moonDark, moonMid, smoothstep(0.05, 0.52, lumaSky));
               cinemaSky = mix(cinemaSky, moonHi, smoothstep(0.45, 0.95, lumaSky));
-              col = mix(col, cinemaSky, uFxExitMusic * 0.72);
+              col = mix(col, cinemaSky, uFxExitMusic * 0.76);
 
-              // 2. GRAND VOLUMETRIC MOONLIT CELESTIAL CLOUD SEA framing the entire 3-bay panoramic window!
-              vec2 emUv1 = vec2(uv.x * 2.25 - uTime * (0.018 + uExitClimax * 0.025), h * 2.15 + uTime * 0.009);
+              // 2. GRAND VOLUMETRIC DARK COLOR-SHIFTING NEBULA & MOONLIT CLOUD SEA framing all 3 window bays!
+              vec2 emUv1 = vec2(uv.x * 2.25 - uExitWavePhase * 0.018, h * 2.15 + uTime * 0.009);
               float emN1 = fbm(emUv1);
               float emN2 = fbm(emUv1 * 2.05 + vec2(emN1 * 1.65, -emN1 * 1.15) - vec2(uTime * 0.015, 0.0));
-              float emPuff = smoothstep(0.28, 0.78, emN1 * 0.52 + emN2 * 0.48);
-              // Majestic clouds frame left, right & high heavens, parting poetically around the glowing moon center
-              float emFrame = smoothstep(0.18, 0.68, sunDist) * smoothstep(0.02, 0.24, h);
-              vec3 emCloudShadow = vec3(0.022, 0.036, 0.082);
-              vec3 emCloudSilver = mix(vec3(0.56, 0.74, 0.90), vec3(0.92, 0.84, 0.76), exp(-sunDist * 1.65) * 0.65);
-              emCloudSilver = mix(emCloudSilver, vec3(0.92, 0.42, 0.44), uExitClimax * 0.32 * uSunBeat);
+              float emN3 = fbm(emUv1 * 3.2 - vec2(emN2 * 1.35, emN1 * 1.25) + vec2(0.0, uTime * 0.012));
+              float emPuff = smoothstep(0.26, 0.78, emN1 * 0.50 + emN2 * 0.50);
+              // Majestic dark nebula clouds frame left, right & high heavens, parting poetically around the heart/moon
+              float emFrame = smoothstep(0.16, 0.66, sunDist) * smoothstep(0.02, 0.24, h);
+              vec3 emCloudShadow = mix(vec3(0.018, 0.026, 0.062), nebDark * 0.58, 0.72);
+              vec3 emCloudSilver = mix(nebLit * 0.95, vec3(0.86, 0.88, 0.94), exp(-sunDist * 1.55) * 0.55);
               float emRim = smoothstep(0.40, 0.86, emN2) * (0.45 + 0.55 * exp(-sunDist * 1.25));
-              vec3 emCloudCol = mix(emCloudShadow, emCloudSilver * (0.85 + uSunBeat * 0.35 + uExitChoir * 0.20), emPuff);
-              emCloudCol += vec3(0.84, 0.93, 1.0) * emRim * (0.28 + uSunBeat * 0.34 + uExitClimax * 0.32);
-              col = mix(col, emCloudCol, clamp(emPuff * emFrame * uFxExitMusic * (0.64 + uExitChoir * 0.14 + uExitClimax * 0.16), 0.0, 0.82));
+              float nebVein = exp(-abs(emN3 - 0.52) * 14.0) * emFrame;
+              vec3 emCloudCol = mix(emCloudShadow, emCloudSilver * (0.80 + uSunBeat * 0.36 + uExitChoir * 0.22), emPuff);
+              emCloudCol += mix(nebLit * 1.25, vec3(0.86, 0.93, 1.0), 0.45) * emRim * (0.30 + uSunBeat * 0.36 + uExitClimax * 0.34);
+              emCloudCol += mix(nebLit, vec3(0.92, 0.42, 0.52), 0.35 + uExitClimax * 0.35) * nebVein * (0.24 + uSunBeat * 0.28 + uExitChoir * 0.16);
+              col = mix(col, emCloudCol, clamp(emPuff * emFrame * uFxExitMusic * (0.68 + uExitChoir * 0.14 + uExitClimax * 0.14), 0.0, 0.86));
 
-              // 3. SWEEPING CATHEDRAL MOONLIGHT GOD-RAYS fanning majestically from behind the moon to the top sky!
+              // 3. SWEEPING CATHEDRAL MOONLIGHT GOD-RAYS + TWIN PIVOTING STUDIO/SKY SPOTLIGHT BEAMS!
               float emAng = atan(sunDelta.y, sunDelta.x);
               float cathRay1 = pow(0.5 + 0.5 * sin(emAng * 7.0 + uTime * 0.10 + emN1 * 1.2), 3.4);
               float cathRay2 = pow(0.5 + 0.5 * cos(emAng * 13.0 - uTime * 0.07), 4.2);
-              float cathEnv = exp(-sunDist * 1.05) * smoothstep(-0.08, 0.22, sunDelta.y);
-              vec3 cathCol = mix(vec3(0.60, 0.80, 0.96), vec3(0.96, 0.88, 0.78), 0.32);
-              col += cathCol * (cathRay1 * 0.70 + cathRay2 * 0.45) * cathEnv * uFxExitMusic * (0.34 + uSunBeat * 0.32 + uExitChoir * 0.24 + uExitClimax * 0.28);
+              float cathEnv = exp(-sunDist * 1.02) * smoothstep(-0.08, 0.22, sunDelta.y);
+              vec3 cathCol = mix(nebLit * 1.15, vec3(0.94, 0.90, 0.86), 0.42);
+              col += cathCol * (cathRay1 * 0.72 + cathRay2 * 0.46) * cathEnv * uFxExitMusic * (0.36 + uSunBeat * 0.36 + uExitChoir * 0.24 + uExitClimax * 0.30);
+
+              // Twin sweeping atmospheric ceiling/sky light cones pivoting gently from upper-left & upper-right
+              vec2 emSpL = uv - vec2(0.16, 1.08);
+              float spAngL = atan(emSpL.y, emSpL.x);
+              float emBeamL = exp(-pow((spAngL + 1.22 + sin(uTime * 0.22) * 0.16) / 0.20, 2.0)) * smoothstep(0.02, 0.48, h);
+              vec2 emSpR = uv - vec2(0.84, 1.08);
+              float spAngR = atan(emSpR.y, emSpR.x);
+              float emBeamR = exp(-pow((spAngR + 1.92 - cos(uTime * 0.19) * 0.16) / 0.20, 2.0)) * smoothstep(0.02, 0.48, h);
+              col += mix(nebLit, vec3(0.82, 0.90, 1.0), 0.45) * (emBeamL + emBeamR) * uFxExitMusic * (0.14 + uSunBeat * 0.16 + uExitChoir * 0.12 + uExitClimax * 0.14);
 
               // 4. RISING VERTICAL MELLOTRON CHOIR LIGHT-PILLARS ascending slowly out of the Aegean Sea!
               float choirPillars = pow(0.5 + 0.5 * sin(uv.x * uAspect * 5.2 + emN1 * 2.2 - uTime * 0.08), 3.8);
               float pillarFade = smoothstep(0.0, 0.32, h) * smoothstep(1.02, 0.48, h);
-              col += mix(vec3(0.46, 0.72, 0.92), vec3(0.92, 0.96, 1.0), 0.35 + uSunBeat * 0.3)
-                   * choirPillars * pillarFade * uFxExitMusic * (0.16 + uExitChoir * 0.26 + uExitClimax * 0.20 + uSunBeat * 0.16);
+              col += mix(nebLit * 1.1, vec3(0.92, 0.96, 1.0), 0.38 + uSunBeat * 0.28)
+                   * choirPillars * pillarFade * uFxExitMusic * (0.18 + uExitChoir * 0.28 + uExitClimax * 0.22 + uSunBeat * 0.18);
 
               // 5. WIDE 35MM ANAMORPHIC CINEMA LENS FLARE + LUMINOUS MOON HALO RING!
               float anamY = exp(-abs(uv.y - sunPos.y) * (46.0 - uExitClimax * 14.0));
@@ -1531,8 +1559,8 @@ export class PixelWorld {
             if (uFxExitMusic > 0.005 && uv.y < horizon + 0.095) {
               float stormWaveLift = (uExitWave * 0.022 + uExitClimax * (0.036 + uSunBeat * 0.014)) * uFxExitMusic;
               if (stormWaveLift > 0.002) {
-                float crestS1 = sin(uv.x * 6.4 * uAspect + uTime * (1.1 + uExitWave * 1.5 + uExitClimax * 1.1));
-                float crestS2 = sin(uv.x * 11.2 * uAspect - uTime * (1.5 + uExitClimax * 1.6) + 1.7) * 0.42;
+                float crestS1 = sin(uv.x * 6.4 * uAspect + uExitWavePhase * 1.15);
+                float crestS2 = sin(uv.x * 11.2 * uAspect - uExitWavePhase * 1.38 + 1.7) * 0.42;
                 float crestH = horizon + (pow(clamp(0.5 + 0.5 * crestS1, 0.0, 1.0), 1.85) * 0.72 + (0.5 + 0.5 * crestS2) * 0.28) * stormWaveLift;
                 float aboveWave = smoothstep(crestH + 0.004, crestH - 0.004, uv.y);
                 if (aboveWave > 0.001) {
@@ -1682,10 +1710,17 @@ export class PixelWorld {
               //   Act IV (3:52–4:24): Quiet whispered outro — storm exhales back to breathless midnight water
               // =========================================================================
               float wLum = dot(water, vec3(0.299, 0.587, 0.114));
-              vec3 abyssCol  = vec3(0.016, 0.030, 0.068);
-              vec3 midSeaCol = vec3(0.065, 0.118, 0.205);
-              vec3 moonCrest = vec3(0.76, 0.88, 0.98);
-              vec3 heartGlow = mix(vec3(0.92, 0.24, 0.30), vec3(0.95, 0.62, 0.38), 0.5 + 0.5 * sin(uTime * 0.25));
+              // Mirror the sky's dark color-shifting nebula palette softly onto the rolling midnight Aegean swells!
+              float sPh = fract(uTime * 0.022) * 4.0;
+              float sSf = smoothstep(0.0, 1.0, fract(sPh));
+              vec3 sNeb = sPh < 1.0 ? mix(vec3(0.28, 0.56, 0.80), vec3(0.48, 0.28, 0.62), sSf)
+                        : sPh < 2.0 ? mix(vec3(0.48, 0.28, 0.62), vec3(0.20, 0.54, 0.62), sSf)
+                        : sPh < 3.0 ? mix(vec3(0.20, 0.54, 0.62), vec3(0.68, 0.20, 0.30), sSf)
+                        :             mix(vec3(0.68, 0.20, 0.30), vec3(0.28, 0.56, 0.80), sSf);
+              vec3 abyssCol  = vec3(0.014, 0.026, 0.062);
+              vec3 midSeaCol = mix(vec3(0.065, 0.118, 0.205), sNeb * 0.32, 0.45);
+              vec3 moonCrest = mix(vec3(0.76, 0.88, 0.98), sNeb * 1.15, 0.32);
+              vec3 heartGlow = mix(vec3(0.92, 0.24, 0.30), sNeb * 1.1, 0.32 + 0.25 * sin(uTime * 0.25));
 
               // Base cold moonlit water grading
               vec3 emWater = mix(abyssCol, midSeaCol, smoothstep(0.04, 0.72, wLum) * (1.0 - seaDepth * 0.42));
@@ -1702,7 +1737,7 @@ export class PixelWorld {
               float seaBolt = smoothstep(0.58, 0.95, hash(vec2(seaBoltCyc, 7.13))) * pow(uSunBeat, 1.3) * uExitClimax;
 
               // 5 SCULPTED DEPTH-LAYERED PERSPECTIVE OCEAN SWELLS (horizon -> foreground)
-              float swellSpeed = 0.78 + uExitWave * 1.45 + uExitClimax * 1.15;
+              // Driven by smoothly integrated uExitWavePhase so speed transitions NEVER fast-forward or rewind!
               float swellAmp   = 0.008 + uExitWave * 0.026 + uExitClimax * (0.024 + uSunBeat * 0.012);
 
               for (int wv = 0; wv < 5; wv++) {
@@ -1712,7 +1747,7 @@ export class PixelWorld {
                 float depthAmp = swellAmp * (0.42 + layerT * 1.15);
                 float freq = 5.2 - layerT * 1.85;
                 float dir = mod(fw, 2.0) < 0.5 ? 1.0 : -0.78;
-                float ph = uTime * swellSpeed * (0.65 + layerT * 0.55) * dir + fw * 2.17;
+                float ph = uExitWavePhase * (0.65 + layerT * 0.55) * dir + fw * 2.17;
 
                 // Asymmetric Gerstner-style steep ocean crest profile (broad troughs, sculpted sharp peaks)
                 float s1 = sin(uv.x * freq * uAspect + ph + sin(uv.x * 3.1 - uTime * 0.45 + fw) * 0.65);
@@ -1735,7 +1770,7 @@ export class PixelWorld {
 
                   // Luminous moonlit silver + subtle heart-crimson rim light along the sculpted wave crest!
                   float crestRim = exp(-distBelow / (0.0042 + uExitWave * 0.0045));
-                  float foamNoise = fbm(vec2(uv.x * (22.0 + fw * 6.0) - uTime * (0.65 + uExitClimax * 1.4) * dir, uv.y * 42.0 + fw * 5.3));
+                  float foamNoise = fbm(vec2(uv.x * (22.0 + fw * 6.0) - uExitWavePhase * 0.72 * dir, uv.y * 42.0 + fw * 5.3));
                   float whitecap = smoothstep(0.56 - uExitWave * 0.14 - uExitClimax * 0.18, 0.88, foamNoise + sharpPeak * 0.28)
                                  * exp(-distBelow / (0.009 + uExitClimax * 0.018))
                                  * (0.14 + uExitWave * 0.58 + uExitClimax * (0.48 + uSunBeat * 0.35));
@@ -1754,7 +1789,7 @@ export class PixelWorld {
               }
 
               // Rising sea-spray storm mist drifting across the churning surf during Act II & Act III!
-              float sprayN = fbm(vec2(uv.x * 5.5 - uTime * (0.18 + uExitClimax * 0.45), seaDepth * 4.5 + uTime * 0.22));
+              float sprayN = fbm(vec2(uv.x * 5.5 - uExitWavePhase * 0.22, seaDepth * 4.5 + uTime * 0.22));
               float sprayMask = smoothstep(0.32, 0.82, sprayN) * exp(-seaDepth * 3.8) * (uExitChoir * 0.22 + uExitClimax * 0.42);
               emWater += mix(vec3(0.58, 0.74, 0.90), heartGlow, heartRefl * 0.28) * sprayMask * (0.45 + uSunBeat * 0.32 + seaBolt * 0.55);
 
@@ -2190,6 +2225,7 @@ export class PixelWorld {
         uMap: { value: null },
         uTexel: { value: new THREE.Vector2(1 / 540, 1 / 460) },
         uTime: { value: 0 },
+        uWavePhase: { value: 0 },
         uOpacity: { value: 0 },
         uWaveEnergy: { value: 0.2 },
         uClimax: { value: 0 },
@@ -2211,6 +2247,7 @@ export class PixelWorld {
         uniform sampler2D uMap;
         uniform vec2 uTexel;
         uniform float uTime;
+        uniform float uWavePhase;
         uniform float uOpacity;
         uniform float uWaveEnergy;
         uniform float uClimax;
@@ -2227,17 +2264,17 @@ export class PixelWorld {
           float winMask = edgeX * aboveSill;
           if (winMask < 0.005 || uOpacity < 0.005) discard;
 
-          // Subtle scythe/oar sway in storm wind
+          // Subtle scythe/oar sway in storm wind (integrated phase -> zero fast-forward jump!)
           vec2 uv = vUv;
           float upperSway = smoothstep(0.32, 0.92, uv.y);
-          uv.x += sin(uTime * (1.8 + uWaveEnergy * 1.6) + uv.y * 3.0) * (0.004 + uClimax * 0.007) * upperSway;
+          uv.x += sin(uWavePhase * 1.45 + uv.y * 3.0) * (0.004 + uClimax * 0.007) * upperSway;
           uv = clamp(uv, 0.002, 0.998);
 
           vec4 tex = texture2D(uMap, uv);
           if (tex.a < 0.05) discard;
 
           // Dynamic waterline lap along the bottom of the boat hull so it sits PHYSICALLY IN the waves!
-          float waterLap = 0.065 + uWaveEnergy * 0.055 + sin(uv.x * 13.0 - uTime * (2.6 + uWaveEnergy * 2.4)) * (0.016 + uWaveEnergy * 0.018);
+          float waterLap = 0.065 + uWaveEnergy * 0.055 + sin(uv.x * 13.0 - uWavePhase * 2.15) * (0.016 + uWaveEnergy * 0.018);
           float aboveWater = smoothstep(waterLap - 0.035, waterLap + 0.055, uv.y);
           if (aboveWater < 0.01) discard;
 
@@ -2269,7 +2306,7 @@ export class PixelWorld {
 
           // Churning white sea-foam wake & dark water contact blend right at the moving waterline!
           float foamBand = exp(-pow((uv.y - (waterLap + 0.022)) / (0.024 + uWaveEnergy * 0.018), 2.0));
-          float foamWave = 0.5 + 0.5 * sin(uv.x * 26.0 - uTime * (3.8 + uClimax * 3.0));
+          float foamWave = 0.5 + 0.5 * sin(uv.x * 26.0 - uWavePhase * 2.95);
           vec3 foamCol = mix(vec3(0.68, 0.82, 0.96), vec3(0.96, 0.98, 1.0), foamWave);
           graded = mix(graded, foamCol, foamBand * (0.28 + uWaveEnergy * 0.48 + uClimax * 0.24) * smoothstep(0.02, 0.14, uv.x) * smoothstep(0.98, 0.86, uv.x));
 
@@ -2303,15 +2340,14 @@ export class PixelWorld {
   }
 
   // Exact JS twin of vistaMat's mid-sea Gerstner wave crest (layerT = 0.50) so the Ferryman rides the live waves 1:1!
-  _evalExitWaveUvY(uX, t, waveEnergy, climax, sunBeat, vistaAspect) {
+  _evalExitWaveUvY(uX, wavePhase, t, waveEnergy, climax, sunBeat, vistaAspect) {
     const horizon = 0.21
     const layerT = 0.50
     const baseY = horizon * (0.86 - layerT * 0.68) // ~0.1092
-    const swellSpeed = 0.78 + waveEnergy * 1.45 + climax * 1.15
     const swellAmp = 0.008 + waveEnergy * 0.026 + climax * (0.024 + sunBeat * 0.012)
     const depthAmp = swellAmp * (0.42 + layerT * 1.15)
     const freq = 5.2 - layerT * 1.85
-    const ph = t * swellSpeed * (0.65 + layerT * 0.55) + 2.0 * 2.17
+    const ph = wavePhase * (0.65 + layerT * 0.55) + 2.0 * 2.17
     const s1 = Math.sin(uX * freq * vistaAspect + ph + Math.sin(uX * 3.1 - t * 0.45 + 2.0) * 0.65)
     const s2 = Math.sin(uX * (freq * 1.85) * vistaAspect - ph * 1.28 + 2.8) * (0.35 + waveEnergy * 0.25)
     const sharpPeak = Math.pow(Math.max(0, Math.min(1, 0.5 + 0.5 * s1)), 1.45 + waveEnergy * 0.85) * 2.0 - 1.0
@@ -3445,6 +3481,18 @@ export class PixelWorld {
       this._beatPaletteColor2.lerp(this._tmpArtColor, rw * 0.68)
     }
 
+    // Strictly scoped to Radiohead Exit Music: cohesive dark color-shifting nebula room bounce (indigo -> amethyst -> teal -> crimson)!
+    if (this._fxWeights.exitmusic > 0.005) {
+      const ew = this._fxWeights.exitmusic
+      const ePh = ((t * 0.022) % 1) * 4
+      const eHexA = ePh < 1 ? 0x488ecc : ePh < 2 ? 0x7c489e : ePh < 3 ? 0x348a9e : 0xb0344c
+      const eHexB = ePh < 1 ? 0x1a3868 : ePh < 2 ? 0x3a1c52 : ePh < 3 ? 0x124250 : 0x521628
+      this._tmpBeatHarmonic.setHex(eHexA)
+      this._beatPaletteColor.lerp(this._tmpBeatHarmonic, ew * 0.68)
+      this._tmpArtColor.setHex(eHexB)
+      this._beatPaletteColor2.lerp(this._tmpArtColor, ew * 0.68)
+    }
+
     // Update Aegean panoramic window shader
     const vu = this.vistaMat.uniforms
     vu.uTime.value = t
@@ -3498,13 +3546,17 @@ export class PixelWorld {
     const outroCalm = 1.0 - Math.max(0, Math.min(1, (emSec - 231.5) / 11.0))
     const verseBuild = Math.max(0, Math.min(1, (emSec - 38.0) / 48.0))
     const choirTarget = Math.max(0, Math.min(1, (emSec - 86.0) / 68.0)) * (0.20 + 0.80 * outroCalm)
-    const climaxTarget = Math.max(0, Math.min(1, (emSec - 169.8) / 2.2)) * outroCalm
+    const climaxTarget = Math.max(0, Math.min(1, (emSec - 169.8) / 4.2)) * outroCalm
     const waveTarget = this.jukeboxEffectKey === 'exitmusic'
       ? Math.min(1, (0.16 + verseBuild * 0.22 + choirTarget * 0.30 + climaxTarget * 0.38) * (0.20 + 0.80 * outroCalm))
       : 0
-    vu.uExitChoir.value += (choirTarget - vu.uExitChoir.value) * Math.min(1, dt * 1.4)
-    vu.uExitClimax.value += (climaxTarget - vu.uExitClimax.value) * Math.min(1, dt * 3.8)
-    vu.uExitWave.value += (waveTarget - vu.uExitWave.value) * Math.min(1, dt * 1.8)
+    vu.uExitChoir.value += (choirTarget - vu.uExitChoir.value) * Math.min(1, dt * 1.1)
+    vu.uExitClimax.value += (climaxTarget - vu.uExitClimax.value) * Math.min(1, dt * 1.6)
+    vu.uExitWave.value += (waveTarget - vu.uExitWave.value) * Math.min(1, dt * 1.2)
+    // Continuously integrate Exit Music ocean phase so accelerating at 2:50 & calming at 3:52 NEVER fast-forwards or rewinds!
+    const exitWaveSpeed = 0.76 + vu.uExitWave.value * 0.92 + vu.uExitClimax.value * 0.68
+    this.exitWavePhase = (this.exitWavePhase || 0) + dt * exitWaveSpeed
+    vu.uExitWavePhase.value = this.exitWavePhase
 
     // Update Radiohead Modified Bear Ferryman sailing & riding the growing 4-act Aegean Sea swells!
     if (this.ferrymanMesh && this.ferrymanMat) {
@@ -3524,9 +3576,10 @@ export class PixelWorld {
 
         const uX = this.ferrymanU
         const eps = 0.018
-        const wyC = this._evalExitWaveUvY(uX, t, waveE, climE, this.sunBeat, vistaAspect)
-        const wyL = this._evalExitWaveUvY(uX - eps, t, waveE, climE, this.sunBeat, vistaAspect)
-        const wyR = this._evalExitWaveUvY(uX + eps, t, waveE, climE, this.sunBeat, vistaAspect)
+        const wp = this.exitWavePhase || 0
+        const wyC = this._evalExitWaveUvY(uX, wp, t, waveE, climE, this.sunBeat, vistaAspect)
+        const wyL = this._evalExitWaveUvY(uX - eps, wp, t, waveE, climE, this.sunBeat, vistaAspect)
+        const wyR = this._evalExitWaveUvY(uX + eps, wp, t, waveE, climE, this.sunBeat, vistaAspect)
 
         // Coupled wave heave + buoyant bow pitch locked to real wave slope!
         const slopeWorld = ((wyR - wyL) * winH) / (2 * eps * winW)
@@ -3544,6 +3597,7 @@ export class PixelWorld {
 
         const fu = this.ferrymanMat.uniforms
         fu.uTime.value = t
+        fu.uWavePhase.value = wp
         fu.uOpacity.value = fAlpha * Math.min(1, this.exitSeqElapsed / 1.4)
         fu.uWaveEnergy.value = waveE
         fu.uClimax.value = climE
