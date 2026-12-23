@@ -311,10 +311,12 @@ export class PixelWorld {
       this._fxWeights.portishead = 0
       this._fxWeights.massiveattack = 0
       this._fxWeights.radiohead = 0
+      this._fxWeights.macmiller = 0
       if (this.exitMusicMesh) this.exitMusicMesh.visible = false
       if (this.mysteronsMesh) this.mysteronsMesh.visible = false
       if (this.massiveAttackMesh) this.massiveAttackMesh.visible = false
       if (this.jigsawMesh) this.jigsawMesh.visible = false
+      if (this.diabloMesh) this.diabloMesh.visible = false
       if (this.ferrymanMesh) this.ferrymanMesh.visible = false
       if (this.balloonMesh) this.balloonMesh.visible = false
     }
@@ -483,6 +485,42 @@ export class PixelWorld {
     this.jigsawCh4 = Math.max(0, Math.min(1, ch4))
   }
 
+  // Mount the bespoke Mac Miller "Diablo" (Balloonerism Doggy Bad-Dream) 2D canvas strictly BEHIND mullions & curtains!
+  setDiabloCanvas(canvas) {
+    if (!canvas) return
+    const tex = new THREE.CanvasTexture(canvas)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.minFilter = THREE.LinearFilter
+    tex.magFilter = THREE.LinearFilter
+    tex.generateMipmaps = false
+    this.diabloTex = tex
+
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+    })
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat)
+    mesh.position.set(0, (SILL_Y + WIN_TOP_Y) / 2, -3.30) // Behind mullions (-2.2) & curtains (-1.92), in front of Balloonerism head (-3.6)!
+    mesh.visible = false
+    this.scene.add(mesh)
+    this.diabloMesh = mesh
+    this._layoutRoomAndArt()
+  }
+
+  markDiabloDirty(visible) {
+    if (!this.diabloMesh || !this.diabloTex) return
+    const show = Boolean(visible) && !this.curtainsForcedOpen
+    this.diabloMesh.visible = show
+    if (show) this.diabloTex.needsUpdate = true
+  }
+
+  setDiabloDream(storm = 0, flash = 0, victory = 0) {
+    this.diabloDream = Math.max(0, Math.min(1, storm))
+    this.diabloFlash = Math.max(0, Math.min(1, flash))
+    this.diabloVictory = Math.max(0, Math.min(1, victory))
+  }
+
   setHoveredWallArt(id) {
     this.hoveredWallArt = id || null
   }
@@ -577,6 +615,9 @@ export class PixelWorld {
         uJigsawCh2: { value: 0.0 },
         uJigsawCh3: { value: 0.0 },
         uJigsawCh4: { value: 0.0 },
+        uDiabloDream: { value: 0.0 },
+        uDiabloFlash: { value: 0.0 },
+        uDiabloVictory: { value: 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -619,6 +660,9 @@ export class PixelWorld {
         uniform float uJigsawCh2;
         uniform float uJigsawCh3;
         uniform float uJigsawCh4;
+        uniform float uDiabloDream;
+        uniform float uDiabloFlash;
+        uniform float uDiabloVictory;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -781,10 +825,26 @@ export class PixelWorld {
             float fxJCole        = uFxWeightsB.z;
             float fxWaterhouse   = uFxWeightsB.w;
 
-            // [1] MAC MILLER — "DIABLO" (Rap Diablo):
-            //     Twin sweeping golden-crimson solar "Diablo" flame horns crowning the glowing sun
-            //     + rising jazz-smoke musical embers drifting skyward past Balloonerism on 80 BPM!
+            // [1] MAC MILLER — "DIABLO" (5-ACT BALLOONERISM DOGGY DREAM LIGHTING!):
+            //     Act 1 (Sleep): Dreamy twilight dusk -> Act 2-3 (Monsters & Bark Battle): Brooding storm clouds,
+            //     crimson-amber under-glow & blinding bark/lightning sky flashes -> Act 4-5 (Victory): Warm golden dawn!
             if (fxDiablo > 0.005) {
+              vec2 dUv = vec2(uv.x * 2.4 + uTime * 0.024, h * 2.3 - uTime * 0.011);
+              float dn1 = fbm(dUv);
+              float dn2 = fbm(dUv * 2.1 + vec2(dn1 * 1.6, -dn1 * 1.2) - vec2(uTime * 0.020, 0.0));
+              float stormBillow = smoothstep(0.22, 0.80, dn1 * 0.52 + dn2 * 0.48);
+              vec3 stormSlate = mix(vec3(0.055, 0.088, 0.135), vec3(0.14, 0.10, 0.16), uDiabloVictory * 0.55);
+              vec3 stormSmoke = mix(vec3(0.16, 0.22, 0.28), vec3(0.42, 0.29, 0.22), uDiabloVictory * 0.72);
+              vec3 stormAmber = mix(vec3(0.68, 0.30, 0.14), vec3(0.96, 0.66, 0.28), uDiabloVictory);
+              vec3 dreamSky = mix(stormSlate, stormSmoke, stormBillow);
+              // Animated dream under-lighting + blazing victory sunrise horizon glow!
+              float underGlow = exp(-pow((h - (0.18 + uDiabloVictory * 0.12)) / (0.26 + uDiabloVictory * 0.16), 2.0)) * (0.45 + 0.55 * dn2);
+              dreamSky += stormAmber * underGlow * (0.55 + uSunBeat * 0.38 + uDiabloVictory * 0.62);
+              // Dramatic storm lightning / heroic bark flash lighting up the cloud interiors!
+              dreamSky += mix(vec3(0.68, 0.84, 1.0), vec3(1.0, 0.84, 0.48), 0.55) * stormBillow * uDiabloFlash * 0.78;
+              dreamSky *= (1.0 - smoothstep(0.45, 1.0, h) * (0.22 + uDiabloDream * 0.28 - uDiabloVictory * 0.18));
+              col = mix(col, dreamSky, fxDiablo * (0.48 + uDiabloDream * 0.42 + uDiabloVictory * 0.26));
+
               float absX = abs(sunDelta.x);
               // Twin graceful curved horns sweeping upward & inward from the sun's crown
               float hornY = sunDelta.y - 0.12;
@@ -2940,6 +3000,10 @@ export class PixelWorld {
       this.jigsawMesh.scale.set(winW, winH, 1)
       this.jigsawMesh.position.set(0, winCenterY, -3.32)
     }
+    if (this.diabloMesh) {
+      this.diabloMesh.scale.set(winW, winH, 1)
+      this.diabloMesh.position.set(0, winCenterY, -3.30)
+    }
 
     // Floor window sunlight pool ratio
     if (this.floorMat) {
@@ -3493,6 +3557,17 @@ export class PixelWorld {
       this._beatPaletteColor2.lerp(this._tmpArtColor, ew * 0.68)
     }
 
+    // Strictly scoped to Mac Miller Diablo: dynamic studio lighting reacting to storm -> bark flash -> golden victory dawn!
+    if (this._fxWeights.macmiller > 0.005) {
+      const dw = this._fxWeights.macmiller
+      const dVic = this.diabloVictory || 0
+      const dFl = this.diabloFlash || 0
+      this._tmpBeatHarmonic.setHex(dFl > 0.25 ? 0xf6d486 : dVic > 0.35 ? 0xe8a448 : 0xd47d34)
+      this._beatPaletteColor.lerp(this._tmpBeatHarmonic, dw * (0.62 + dFl * 0.28))
+      this._tmpArtColor.setHex(dVic > 0.35 ? 0x6b4628 : 0x2d546b)
+      this._beatPaletteColor2.lerp(this._tmpArtColor, dw * 0.65)
+    }
+
     // Update Aegean panoramic window shader
     const vu = this.vistaMat.uniforms
     vu.uTime.value = t
@@ -3530,6 +3605,9 @@ export class PixelWorld {
     vu.uJigsawCh2.value = this._fxWeights.radiohead > 0.01 ? (this.jigsawCh2 || 0) : 0
     vu.uJigsawCh3.value = this._fxWeights.radiohead > 0.01 ? (this.jigsawCh3 || 0) : 0
     vu.uJigsawCh4.value = this._fxWeights.radiohead > 0.01 ? (this.jigsawCh4 || 0) : 0
+    vu.uDiabloDream.value = this._fxWeights.macmiller > 0.01 ? (this.diabloDream || 0) : 0
+    vu.uDiabloFlash.value = this._fxWeights.macmiller > 0.01 ? (this.diabloFlash || 0) : 0
+    vu.uDiabloVictory.value = this._fxWeights.macmiller > 0.01 ? (this.diabloVictory || 0) : 0
     // Progressive sun-crack/split timer & 4-Act ocean/cinema envelope STRICTLY locked to YouTube's real playback time!
     //   0:00–0:23.5 (Intro):   Sun cracks (3–11.5s) & splits (11.5–23.5s) -> Heart arrives right on "Wake from your sleep"!
     //   0:39–1:26.5 (Verse):   Calm midnight sea gradually deepens (wave 0.16 -> 0.38)

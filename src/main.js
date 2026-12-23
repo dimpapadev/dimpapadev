@@ -7,6 +7,7 @@ import { ExitMusicScene } from './exitMusicScene.js'
 import { MysteronsScene } from './mysteronsScene.js'
 import { MassiveAttackScene } from './massiveAttackScene.js'
 import { JigsawScene } from './jigsawScene.js'
+import { DiabloScene } from './diabloScene.js'
 import {
   RADAR_ATTRIBUTES,
   LIFECYCLE_STAGES,
@@ -332,6 +333,7 @@ function handlePropClick(propId, e) {
     }
     if (ambient.targetVolume === 0) applyMasterVolume(DEFAULT_MASTER_VOL, true)
     const next = ambient.nextTrack()
+    if (next.id === 'macmiller' && typeof diabloScene !== 'undefined') diabloScene.reset()
     world.setActiveWallArt(null)
     world.setJukeboxVisual(next.visualKey, next.id)
     stage3d.setAudioPlaying(true)
@@ -1628,15 +1630,19 @@ world.setMassiveAttackCanvas(massiveAttackScene.canvas)
 const jigsawScene = new JigsawScene()
 world.setJigsawCanvas(jigsawScene.canvas)
 
+const diabloScene = new DiabloScene()
+world.setDiabloCanvas(diabloScene.canvas)
+
 function updateSkyLyrics(beatEnergy = 0) {
   const cur = ambient.getCurrentTrack()
   const isExit = cur?.id === 'exitmusic' && !nukeSequence?.active
   const isMysterons = cur?.id === 'portishead' && !nukeSequence?.active
   const isMassive = cur?.id === 'massiveattack' && !nukeSequence?.active
   const isJigsaw = cur?.id === 'radiohead' && !nukeSequence?.active
-  const tSec = isExit || isMysterons || isMassive || isJigsaw ? ambient.getPlaybackTimeSec() : 0
+  const isDiablo = cur?.id === 'macmiller' && !nukeSequence?.active
+  const tSec = isExit || isMysterons || isMassive || isJigsaw || isDiablo ? ambient.getPlaybackTimeSec() : 0
   world.setExitMusicTime(isExit ? tSec : 0)
-  stage3d.setWindowGazeMode(isExit || isMysterons || isMassive || isJigsaw)
+  stage3d.setWindowGazeMode(isExit || isMysterons || isMassive || isJigsaw || isDiablo)
   const dirtyExit = exitMusicScene.render({ isActive: isExit, songSec: isExit ? tSec : 0, beatEnergy })
   world.markExitMusicDirty(dirtyExit && exitMusicScene.active)
   const dirtyMyst = mysteronsScene.render({ isActive: isMysterons, songSec: isMysterons ? tSec : 0, beatEnergy })
@@ -1648,6 +1654,9 @@ function updateSkyLyrics(beatEnergy = 0) {
   const dirtyJig = jigsawScene.render({ isActive: isJigsaw, songSec: isJigsaw ? tSec : 0, beatEnergy })
   world.setJigsawChapters(jigsawScene.ch2Rainbows, jigsawScene.ch3Noir, jigsawScene.ch4Sketch)
   world.markJigsawDirty(dirtyJig && jigsawScene.active)
+  const dirtyDiablo = diabloScene.render({ isActive: isDiablo, songSec: isDiablo ? tSec : 0, beatEnergy })
+  world.setDiabloDream(diabloScene.dreamStorm, diabloScene.dreamFlash, diabloScene.dreamVictory)
+  world.markDiabloDirty(dirtyDiablo && diabloScene.active)
 }
 
 function syncStaticStageLayout() {
@@ -1657,6 +1666,7 @@ function syncStaticStageLayout() {
     mysteronsScene.resize(wr.width, wr.height)
     massiveAttackScene.resize(wr.width, wr.height)
     jigsawScene.resize(wr.width, wr.height)
+    diabloScene.resize(wr.width, wr.height)
   }
   const devHead = stage3d.getDevHeadScreen()
   const catHead = stage3d.getCatHeadScreen()
