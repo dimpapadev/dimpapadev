@@ -1382,90 +1382,82 @@ export class PixelWorld {
             //      • Act II (1:10+): Rising Mellotron choir light-columns & darkening majestic storm fronts
             //      • Act III (2:46+): Cathartic IMAX thunderstorm crescendo + branching silver sky lightning!
             if (uFxExitMusic > 0.005) {
-              // 0. DARK AESTHETICALLY PLEASING COLOR-SHIFTING NEBULA PALETTE (cycles smoothly across 4 moody OK Computer / noir palettes!)
-              //    0: Deep Glacial Indigo -> 1: Bruised Twilight Amethyst -> 2: Abyssal Nocturnal Teal -> 3: Velvet Oxblood-Crimson
-              float nPh = fract(uTime * 0.022);
-              vec3 palA0 = vec3(0.07, 0.19, 0.38);  vec3 palB0 = vec3(0.28, 0.56, 0.80); // Glacial Indigo + Ice-Cerulean
-              vec3 palA1 = vec3(0.18, 0.09, 0.30);  vec3 palB1 = vec3(0.48, 0.28, 0.62); // Bruised Plum + Dusty Amethyst
-              vec3 palA2 = vec3(0.05, 0.21, 0.27);  vec3 palB2 = vec3(0.20, 0.54, 0.62); // Abyssal Teal + Sea-Glass Cyan
-              vec3 palA3 = vec3(0.24, 0.07, 0.14);  vec3 palB3 = vec3(0.68, 0.20, 0.30); // Velvet Oxblood + Arterial Crimson
+              // 0. DARK ANTHEMIC CINEMA STORM NEBULA PALETTE (NO rainbow colors — strictly deep nocturnal OKC/Kid A cinema!)
+              //    0: Abyssal Midnight Indigo -> 1: Storm-Bruised Slate Steel -> 2: Nocturnal Glacier Teal -> 3: Dark Oxblood Storm
+              float nPh = fract(uTime * 0.018);
+              vec3 palA0 = vec3(0.025, 0.065, 0.145); vec3 palB0 = vec3(0.16, 0.34, 0.54); // Abyssal Midnight Indigo
+              vec3 palA1 = vec3(0.045, 0.055, 0.115); vec3 palB1 = vec3(0.24, 0.30, 0.44); // Storm-Bruised Slate Steel
+              vec3 palA2 = vec3(0.020, 0.085, 0.125); vec3 palB2 = vec3(0.14, 0.36, 0.46); // Nocturnal Glacier Teal
+              vec3 palA3 = vec3(0.095, 0.024, 0.052); vec3 palB3 = vec3(0.38, 0.11, 0.18); // Dark Oxblood Storm
               float seg = nPh * 4.0;
               float sf = smoothstep(0.0, 1.0, fract(seg));
               vec3 nebDark = seg < 1.0 ? mix(palA0, palA1, sf) : seg < 2.0 ? mix(palA1, palA2, sf) : seg < 3.0 ? mix(palA2, palA3, sf) : mix(palA3, palA0, sf);
               vec3 nebLit  = seg < 1.0 ? mix(palB0, palB1, sf) : seg < 2.0 ? mix(palB1, palB2, sf) : seg < 3.0 ? mix(palB2, palB3, sf) : mix(palB3, palB0, sf);
-              // During Act III climax (2:50+), deepen toward stormy arterial crimson & glacial silver!
-              nebDark = mix(nebDark, vec3(0.24, 0.06, 0.13), uExitClimax * 0.45);
-              nebLit  = mix(nebLit,  vec3(0.76, 0.26, 0.36), uExitClimax * 0.38);
+              // During Act III full-rage climax (2:50+), darken into tempestuous obsidian-indigo & silver-crimson storm clouds!
+              nebDark = mix(nebDark, vec3(0.014, 0.024, 0.055), uExitClimax * 0.72);
+              nebLit  = mix(nebLit,  vec3(0.34, 0.46, 0.62), uExitClimax * 0.58);
 
-              // 1. Rich velvet midnight cinema sky grade infused with dark color-shifting nebula glow!
+              // 1. Rich velvet midnight cinema sky grade — stays DARK & dramatic even at full storm peak!
               float lumaSky = dot(col, vec3(0.299, 0.587, 0.114));
-              vec3 moonDark = mix(vec3(0.022, 0.036, 0.082), nebDark * 0.42, 0.65);
-              vec3 moonMid  = mix(vec3(0.22, 0.36, 0.54), nebLit * 0.72, 0.52);
-              vec3 moonHi   = mix(vec3(0.84, 0.91, 0.98), mix(uSunCore, nebLit, 0.32), 0.34);
-              vec3 cinemaSky = mix(moonDark, moonMid, smoothstep(0.05, 0.52, lumaSky));
-              cinemaSky = mix(cinemaSky, moonHi, smoothstep(0.45, 0.95, lumaSky));
-              col = mix(col, cinemaSky, uFxExitMusic * 0.76);
+              vec3 moonDark = mix(vec3(0.012, 0.020, 0.048), nebDark * 0.50, 0.60);
+              vec3 moonMid  = mix(vec3(0.12, 0.22, 0.36), nebLit * 0.62, 0.48);
+              vec3 moonHi   = mix(vec3(0.76, 0.86, 0.96), mix(uSunCore, nebLit, 0.35), 0.30);
+              vec3 cinemaSky = mix(moonDark, moonMid, smoothstep(0.05, 0.55, lumaSky));
+              cinemaSky = mix(cinemaSky, moonHi, smoothstep(0.50, 0.96, lumaSky));
+              col = mix(col, cinemaSky, uFxExitMusic * (0.80 + uExitClimax * 0.14));
 
-              // 2. GRAND VOLUMETRIC DARK COLOR-SHIFTING NEBULA & MOONLIT CLOUD SEA framing all 3 window bays!
-              vec2 emUv1 = vec2(uv.x * 2.25 - uExitWavePhase * 0.018, h * 2.15 + uTime * 0.009);
+              // 2. TOWERING CHURNING STORM-CLOUD ANVIL BANKS (accelerates & darkens dynamically into a raging tempest!)
+              float stormDrift = uExitWavePhase * (0.018 + uExitClimax * 0.028);
+              vec2 emUv1 = vec2(uv.x * 2.35 - stormDrift, h * 2.25 + uTime * (0.009 + uExitClimax * 0.014));
               float emN1 = fbm(emUv1);
-              float emN2 = fbm(emUv1 * 2.05 + vec2(emN1 * 1.65, -emN1 * 1.15) - vec2(uTime * 0.015, 0.0));
-              float emN3 = fbm(emUv1 * 3.2 - vec2(emN2 * 1.35, emN1 * 1.25) + vec2(0.0, uTime * 0.012));
-              float emPuff = smoothstep(0.26, 0.78, emN1 * 0.50 + emN2 * 0.50);
-              // Majestic dark nebula clouds frame left, right & high heavens, parting poetically around the heart/moon
-              float emFrame = smoothstep(0.16, 0.66, sunDist) * smoothstep(0.02, 0.24, h);
-              vec3 emCloudShadow = mix(vec3(0.018, 0.026, 0.062), nebDark * 0.58, 0.72);
-              vec3 emCloudSilver = mix(nebLit * 0.95, vec3(0.86, 0.88, 0.94), exp(-sunDist * 1.55) * 0.55);
-              float emRim = smoothstep(0.40, 0.86, emN2) * (0.45 + 0.55 * exp(-sunDist * 1.25));
-              float nebVein = exp(-abs(emN3 - 0.52) * 14.0) * emFrame;
-              vec3 emCloudCol = mix(emCloudShadow, emCloudSilver * (0.80 + uSunBeat * 0.36 + uExitChoir * 0.22), emPuff);
-              emCloudCol += mix(nebLit * 1.25, vec3(0.86, 0.93, 1.0), 0.45) * emRim * (0.30 + uSunBeat * 0.36 + uExitClimax * 0.34);
-              emCloudCol += mix(nebLit, vec3(0.92, 0.42, 0.52), 0.35 + uExitClimax * 0.35) * nebVein * (0.24 + uSunBeat * 0.28 + uExitChoir * 0.16);
-              col = mix(col, emCloudCol, clamp(emPuff * emFrame * uFxExitMusic * (0.68 + uExitChoir * 0.14 + uExitClimax * 0.14), 0.0, 0.86));
+              float emN2 = fbm(emUv1 * 2.15 + vec2(emN1 * 1.75, -emN1 * 1.20) - vec2(uTime * (0.015 + uExitClimax * 0.032), 0.0));
+              float emN3 = fbm(emUv1 * 3.4 - vec2(emN2 * 1.40, emN1 * 1.30) + vec2(0.0, uTime * 0.016));
+              float emPuff = smoothstep(0.22, 0.78, emN1 * 0.48 + emN2 * 0.52);
+              // Brooding storm clouds close in slightly more tightly during the raging climax while framing Thom cleanly!
+              float emFrame = smoothstep(0.14 - uExitClimax * 0.05, 0.60, sunDist) * smoothstep(0.01, 0.22, h);
+              vec3 emCloudShadow = mix(vec3(0.008, 0.013, 0.030), nebDark * 0.48, 0.65);
+              vec3 emCloudSilver = mix(nebLit * 0.88, vec3(0.78, 0.86, 0.96), exp(-sunDist * 1.65) * 0.55);
+              float emRim = smoothstep(0.42, 0.88, emN2) * (0.42 + 0.58 * exp(-sunDist * 1.30));
+              float nebVein = exp(-abs(emN3 - 0.52) * 15.0) * emFrame;
+              vec3 emCloudCol = mix(emCloudShadow, emCloudSilver * (0.72 + uSunBeat * 0.34 + uExitChoir * 0.16), emPuff);
+              emCloudCol += mix(nebLit * 1.15, vec3(0.84, 0.92, 1.0), 0.55) * emRim * (0.28 + uSunBeat * 0.38 + uExitClimax * 0.42);
+              emCloudCol += mix(nebLit, vec3(0.74, 0.18, 0.24), 0.22 + uExitClimax * 0.32) * nebVein * (0.20 + uSunBeat * 0.26 + uExitChoir * 0.14);
+              col = mix(col, emCloudCol, clamp(emPuff * emFrame * uFxExitMusic * (0.72 + uExitChoir * 0.12 + uExitClimax * 0.16), 0.0, 0.92));
 
-              // 3. SWEEPING CATHEDRAL MOONLIGHT GOD-RAYS + TWIN PIVOTING STUDIO/SKY SPOTLIGHT BEAMS!
+              // 3. SWEEPING CATHEDRAL MOONLIGHT GOD-RAYS + TWIN PIVOTING STORM SEARCH-BEAMS!
               float emAng = atan(sunDelta.y, sunDelta.x);
-              float cathRay1 = pow(0.5 + 0.5 * sin(emAng * 7.0 + uTime * 0.10 + emN1 * 1.2), 3.4);
-              float cathRay2 = pow(0.5 + 0.5 * cos(emAng * 13.0 - uTime * 0.07), 4.2);
-              float cathEnv = exp(-sunDist * 1.02) * smoothstep(-0.08, 0.22, sunDelta.y);
-              vec3 cathCol = mix(nebLit * 1.15, vec3(0.94, 0.90, 0.86), 0.42);
-              col += cathCol * (cathRay1 * 0.72 + cathRay2 * 0.46) * cathEnv * uFxExitMusic * (0.36 + uSunBeat * 0.36 + uExitChoir * 0.24 + uExitClimax * 0.30);
+              float cathRay1 = pow(0.5 + 0.5 * sin(emAng * 7.0 + uTime * 0.10 + emN1 * 1.2), 3.6);
+              float cathRay2 = pow(0.5 + 0.5 * cos(emAng * 13.0 - uTime * 0.07), 4.4);
+              float cathEnv = exp(-sunDist * 1.15) * smoothstep(-0.08, 0.22, sunDelta.y);
+              vec3 cathCol = mix(nebLit * 1.05, vec3(0.86, 0.92, 0.98), 0.48);
+              col += cathCol * (cathRay1 * 0.65 + cathRay2 * 0.42) * cathEnv * uFxExitMusic * (0.30 + uSunBeat * 0.32 + uExitChoir * 0.20 + uExitClimax * 0.22);
 
-              // Twin sweeping atmospheric ceiling/sky light cones pivoting gently from upper-left & upper-right
               vec2 emSpL = uv - vec2(0.16, 1.08);
               float spAngL = atan(emSpL.y, emSpL.x);
-              float emBeamL = exp(-pow((spAngL + 1.22 + sin(uTime * 0.22) * 0.16) / 0.20, 2.0)) * smoothstep(0.02, 0.48, h);
+              float emBeamL = exp(-pow((spAngL + 1.22 + sin(uTime * 0.22) * 0.16) / 0.18, 2.0)) * smoothstep(0.02, 0.48, h);
               vec2 emSpR = uv - vec2(0.84, 1.08);
               float spAngR = atan(emSpR.y, emSpR.x);
-              float emBeamR = exp(-pow((spAngR + 1.92 - cos(uTime * 0.19) * 0.16) / 0.20, 2.0)) * smoothstep(0.02, 0.48, h);
-              col += mix(nebLit, vec3(0.82, 0.90, 1.0), 0.45) * (emBeamL + emBeamR) * uFxExitMusic * (0.14 + uSunBeat * 0.16 + uExitChoir * 0.12 + uExitClimax * 0.14);
+              float emBeamR = exp(-pow((spAngR + 1.92 - cos(uTime * 0.19) * 0.16) / 0.18, 2.0)) * smoothstep(0.02, 0.48, h);
+              col += mix(nebLit, vec3(0.76, 0.88, 1.0), 0.52) * (emBeamL + emBeamR) * uFxExitMusic * (0.14 + uSunBeat * 0.16 + uExitChoir * 0.12 + uExitClimax * 0.16);
 
               // 4. RISING VERTICAL MELLOTRON CHOIR LIGHT-PILLARS ascending slowly out of the Aegean Sea!
               float choirPillars = pow(0.5 + 0.5 * sin(uv.x * uAspect * 5.2 + emN1 * 2.2 - uTime * 0.08), 3.8);
               float pillarFade = smoothstep(0.0, 0.32, h) * smoothstep(1.02, 0.48, h);
-              col += mix(nebLit * 1.1, vec3(0.92, 0.96, 1.0), 0.38 + uSunBeat * 0.28)
-                   * choirPillars * pillarFade * uFxExitMusic * (0.18 + uExitChoir * 0.28 + uExitClimax * 0.22 + uSunBeat * 0.18);
+              col += mix(nebLit * 1.05, vec3(0.86, 0.94, 1.0), 0.42 + uSunBeat * 0.25)
+                   * choirPillars * pillarFade * uFxExitMusic * (0.16 + uExitChoir * 0.26 + uExitClimax * 0.18 + uSunBeat * 0.16);
 
-              // 5. WIDE 35MM ANAMORPHIC CINEMA LENS FLARE + LUMINOUS MOON HALO RING + PURE-LIGHT SKY CONVERGENCE!
-              float anamY = exp(-abs(uv.y - sunPos.y) * (46.0 - uExitClimax * 14.0));
-              float anamX = exp(-abs(uv.x - sunPos.x) * (1.85 - uExitClimax * 0.65));
-              vec3 flareCol = mix(vec3(0.72, 0.88, 1.0), vec3(1.0, 0.94, 0.96), 0.30 + uExitClimax * 0.35);
-              col += flareCol * anamY * anamX * uFxExitMusic * (0.44 + uExitChoir * 0.26 + uExitClimax * 0.52 + uSunBeat * 0.38);
-              // Subtle grand lunar eclipse corona ring breathing around the moon
-              float moonHalo = exp(-pow((sunDist - (0.245 + uSunBeat * 0.02)) / 0.055, 2.0));
-              col += vec3(0.76, 0.90, 1.0) * moonHalo * uFxExitMusic * (0.32 + uSunBeat * 0.35);
-              // Act II/III Pure-Light Sky Fusion behind Thom Yorke's center apparition (strictly in upper sky!)
-              //   Blends glacial cyan, twilight magenta & soft luminous light into the Donwood sky nebula without clipping!
-              float figSkyDist = length((uv - vec2(0.50, horizon + 0.30)) * vec2(uAspect * 0.72, 1.0));
-              float pureSkyBloom = exp(-figSkyDist * (2.6 - uExitClimax * 0.75)) * smoothstep(0.04, 0.26, h);
-              vec3 thomLightCol = mix(vec3(0.42, 0.78, 0.96), vec3(0.92, 0.88, 0.98), 0.30 + uExitClimax * 0.42);
-              vec3 donwoodMagenta = vec3(0.86, 0.28, 0.56);
-              col += mix(donwoodMagenta, thomLightCol, 0.55 + uExitClimax * 0.28) * pureSkyBloom * uFxExitMusic * (uExitChoir * 0.20 + uExitClimax * 0.32 + uSunBeat * 0.10);
+              // 5. WIDE 35MM ANAMORPHIC CINEMA LENS FLARE + LUMINOUS MOON HALO RING (crisp & dark-framed, ZERO milky blowout!)
+              float anamY = exp(-abs(uv.y - sunPos.y) * (50.0 - uExitClimax * 12.0));
+              float anamX = exp(-abs(uv.x - sunPos.x) * (2.05 - uExitClimax * 0.55));
+              vec3 flareCol = mix(vec3(0.68, 0.86, 1.0), vec3(0.94, 0.96, 1.0), 0.35 + uExitClimax * 0.35);
+              col += flareCol * anamY * anamX * uFxExitMusic * (0.38 + uExitChoir * 0.22 + uExitClimax * 0.34 + uSunBeat * 0.30);
+              float moonHalo = exp(-pow((sunDist - (0.245 + uSunBeat * 0.02)) / 0.052, 2.0));
+              col += vec3(0.70, 0.88, 1.0) * moonHalo * uFxExitMusic * (0.26 + uSunBeat * 0.28);
 
-              // 6. DRIFTING WINTER-MOONLIGHT SNOW & WARM RISING CANDLE SPARKS ("keep us warm / such a chill")
+              // 6. DRIFTING WINTER SNOW (Act I/II) -> WIND-WHIPPED TORRENTIAL STORM RAIN (Act III Full Rage!)
               for (int ch = 0; ch < 14; ch++) {
                 float fch = float(ch);
-                float isWarm = step(10.0, fch); // 10 icy falling snowflakes + 4 warm rising embers
+                float isWarm = step(11.0, fch); // 11 icy winter flakes + 3 faint warm candle embers
                 float cSpd = 0.032 + 0.022 * fract(fch * 0.618);
                 float cp = fract(uTime * cSpd + fch * 0.117);
                 float cCyc = floor(uTime * cSpd + fch * 0.117);
@@ -1474,28 +1466,57 @@ export class PixelWorld {
                 float cd = length((uv - vec2(cx, cy)) * vec2(uAspect, 1.0));
                 float mote = exp(-cd * 165.0) * 1.35 + exp(-cd * 42.0) * 0.24;
                 float cFade = smoothstep(0.0, 0.12, cp) * smoothstep(1.0, 0.70, cp);
-                vec3 mCol = mix(vec3(0.80, 0.92, 1.0), vec3(1.0, 0.76, 0.44), isWarm);
-                col += mCol * mote * cFade * uFxExitMusic * (0.62 + uSunBeat * 0.32);
+                vec3 mCol = mix(vec3(0.76, 0.90, 1.0), vec3(0.96, 0.72, 0.48), isWarm);
+                col += mCol * mote * cFade * uFxExitMusic * (0.55 + uSunBeat * 0.28) * (1.0 - uExitClimax * 0.45);
+              }
+              // Wind-slashed diagonal storm rain curtains ripping across the night sky in Act II/III!
+              float stormRainAmt = clamp(uExitChoir * 0.28 + uExitClimax * 0.95, 0.0, 1.0);
+              if (stormRainAmt > 0.02) {
+                vec2 rUv = vec2(uv.x * uAspect * 1.0 + uv.y * 0.42, uv.y);
+                float rLane1 = pow(0.5 + 0.5 * sin(rUv.x * 78.0 + emN1 * 2.5), 10.0);
+                float rDrop1 = smoothstep(0.35, 0.95, sin(rUv.y * 22.0 + uTime * (14.0 + uExitClimax * 10.0) + rUv.x * 11.0));
+                float rLane2 = pow(0.5 + 0.5 * sin(rUv.x * 132.0 - emN2 * 3.0), 12.0);
+                float rDrop2 = smoothstep(0.45, 0.96, sin(rUv.y * 34.0 + uTime * (20.0 + uExitClimax * 12.0) + rUv.x * 17.0));
+                float rainVal = (rLane1 * rDrop1 * 0.75 + rLane2 * rDrop2 * 0.55) * smoothstep(0.02, 0.22, h);
+                col += vec3(0.72, 0.86, 1.0) * rainVal * stormRainAmt * uFxExitMusic * (0.28 + uSunBeat * 0.36);
               }
 
-              // 7. ACT III CLIMAX (2:46+): BRANCHING SILVER-WHITE SKY LIGHTNING VEINS on thunderous bass peaks!
-              if (uExitClimax > 0.01) {
-                float boltCycle = floor(uTime * 1.15);
-                float boltTrig = smoothstep(0.58, 0.95, hash(vec2(boltCycle, 7.13))) * pow(uSunBeat, 1.3);
-                if (boltTrig > 0.01) {
-                  float bx = 0.18 + 0.64 * hash(vec2(boltCycle * 11.7, 3.3));
-                  float zig = (fbm(vec2(uv.y * 14.0, boltCycle * 5.2)) - 0.5) * 0.15;
-                  float boltDist = abs(uv.x - (bx + zig));
-                  float bolt = exp(-boltDist * 240.0) * 1.7 + exp(-boltDist * 38.0) * 0.42;
-                  bolt *= smoothstep(0.14, 0.50, h) * smoothstep(1.0, 0.80, h);
-                  float cFlash = exp(-length((uv - vec2(bx, 0.70)) * vec2(uAspect, 1.0)) * 2.0) * emPuff;
-                  col += vec3(0.88, 0.94, 1.0) * (bolt + cFlash * 0.65) * boltTrig * uExitClimax * uFxExitMusic;
+              // 7. ACT II DISTANT SHEET RUMBLE + ACT III FULL-RAGE MULTI-BOLT SKY LIGHTNING & ILLUMINATED CLOUD UNDERBELLIES!
+              float stormLit = clamp(uExitChoir * 0.22 + uExitClimax * 1.0, 0.0, 1.0);
+              if (stormLit > 0.02) {
+                // 2 Staggered Jagged Branching Lightning Lanes striking left & right storm clouds in sequence with drum/bass peaks!
+                for (int lb = 0; lb < 2; lb++) {
+                  float flb = float(lb);
+                  float bRate = lb == 0 ? 1.45 : 1.92;
+                  float boltCycle = floor(uTime * bRate + flb * 3.7);
+                  float boltFrac = fract(uTime * bRate + flb * 3.7);
+                  float boltDecay = exp(-boltFrac * 5.8);
+                  float gate = smoothstep(0.38 - uExitClimax * 0.24, 0.76, hash(vec2(boltCycle, 7.13 + flb * 13.1)));
+                  float boltTrig = gate * boltDecay * (0.45 + pow(uSunBeat, 1.15) * 0.85) * (lb == 0 ? uExitClimax : stormLit);
+                  if (boltTrig > 0.015) {
+                    float bx = lb == 0
+                      ? (0.12 + 0.30 * hash(vec2(boltCycle * 11.7, 3.3)))
+                      : (0.58 + 0.30 * hash(vec2(boltCycle * 17.3, 9.1)));
+                    float zig = (fbm(vec2(uv.y * 16.0 + flb * 5.0, boltCycle * 4.7)) - 0.5) * 0.16
+                              + sin(uv.y * 42.0 + boltCycle * 9.0) * 0.014;
+                    float boltDist = abs(uv.x - (bx + zig));
+                    float bolt = exp(-boltDist * 260.0) * 1.95 + exp(-boltDist * 42.0) * 0.48;
+                    // Secondary jagged branch forking downward at mid-sky!
+                    float forkY = smoothstep(0.68, 0.42, uv.y);
+                    float forkDist = abs(uv.x - (bx + zig + (lb == 0 ? 0.075 : -0.075) * forkY));
+                    float forkBolt = exp(-forkDist * 290.0) * 1.15 * smoothstep(0.72, 0.58, uv.y) * smoothstep(0.24, 0.46, uv.y);
+                    float vMask = smoothstep(0.06, 0.34, h) * smoothstep(1.0, 0.84, h);
+                    // Sheet-lightning cloud-core explosion lighting the dark anvil clouds from INSIDE!
+                    float cFlash = exp(-length((uv - vec2(bx, 0.74)) * vec2(uAspect * 0.85, 1.0)) * 2.2) * (0.45 + emPuff * 1.15);
+                    vec3 lCol = mix(vec3(0.72, 0.88, 1.0), vec3(0.96, 0.98, 1.0), smoothstep(0.2, 0.9, bolt + forkBolt));
+                    col += lCol * ((bolt + forkBolt) * vMask * (lb == 0 ? 1.0 : uExitClimax) + cFlash * 0.85) * boltTrig * uFxExitMusic;
+                  }
                 }
               }
 
-              // Subtle dramatic 35mm cinema outer edge vignette
-              float cVig = smoothstep(0.48, 1.08, length((uv - vec2(0.5, 0.5)) * vec2(1.12, 1.04)));
-              col *= (1.0 - cVig * uFxExitMusic * 0.28);
+              // Deep dramatic 35mm storm cinema vignette framing the tempest!
+              float cVig = smoothstep(0.44, 1.08, length((uv - vec2(0.5, 0.5)) * vec2(1.10, 1.04)));
+              col *= (1.0 - cVig * uFxExitMusic * (0.34 + uExitClimax * 0.14));
             }
 
             // 3. TRUE CIRCULAR MULTI-LAYER TWINKLING STARFIELD (ZERO blocky square rectangles!)

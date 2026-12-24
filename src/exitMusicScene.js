@@ -50,12 +50,12 @@ const EXIT_LYRICS_TIMELINE = [
   { start: 216.8, end: 270.0, text: 'WE HOPE THAT YOU CHOKE' },
 ]
 
-// Rich nocturnal Radiohead palette (OK Computer glacier-cyan, twilight magenta-rose, warm amber, arterial crimson)
+// Strictly dark anthemic cinema storm palette (glacier ice-silver, midnight steel-blue, pale moonlight, dark arterial crimson — ZERO rainbow!)
 const LIGHT_PALETTE = [
-  [112, 212, 248], // OK Computer glacier ice-cyan
-  [234, 86, 148],  // Live stage twilight magenta-rose
-  [242, 162, 86],  // Donwood warm dusk amber-gold
-  [240, 66, 84],   // Arterial climax crimson
+  [124, 198, 236], // OK Computer glacial ice-blue
+  [182, 212, 238], // Cold moonlit silver-steel
+  [146, 174, 218], // Bruised storm-indigo
+  [214, 72, 92],   // Deep storm arterial crimson
 ]
 
 function lerp(a, b, t) {
@@ -116,13 +116,23 @@ export class ExitMusicScene {
       drift: -0.025 + (i % 3) * 0.012,
     }))
 
-    // 10 radial celestial light-filaments blooming outward as Thom transforms into pure light at Act III!
-    this.lightRays = Array.from({ length: 10 }, (_, i) => ({
-      angle: -Math.PI * 0.94 + (i / 9) * Math.PI * 0.88 + ((i % 2 === 0 ? 1 : -1) * 0.04),
-      lenScale: 0.88 + (i % 3) * 0.28,
-      width: 14 + (i % 4) * 9,
-      phase: i * 0.92,
-      isMagenta: i % 2 === 1,
+    // 72 Wind-whipped slanted storm rain streaks scaling up from quiet winter chill -> full-rage Act III tempest!
+    this.stormRain = Array.from({ length: 72 }, (_, i) => ({
+      x: ((i * 53.3 + 7) % 100) / 100,
+      phase: (i * 0.173) % 1,
+      speed: 0.78 + (i % 7) * 0.16,
+      len: 22 + (i % 5) * 14,
+      alpha: 0.24 + (i % 4) * 0.12,
+      width: 0.75 + (i % 3) * 0.40,
+    }))
+
+    // 8 crisp storm lightning arcs radiating outward from Thom's pure-light silhouette into the storm clouds at Act III!
+    this.lightRays = Array.from({ length: 8 }, (_, i) => ({
+      angle: -Math.PI * 0.92 + (i / 7) * Math.PI * 0.84 + ((i % 2 === 0 ? 1 : -1) * 0.05),
+      lenScale: 0.85 + (i % 3) * 0.30,
+      width: 6 + (i % 3) * 4,
+      phase: i * 1.13,
+      seed: i * 7.31 + 2.1,
     }))
 
     this.width = 0
@@ -155,9 +165,9 @@ export class ExitMusicScene {
     if (climax > 0.35) {
       const p = 0.5 + 0.5 * Math.sin(t * 1.15)
       return [
-        Math.round(lerp(182, 255, p)),
-        Math.round(lerp(226, 206, p)),
-        Math.round(lerp(255, 232, p)),
+        Math.round(lerp(178, 224, p)),
+        Math.round(lerp(218, 238, p)),
+        Math.round(lerp(252, 255, p)),
       ]
     }
     const cycle = (t * 0.045) % LIGHT_PALETTE.length
@@ -297,35 +307,24 @@ export class ExitMusicScene {
     ctx.globalAlpha = this.opacity
 
     // =========================================================================
-    // 0. STANLEY DONWOOD PAINTERLY COSMIC NIGHT-SKY WASH (Strictly SKY ONLY!)
-    //    Weaves Radiohead's Kid A / In Rainbows / OKC painterly texture softly
-    //    into the upper night sky without touching the sea below h * 0.72!
+    // 0. SUBTLE DARK NOCTURNAL DONWOOD STORM TEXTURE (Strictly dark indigo-slate, ZERO rainbow!)
+    //    Keeps the night sky dark, brooding, and cinematic while adding subtle painter's brushwork!
     // =========================================================================
     if (this.donwoodSkyImg.complete && this.donwoodSkyImg.naturalWidth) {
       const donIntro = Math.max(0, Math.min(1, (tSong - 2.0) / 10.0))
-      const donOp = (0.14 * donIntro + 0.14 * choir + 0.24 * climax) * (0.28 + 0.72 * outroCalm)
+      const donOp = (0.08 * donIntro + 0.06 * choir + 0.08 * climax) * (0.28 + 0.72 * outroCalm)
       if (donOp > 0.01) {
         ctx.save()
-        // Hard-safe clip strictly above the Aegean Sea horizon so the sea sequence stays 100% untouched!
         ctx.beginPath()
-        ctx.rect(0, 0, w, h * 0.73)
+        ctx.rect(0, 0, w, h * 0.72)
         ctx.clip()
-
-        const skyW = w * 1.12
-        const skyH = h * 0.76
+        const skyW = w * 1.10
+        const skyH = h * 0.74
         const driftX = Math.sin(this.elapsed * 0.11) * w * 0.03
         const driftY = Math.cos(this.elapsed * 0.09) * h * 0.015
         ctx.globalCompositeOperation = 'screen'
-        ctx.globalAlpha = this.opacity * donOp * (0.85 + cardiac * 0.22 + stormFlash * 0.35)
-        ctx.drawImage(this.donwoodSkyImg, (w - skyW) * 0.5 + driftX, -h * 0.03 + driftY, skyW, skyH)
-
-        // Secondary subtle counter-drifting Donwood wash swelling during Act II/III pure-light fusion!
-        if (choir > 0.05 || climax > 0.05) {
-          ctx.globalAlpha = this.opacity * (choir * 0.10 + climax * 0.22) * (0.8 + cardiac * 0.3)
-          ctx.translate(w, 0)
-          ctx.scale(-1, 1)
-          ctx.drawImage(this.donwoodSkyImg, (w - skyW) * 0.5 - driftX * 1.3, -h * 0.02 - driftY, skyW, skyH)
-        }
+        ctx.globalAlpha = this.opacity * donOp * (0.85 + cardiac * 0.22 + stormFlash * 0.45)
+        ctx.drawImage(this.donwoodSkyImg, (w - skyW) * 0.5 + driftX, -h * 0.02 + driftY, skyW, skyH)
         ctx.restore()
       }
     }
@@ -657,49 +656,118 @@ export class ExitMusicScene {
       }
       ctx.restore()
 
-      // 3B. RADIANT PURE-LIGHT SKY-MESHING BEAMS (bloom out of Thom into the night sky as pureLightMix -> 1.0!)
-      if (pureLightMix > 0.14) {
-        const beamPower = Math.max(0, (pureLightMix - 0.14) / 0.86)
+      // 3B. FULL-RAGE STORM LIGHTNING ARCS & ELECTRIC FILAMENTS RADIATING FROM THOM INTO THE DARK STORM CLOUDS!
+      //     Replaces milky pastel rays with sharp jagged electric storm tendrils + forked sky strikes synced to drums!
+      if (climax > 0.04 || choir > 0.35) {
+        const stormIntensity = Math.min(1, Math.max(0, climax + Math.max(0, choir - 0.35) * 0.35))
         ctx.save()
         ctx.globalCompositeOperation = 'lighter'
-        ctx.translate(cx, cy - drawH * 0.14) // Radiating from Thom's singing face, throat & guitar heart!
+
+        // (1) Dramatic forked storm lightning bolts cracking down from the dark upper clouds into the horizon on beats!
+        if (climax > 0.08) {
+          for (let b = 0; b < 3; b++) {
+            const rate = b === 0 ? 1.35 : b === 1 ? 1.82 : 2.25
+            const cyc = Math.floor(this.elapsed * rate + b * 4.1)
+            const frac = (this.elapsed * rate + b * 4.1) % 1
+            const decay = Math.exp(-frac * 6.4)
+            const hSeed = Math.abs(Math.sin(cyc * 127.1 + b * 31.7) * 43758.5453) % 1
+            const trig = hSeed > 0.36 ? decay * climax * (0.55 + cardiac * 0.55) : 0
+            if (trig < 0.04) continue
+
+            const laneX = b === 0 ? w * (0.14 + (hSeed * 0.18)) : b === 1 ? w * (0.68 + (hSeed * 0.18)) : w * (0.36 + (hSeed * 0.28))
+            const segs = 12
+            const endY = h * (0.58 + (hSeed * 0.16))
+            let px = laneX
+            let py = h * 0.02
+
+            ctx.save()
+            ctx.lineCap = 'round'
+            ctx.lineJoin = 'round'
+            ctx.shadowColor = 'rgba(148, 212, 255, 0.95)'
+            ctx.shadowBlur = 16
+            ctx.strokeStyle = `rgba(232, 246, 255, ${(trig * 0.92).toFixed(3)})`
+            ctx.lineWidth = 1.6 + trig * 1.4
+            ctx.beginPath()
+            ctx.moveTo(px, py)
+            let forkX = px
+            let forkY = py
+            for (let s = 1; s <= segs; s++) {
+              const p = s / segs
+              const j = (Math.sin(cyc * 19.3 + s * 7.1 + b * 5.0) * 0.55 + Math.cos(cyc * 7.7 + s * 13.4) * 0.45) * w * 0.036
+              px = laneX + j * Math.sin(p * Math.PI) + (b === 0 ? -1 : 1) * p * w * 0.04
+              py = h * 0.02 + p * (endY - h * 0.02)
+              ctx.lineTo(px, py)
+              if (s === 5) { forkX = px; forkY = py }
+            }
+            ctx.stroke()
+
+            // Sharp forked tributary lightning branch!
+            ctx.lineWidth = 0.95 + trig * 0.65
+            ctx.strokeStyle = `rgba(186, 226, 255, ${(trig * 0.68).toFixed(3)})`
+            ctx.beginPath()
+            ctx.moveTo(forkX, forkY)
+            for (let fs = 1; fs <= 5; fs++) {
+              const fp = fs / 5
+              const fj = Math.sin(cyc * 11.1 + fs * 9.3 + b) * w * 0.018
+              ctx.lineTo(forkX + (b === 1 ? -1 : 1) * fp * w * 0.09 + fj, forkY + fp * h * 0.22)
+            }
+            ctx.stroke()
+            ctx.restore()
+          }
+        }
+
+        // (2) Sleek silver-ice electric arcs & subtle directional light shafts firing out from pure-light Thom into the storm!
+        ctx.translate(cx, cy - drawH * 0.10)
         for (let i = 0; i < this.lightRays.length; i++) {
           const ray = this.lightRays[i]
-          const ang = ray.angle + Math.sin(this.elapsed * 0.42 + ray.phase) * 0.055
-          const pulse = 0.55 + 0.45 * Math.sin(beatCount * Math.PI * 0.5 + ray.phase)
-          const rLen = Math.max(w, h) * (0.34 + beamPower * 0.48) * ray.lenScale * (0.85 + cardiac * 0.25)
-          const rW = ray.width * (0.65 + beamPower * 1.15 + cardiac * 0.45)
+          const ang = ray.angle + Math.sin(this.elapsed * 0.48 + ray.phase) * 0.06
+          const pulse = 0.45 + 0.55 * Math.sin(beatCount * Math.PI * 0.5 + ray.phase)
+          const rLen = Math.max(w, h) * (0.24 + stormIntensity * 0.32) * ray.lenScale * (0.85 + cardiac * 0.25)
 
+          // Slender dark-framed silver-cyan storm beam (NOT wide milky glare!)
           ctx.save()
           ctx.rotate(ang)
           const rg = ctx.createLinearGradient(0, 0, rLen, 0)
-          const colA = ray.isMagenta ? '242, 118, 182' : '142, 224, 255'
-          const peakA = beamPower * pulse * (0.10 + climax * 0.14 + stormFlash * 0.14)
-          rg.addColorStop(0, `rgba(240, 248, 255, ${(peakA * 0.92).toFixed(3)})`)
-          rg.addColorStop(0.28, `rgba(${colA}, ${(peakA * 0.58).toFixed(3)})`)
-          rg.addColorStop(0.70, `rgba(${rgbStr}, ${(peakA * 0.18).toFixed(3)})`)
+          const peakA = stormIntensity * pulse * (0.08 + climax * 0.12 + stormFlash * 0.14)
+          rg.addColorStop(0, `rgba(220, 242, 255, ${(peakA * 0.95).toFixed(3)})`)
+          rg.addColorStop(0.35, `rgba(128, 198, 242, ${(peakA * 0.42).toFixed(3)})`)
           rg.addColorStop(1, 'rgba(0,0,0,0)')
           ctx.fillStyle = rg
           ctx.beginPath()
-          ctx.moveTo(0, -rW * 0.18)
-          ctx.lineTo(rLen, -rW * 1.15)
-          ctx.lineTo(rLen, rW * 1.15)
-          ctx.lineTo(0, rW * 0.18)
+          ctx.moveTo(0, -ray.width * 0.15)
+          ctx.lineTo(rLen, -ray.width * 0.95)
+          ctx.lineTo(rLen, ray.width * 0.95)
+          ctx.lineTo(0, ray.width * 0.15)
           ctx.closePath()
           ctx.fill()
+
+          // Crackling jagged electric arc tracing down the beam when the drums hit in Act III!
+          if (climax > 0.15 && pulse > 0.62) {
+            const stepT = Math.floor(this.elapsed * 14.0 + ray.seed)
+            ctx.strokeStyle = `rgba(218, 242, 255, ${(climax * (pulse - 0.55) * 1.15).toFixed(3)})`
+            ctx.lineWidth = 1.05
+            ctx.beginPath()
+            ctx.moveTo(drawH * 0.14, 0)
+            for (let k = 1; k <= 7; k++) {
+              const kp = k / 7
+              const jag = Math.sin(stepT * 3.7 + k * 5.9 + ray.seed) * 14 * Math.sin(kp * Math.PI)
+              ctx.lineTo(drawH * 0.14 + kp * rLen * 0.72, jag)
+            }
+            ctx.stroke()
+          }
           ctx.restore()
         }
         ctx.restore()
       }
 
-      // 3C. Wide atmospheric luminescence behind Thom (ethereal halo that meshes into the sky without blowing out white!)
+      // 3C. Compact darkroom ice-silver luminescence hugging Thom (preserves dark storm sky contrast around him!)
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'
-      const auraR = drawH * (0.58 + pureLightMix * 0.56 + cardiac * 0.14)
+      const auraR = drawH * (0.50 + pureLightMix * 0.36 + cardiac * 0.12)
       const aura = ctx.createRadialGradient(cx, cy - drawH * 0.06, drawH * 0.04, cx, cy - drawH * 0.06, auraR)
-      aura.addColorStop(0, `rgba(220, 242, 255, ${(figAlpha * (0.10 + pureLightMix * 0.20 + cardiac * 0.08)).toFixed(3)})`)
-      aura.addColorStop(0.28, `rgba(${rgbStr}, ${(figAlpha * (0.16 + pureLightMix * 0.22 + cardiac * 0.10)).toFixed(3)})`)
-      aura.addColorStop(0.64, `rgba(128, 206, 248, ${(figAlpha * (0.06 + pureLightMix * 0.14)).toFixed(3)})`)
+      aura.addColorStop(0, `rgba(210, 236, 255, ${(figAlpha * (0.08 + pureLightMix * 0.16 + cardiac * 0.08)).toFixed(3)})`)
+      aura.addColorStop(0.32, `rgba(${rgbStr}, ${(figAlpha * (0.12 + pureLightMix * 0.16 + cardiac * 0.08)).toFixed(3)})`)
+      aura.addColorStop(0.68, `rgba(92, 162, 220, ${(figAlpha * (0.04 + pureLightMix * 0.08)).toFixed(3)})`)
       aura.addColorStop(1, 'rgba(0, 0, 0, 0)')
       ctx.fillStyle = aura
       ctx.beginPath()
@@ -729,9 +797,9 @@ export class ExitMusicScene {
       }
       ctx.restore()
 
-      // Prepare tinted luminous contours for dual-chromatic cyan/magenta sequencing!
-      const cyanContour = this._getTintedSprite(this.thomContourImg, [118, 224, 255], this.tintCanvasA, this.tintCtxA)
-      const roseContour = this._getTintedSprite(this.thomContourImg, [248, 102, 168], this.tintCanvasB, this.tintCtxB)
+      // Prepare tinted luminous contours strictly in dark anthemic storm silver-cyan & glacial steel-indigo (ZERO neon pink!)
+      const cyanContour = this._getTintedSprite(this.thomContourImg, [142, 214, 252], this.tintCanvasA, this.tintCtxA)
+      const roseContour = this._getTintedSprite(this.thomContourImg, [176, 198, 236], this.tintCanvasB, this.tintCtxB)
 
       ctx.save()
       ctx.translate(cx, cy)
@@ -843,11 +911,39 @@ export class ExitMusicScene {
       }
     }
 
+    // 4. WIND-WHIPPED SLANTED TORRENTIAL STORM RAIN ACROSS THE NIGHT SKY (Act II sleet -> Act III full-rage gale!)
+    const galeRain = Math.min(1, choir * 0.25 + climax * 1.0) * (0.25 + 0.75 * outroCalm)
+    if (galeRain > 0.03) {
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(0, 0, w, h * 0.78)
+      ctx.clip()
+      ctx.lineCap = 'round'
+      const windDx = -(12 + climax * 22)
+      for (let i = 0; i < this.stormRain.length; i++) {
+        const sr = this.stormRain[i]
+        const p = (this.elapsed * sr.speed * (0.65 + climax * 0.75) + sr.phase) % 1
+        const rx = ((sr.x - p * (0.14 + climax * 0.16) + 2) % 1) * w
+        const ry = -sr.len + p * (h * 0.84 + sr.len)
+        const rAlpha = this.opacity * galeRain * sr.alpha * (0.75 + stormFlash * 0.85 + cardiac * 0.25)
+        const rg = ctx.createLinearGradient(rx, ry, rx + windDx, ry + sr.len)
+        rg.addColorStop(0, 'rgba(180, 218, 252, 0)')
+        rg.addColorStop(1, `rgba(218, 238, 255, ${Math.min(0.82, rAlpha).toFixed(3)})`)
+        ctx.strokeStyle = rg
+        ctx.lineWidth = sr.width
+        ctx.beginPath()
+        ctx.moveTo(rx, ry)
+        ctx.lineTo(rx + windDx, ry + sr.len)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+
     // Subtle Act III 35mm silver storm-sheet ambient flash across the panoramic glass
     if (stormFlash > 0.04) {
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'
-      ctx.fillStyle = `rgba(210, 236, 255, ${(stormFlash * 0.15).toFixed(3)})`
+      ctx.fillStyle = `rgba(196, 226, 255, ${(stormFlash * 0.14).toFixed(3)})`
       ctx.fillRect(0, 0, w, h)
       ctx.restore()
     }
