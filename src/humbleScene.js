@@ -454,7 +454,11 @@ function makeKendrickPartMaterial(tex, isFlame = false) {
 }
 
 // ============================================================================
-// ACT 2 — THREE.JS CATHEDRAL HALL & VOLUMETRIC DIAGONAL GOD-RAY LIGHT SEQUENCE
+// ACT 2 — GRAND BEAT-LOCKED BRUTALIST CATHEDRAL & MULTI-SHAFT LIGHT SEQUENCE
+//   Incorporates architectural details directly from the provided HUMBLE. photo:
+//   vaulted ceiling ribs, recessed brutalist double doors & bronze mullions,
+//   6 sequential upper clerestory window slits chasing on beats 1-4, twin
+//   volumetric diagonal god-rays, and polished dark-slate floor reflections!
 // ============================================================================
 function makeCathedralHallMaterial() {
   return new THREE.ShaderMaterial({
@@ -464,9 +468,12 @@ function makeCathedralHallMaterial() {
       uAspect: { value: 1.8 },
       uSunBeat: { value: 0.0 },
       uBeamTargetU: { value: 0.24 },
-      uBeamWidth: { value: 0.11 },
+      uBeamWidth: { value: 0.13 },
       uBeamPower: { value: 0.0 },
-      uClerestory: { value: 0.0 },
+      uCrossPower: { value: 0.0 },    // Secondary cathedral cross-beam firing strictly on snare / Bar 2!
+      uArchReveal: { value: 0.0 },    // Beat-driven reveal of brutalist double doors, pilasters & ceiling vaults!
+      uClerestoryStep: { value: 0.0 }, // 0..5 active clerestory window slit chasing on beats 1-4!
+      uClerestoryAll: { value: 0.0 },  // All 6 clerestory slits flaring together on turnaround drop!
     },
     vertexShader: COMMON_VERT,
     fragmentShader: `
@@ -478,7 +485,10 @@ function makeCathedralHallMaterial() {
       uniform float uBeamTargetU;
       uniform float uBeamWidth;
       uniform float uBeamPower;
-      uniform float uClerestory;
+      uniform float uCrossPower;
+      uniform float uArchReveal;
+      uniform float uClerestoryStep;
+      uniform float uClerestoryAll;
 
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
       float noise(vec2 p) {
@@ -493,78 +503,122 @@ function makeCathedralHallMaterial() {
         return v;
       }
 
+      float diagShaft(vec2 uv, float asp, vec2 startP, vec2 endP, float width, float softBoost) {
+        vec2 dir = normalize((endP - startP) * vec2(asp, 1.0));
+        vec2 perpDir = vec2(-dir.y, dir.x);
+        vec2 rel = (uv - startP) * vec2(asp, 1.0);
+        float beamLen = length((endP - startP) * vec2(asp, 1.0));
+        float tAlong = clamp(dot(rel, dir) / max(0.001, beamLen), 0.0, 1.32);
+        float perp = abs(dot(rel, perpDir));
+        float cone = mix(width * 0.62, width * 1.62, tAlong);
+        float core = exp(-pow(perp / max(0.014, cone), 2.0));
+        float halo = exp(-pow(perp / max(0.032, cone * 2.35), 2.0)) * softBoost;
+        float mask = smoothstep(-0.04, 0.08, tAlong) * (1.0 - smoothstep(0.98, 1.28, tAlong));
+        return (core + halo) * mask;
+      }
+
       void main() {
         if (uOpacity < 0.004) discard;
         vec2 uv = vUv;
 
-        vec3 ceilDark = vec3(0.012, 0.018, 0.022);
-        vec3 wallMid  = vec3(0.036, 0.056, 0.064);
-        vec3 floorCol = vec3(0.020, 0.030, 0.034);
+        // 1. CAVERN-DARK BRUTALIST CATHEDRAL INTERIOR (exact dark charcoal-slate & teal palette from photo!)
+        vec3 ceilDark = vec3(0.010, 0.015, 0.019);
+        vec3 wallMid  = vec3(0.034, 0.054, 0.062);
+        vec3 floorCol = vec3(0.016, 0.025, 0.030);
 
-        float floorY = 0.21;
-        vec3 col = mix(wallMid, ceilDark, smoothstep(floorY, 0.92, uv.y));
+        float floorY = 0.215;
+        vec3 col = mix(wallMid, ceilDark, smoothstep(floorY, 0.90, uv.y));
         if (uv.y < floorY) {
           float fDepth = clamp((floorY - uv.y) / floorY, 0.0, 1.0);
-          col = mix(wallMid * 0.72, floorCol, smoothstep(0.0, 0.85, fDepth));
+          col = mix(wallMid * 0.68, floorCol, smoothstep(0.0, 0.85, fDepth));
         }
 
-        float rightHall = smoothstep(0.48, 0.62, uv.x) * smoothstep(floorY, floorY + 0.04, uv.y) * smoothstep(0.56, 0.44, uv.y);
-        float doorRibs = smoothstep(0.55, 0.95, abs(sin((uv.x - 0.55) * 42.0)));
-        col += vec3(0.042, 0.048, 0.046) * rightHall * (1.0 - doorRibs * 0.65) * (0.45 + uBeamPower * 0.55);
+        // 2. MONUMENTAL CATHEDRAL ARCHITECTURE FROM THE PROVIDED PHOTO:
+        //    (a) Recessed brutalist double-doors, tall stone pilasters & bronze transoms on lower-right wall
+        float wallBand = smoothstep(floorY, floorY + 0.025, uv.y) * smoothstep(0.56, 0.45, uv.y);
+        float rightDoors = smoothstep(0.50, 0.60, uv.x) * smoothstep(0.98, 0.92, uv.x) * wallBand;
+        float pilaster = exp(-pow(abs(fract((uv.x - 0.54) * 7.5) - 0.5) / 0.14, 2.0));
+        float transom = exp(-abs(uv.y - 0.44) * 75.0) * smoothstep(0.52, 0.58, uv.x);
+        float doorRecess = smoothstep(0.30, 0.85, sin((uv.x - 0.54) * 47.0));
+        float archLight = 0.35 + uArchReveal * 0.85 + uBeamPower * 0.40;
+        col += vec3(0.075, 0.088, 0.084) * rightDoors * (pilaster * 0.95 + (1.0 - doorRecess * 0.55) * 0.35) * archLight;
+        col += vec3(0.14, 0.16, 0.15) * transom * archLight;
 
-        float clZone = smoothstep(0.68, 0.78, uv.x) * smoothstep(0.58, 0.72, uv.y) * smoothstep(0.95, 0.84, uv.y);
-        float clSlit = exp(-pow(fract(uv.x * 18.0) - 0.5, 2.0) * 38.0);
-        col += vec3(0.24, 0.30, 0.32) * clZone * clSlit * (0.08 + uClerestory * 0.32);
+        //    (b) Monumental vertical concrete nave columns on far-left & mid-left revealed softly on beat
+        float leftCol = exp(-pow((uv.x - 0.12) / 0.035, 2.0)) + exp(-pow((uv.x - 0.32) / 0.028, 2.0)) * 0.65;
+        col += vec3(0.048, 0.068, 0.074) * leftCol * smoothstep(floorY, floorY + 0.08, uv.y) * (0.25 + uArchReveal * 0.75);
 
-        vec2 beamStart = vec2(1.06, 0.86);
-        vec2 beamEnd   = vec2(uBeamTargetU - 0.015, floorY * 0.48);
+        //    (c) Vaulted high ceiling ribs arcing subtly across upper nave darkness
+        float vault = pow(0.5 + 0.5 * sin(uv.x * uAspect * 6.5 - uv.y * 4.0), 4.0) * smoothstep(0.60, 0.94, uv.y);
+        col += vec3(0.055, 0.075, 0.082) * vault * (0.20 + uArchReveal * 0.65 + uCrossPower * 0.45);
+
+        // 3. SIX SEQUENTIAL UPPER CLERESTORY CATHEDRAL WINDOW SLITS CHASING STRICTLY ON BEATS 1-4!
+        float clFingers = 0.0;
+        for (int cs = 0; cs < 6; cs++) {
+          float fcs = float(cs);
+          float sx = 0.60 + fcs * 0.068;
+          // Active beat-chase highlight on this slit (plus all-on flare on Bar 3 turnaround!)
+          float distStep = abs(fcs - uClerestoryStep);
+          float slitHit = exp(-distStep * distStep * 1.65) + uClerestoryAll * 0.95;
+          float slitWin = exp(-pow((uv.x - sx) / 0.011, 2.0))
+                        * smoothstep(0.60, 0.66, uv.y) * smoothstep(0.95, 0.88, uv.y);
+          col += vec3(0.76, 0.84, 0.84) * slitWin * (0.14 + slitHit * 0.88) * uBeamPower;
+          // Slender crisp diagonal god-ray finger slicing down from each lit clerestory window!
+          if (slitHit > 0.12) {
+            float finger = diagShaft(uv, uAspect, vec2(sx, 0.88), vec2(sx - 0.44, floorY * 0.42), 0.026, 0.22);
+            clFingers += finger * slitHit * 0.28;
+          }
+        }
+
+        // 4. BILLOWING 35MM VOLUMETRIC INCENSE SMOKE CLOUDS DRIFTING THROUGH THE CATHEDRAL AIR
+        vec2 smokeUv1 = vec2(uv.x * 2.5 - uTime * 0.038, uv.y * 2.7 - uTime * 0.048);
+        float s1 = fbm(smokeUv1);
+        float s2 = fbm(smokeUv1 * 1.90 + vec2(s1 * 1.35 + uTime * 0.022, -s1 * 1.15));
+        float incense = 0.52 + 0.74 * smoothstep(0.22, 0.82, s2);
+
+        // 5. PRIMARY MONUMENTAL DIAGONAL GOD-RAY TRACKING POPE KENDRICK ON THE 75 BPM BEAT!
+        vec2 beamStart = vec2(1.06, 0.88);
+        vec2 beamEnd   = vec2(uBeamTargetU - 0.012, floorY * 0.46);
+        float mainShaft = diagShaft(uv, uAspect, beamStart, beamEnd, uBeamWidth, 0.40);
+        // Subtle fine Tyndall dust-ray striations aligned along the shaft
         vec2 bDir = normalize((beamEnd - beamStart) * vec2(uAspect, 1.0));
         vec2 bPerp = vec2(-bDir.y, bDir.x);
-        vec2 rel = (uv - beamStart) * vec2(uAspect, 1.0);
-        float along = dot(rel, bDir);
-        float perp = abs(dot(rel, bPerp));
-        float beamLen = length((beamEnd - beamStart) * vec2(uAspect, 1.0));
-        float tAlong = clamp(along / max(0.001, beamLen), 0.0, 1.28);
+        float rayRibs = 0.86 + 0.14 * sin(dot((uv - beamStart) * vec2(uAspect, 1.0), bPerp) * 34.0 + s1 * 3.5);
+        float mainVal = mainShaft * rayRibs * incense * uBeamPower;
 
-        float coneW = mix(uBeamWidth * 0.72, uBeamWidth * 1.56, tAlong);
-        float coreBeam = exp(-pow(perp / max(0.015, coneW), 2.0));
-        float softHalo = exp(-pow(perp / max(0.03, coneW * 2.25), 2.0)) * 0.36;
-        float alongMask = smoothstep(-0.04, 0.08, tAlong) * (1.0 - smoothstep(0.98, 1.24, tAlong));
+        // 6. SECONDARY COUNTER-DIAGONAL CATHEDRAL CROSS-BEAM FIRING STRICTLY ON SNARE & BAR 2!
+        vec2 crossStart = vec2(0.08, 0.98);
+        vec2 crossEnd   = vec2(clamp(uBeamTargetU + 0.26, 0.30, 0.90), floorY * 0.48);
+        float crossShaft = diagShaft(uv, uAspect, crossStart, crossEnd, uBeamWidth * 0.82, 0.32);
+        float crossVal = crossShaft * incense * uCrossPower;
 
-        vec2 smokeUv1 = vec2(uv.x * 2.6 - uTime * 0.042, uv.y * 2.8 - uTime * 0.055);
-        float s1 = fbm(smokeUv1);
-        float s2 = fbm(smokeUv1 * 1.85 + vec2(s1 * 1.35 + uTime * 0.025, -s1 * 1.1));
-        float incense = 0.54 + 0.68 * smoothstep(0.24, 0.82, s2);
+        // Authentic 35mm Kodak stock palette: misty sage-silver edges -> luminous ivory-gold core!
+        vec3 rayCol = mix(vec3(0.46, 0.59, 0.62), vec3(0.92, 0.92, 0.86), smoothstep(0.18, 0.85, mainShaft));
+        vec3 crossCol = vec3(0.58, 0.68, 0.72);
+        col += rayCol * mainVal * (0.54 + uSunBeat * 0.22);
+        col += crossCol * (crossVal * 0.42 + clFingers * incense * 0.55);
 
-        float rayRibs = 0.86 + 0.14 * sin(dot(rel, bPerp) * 34.0 + s1 * 3.5);
-        float beamVal = (coreBeam * rayRibs + softHalo) * alongMask * incense * uBeamPower;
-
-        // Secondary clerestory accent shafts slicing diagonally through the upper dark cathedral on snare beats!
-        vec2 secStart = vec2(0.84, 0.96);
-        vec2 secEnd   = vec2(clamp(uBeamTargetU + 0.34, 0.25, 0.96), floorY * 0.52);
-        vec2 sDir = normalize((secEnd - secStart) * vec2(uAspect, 1.0));
-        vec2 sPerp = vec2(-sDir.y, sDir.x);
-        vec2 sRel = (uv - secStart) * vec2(uAspect, 1.0);
-        float sAlong = clamp(dot(sRel, sDir) / max(0.001, length((secEnd - secStart) * vec2(uAspect, 1.0))), 0.0, 1.2);
-        float secBeam = exp(-pow(abs(dot(sRel, sPerp)) / max(0.02, uBeamWidth * 0.85), 2.0))
-                      * smoothstep(0.0, 0.14, sAlong) * (1.0 - smoothstep(0.92, 1.2, sAlong));
-
-        vec3 rayCol = mix(vec3(0.46, 0.58, 0.60), vec3(0.86, 0.88, 0.84), smoothstep(0.15, 0.85, coreBeam));
-        col += rayCol * beamVal * (0.50 + uSunBeat * 0.16);
-        col += vec3(0.50, 0.60, 0.64) * secBeam * incense * uClerestory * uBeamPower * 0.26;
-
+        // 7. POLISHED DARK-SLATE CATHEDRAL FLOOR SPECULAR POOL & DRAMATIC CAST SHADOW!
         if (uv.y < floorY) {
-          float fD = length(vec2((uv.x - uBeamTargetU) * uAspect * 0.85, (uv.y - floorY * 0.45) * 3.6));
-          float floorPool = exp(-fD * fD * 4.5) * uBeamPower;
-          float cloakShadow = smoothstep(uBeamTargetU - 0.02, uBeamTargetU - 0.14, uv.x)
-                            * exp(-pow((uv.y - floorY * 0.42) / 0.06, 2.0));
-          col += vec3(0.56, 0.60, 0.56) * floorPool * (0.34 + uSunBeat * 0.10) * (1.0 - cloakShadow * 0.72);
+          float fD = length(vec2((uv.x - uBeamTargetU) * uAspect * 0.82, (uv.y - floorY * 0.46) * 3.5));
+          float floorPool = exp(-fD * fD * 4.2) * uBeamPower;
+          // Secondary sheen pool where the cross-beam strikes the stone floor
+          float fD2 = length(vec2((uv.x - clamp(uBeamTargetU + 0.26, 0.30, 0.90)) * uAspect * 0.9, (uv.y - floorY * 0.48) * 3.8));
+          float floorPool2 = exp(-fD2 * fD2 * 5.0) * uCrossPower;
+          // Long dramatic soft shadow cast leftward from Pope Kendrick's cloak
+          float cloakShadow = smoothstep(uBeamTargetU - 0.01, uBeamTargetU - 0.16, uv.x)
+                            * exp(-pow((uv.y - floorY * 0.42) / 0.065, 2.0));
+          // Subtle polished stone tile micro-glint
+          float stoneTex = 0.88 + 0.12 * noise(vec2(uv.x * 48.0, uv.y * 90.0));
+          col += vec3(0.62, 0.65, 0.60) * floorPool * stoneTex * (0.40 + uSunBeat * 0.16) * (1.0 - cloakShadow * 0.74);
+          col += vec3(0.42, 0.52, 0.56) * floorPool2 * stoneTex * 0.32;
         }
 
-        float grain = (hash(floor(uv * vec2(360.0, 240.0)) + floor(uTime * 20.0) * 19.3) - 0.5) * 0.055;
-        col += vec3(grain * (0.65 + beamVal * 0.9));
-        float vig = smoothstep(0.38, 1.12, length((uv - vec2(0.5, 0.46)) * vec2(1.12, 1.05)));
-        col *= (1.0 - vig * 0.58);
+        // 8. 35MM SILVER-HALIDE FILM GRAIN + CATHEDRAL VIGNETTE
+        float grain = (hash(floor(uv * vec2(360.0, 240.0)) + floor(uTime * 20.0) * 19.3) - 0.5) * 0.052;
+        col += vec3(grain * (0.65 + mainVal * 0.95));
+        float vig = smoothstep(0.40, 1.14, length((uv - vec2(0.5, 0.46)) * vec2(1.10, 1.04)));
+        col *= (1.0 - vig * 0.56);
 
         gl_FragColor = vec4(col, uOpacity);
       }
@@ -956,9 +1010,17 @@ export class HumbleScene {
 
     this.popeMat = makePopeKendrickMaterial(this.tex.pope)
     this.allWindowMats.push(this.popeMat)
-    this.popeMesh = new THREE.Mesh(new THREE.PlaneGeometry(320 / 441, 1), this.popeMat)
+    const popeGeo = new THREE.PlaneGeometry(320 / 441, 1)
+    this.popeMesh = new THREE.Mesh(popeGeo, this.popeMat)
     this.popeMesh.position.set(0, 0, -3.18)
     this.act2Group.add(this.popeMesh)
+
+    // Polished cathedral dark-slate floor reflection gliding live beneath Pope Kendrick's golden hem!
+    this.popeRefMat = makePopeKendrickMaterial(this.tex.pope)
+    this.allWindowMats.push(this.popeRefMat)
+    this.popeRefMesh = new THREE.Mesh(popeGeo, this.popeRefMat)
+    this.popeRefMesh.position.set(0, 0, -3.22)
+    this.act2Group.add(this.popeRefMesh)
 
     this.titleMat = makeTitleMaterial(this.tex.title)
     this.allWindowMats.push(this.titleMat)
@@ -1088,10 +1150,13 @@ export class HumbleScene {
     this.hallMat.uniforms.uAspect.value = aspect
 
     const popeH = isPortrait ? Math.min(winH * 0.34, winW * 0.56) : winH * 0.43
+    this.popeH = popeH
     this.popeBaseX = -winHalfW * (isPortrait ? 0.42 : 0.50)
-    this.popeBaseY = sillY + popeH * 0.51
+    this.popeBaseY = sillY + popeH * 0.56
     this.popeMesh.scale.set(popeH, popeH, 1)
     this.popeMesh.position.set(this.popeBaseX, this.popeBaseY, -3.18)
+    this.popeRefMesh.scale.set(popeH, -popeH * 0.34, 1)
+    this.popeRefMesh.position.set(this.popeBaseX, this.popeBaseY - popeH * 0.65, -3.22)
 
     const titleH = isPortrait ? winW * 0.165 : Math.min(winH * 0.145, winW * 0.095)
     this.titleMesh.scale.set(titleH, titleH, 1)
@@ -1142,9 +1207,10 @@ export class HumbleScene {
     this.root.visible = this.active
     if (!this.active) return
 
+    // Lock strictly to real YouTube audio time when playing (zero local timer drift while YouTube buffers!)
     const tStory = this.debugTimeOverride !== null
       ? Math.max(0, this.debugTimeOverride + this.seqElapsed)
-      : Math.max(songSec || 0, this.seqElapsed)
+      : (songSec > 0.05 ? songSec : this.seqElapsed)
     const t = this.seqElapsed
 
     const totalBeats = tStory / BEAT_SEC
@@ -1389,51 +1455,73 @@ export class HumbleScene {
       const t2 = Math.max(0, tStory - ACT2_START_SEC)
       const isPortrait = (this.winW / Math.max(0.01, this.winH)) < 0.92
 
-      // STATELY HORIZONTAL CATHEDRAL PROCESSION ON THE 75 BPM BEAT (NOT TOO FAST, NOT TOO SLOW!)
-      //   Pope Kendrick glides smoothly left <-> right across the cathedral stone floor with
-      //   subtle beat-synced ceremonial stride pulses, while the diagonal god-ray tracks him!
-      const paceBeats = t2 / BEAT_SEC
-      // Smooth continuous horizontal glide + gentle beat-accented forward step momentum (~20s full cycle)
-      const smoothPace = paceBeats * 0.26 + Math.sin(paceBeats * Math.PI) * 0.08
-      const travelNorm = Math.sin(smoothPace - 1.15) // starts near left (-0.9) and glides gracefully right -> left!
-      const maxSpanX = this.winHalfW * (isPortrait ? 0.44 : 0.56)
+      // STRICTLY 75 BPM BEAT-LOCKED CATHEDRAL PROCESSION & 4-BAR ARCHITECTURAL LIGHT SEQUENCE!
+      //   ZERO arbitrary time-sine drift — every stride, clerestory slit, cross-beam & flare
+      //   is quantized cleanly to the exact 75 BPM / 150 BPM musical bars!
+      const barIdx = Math.floor(totalBeats / 4) % 4
+      const beatInBar = Math.floor(totalBeats) % 4
+      const barFrac = (totalBeats % 4) / 4
+
+      // 16-beat (4-bar = 12.8s) stately horizontal procession across the cathedral stone floor,
+      // advancing smoothly with crisp gravity-weighted step momentum strictly on beats 1 & 3!
+      const phraseAngle = ((totalBeats % 16) / 16) * Math.PI * 2.0 - 1.15
+      const beatPush = Math.sin(totalBeats * Math.PI) * 0.055
+      const travelNorm = Math.sin(phraseAngle + beatPush)
+      const maxSpanX = this.winHalfW * (isPortrait ? 0.42 : 0.54)
       const popeX = travelNorm * maxSpanX
       const popeU = clamp(0.5 + popeX / Math.max(0.01, this.winHalfW * 2.0), 0.16, 0.84)
-      // Subtle ceremonial stride lift & cloak lean synchronized to each 75 BPM beat!
-      const strideLift = Math.pow(0.5 - 0.5 * Math.cos(paceBeats * Math.PI), 1.6) * 0.011
-      const moveVel = Math.cos(smoothPace - 1.15)
-      const cloakTilt = -moveVel * 0.022
+      const strideLift = hipHopNodPulse(totalBeats * 0.5) * 0.013
+      const moveVel = Math.cos(phraseAngle)
+      const cloakTilt = -moveVel * 0.024
 
-      const lockIn = smoothstep(0.6, 5.4, t2)
+      // Diagonal god-ray locks onto Pope Kendrick cleanly and tracks his exact beat-locked procession!
+      const lockIn = smoothstep(0.4, 3.8, t2)
       const sweepEase = 1.0 - Math.pow(1.0 - lockIn, 3.0)
-      // Once locked in, the diagonal god-ray follows Pope Kendrick smoothly across the cathedral hall with slight dramatic lag!
-      const beamLead = Math.sin(t2 * 0.55) * 0.028
-      const beamU = (0.78 * (1.0 - sweepEase) + popeU * sweepEase) + beamLead * lockIn
+      const beamU = 0.78 * (1.0 - sweepEase) + popeU * sweepEase
 
-      const barIdx = Math.floor(totalBeats / 4) % 4
-      const barFrac = (totalBeats % 4) / 4
-      let dimmer = 0.90
-      if (t2 > 6.5) {
-        if (barIdx === 2) {
-          dimmer = 1.08 + sb * 0.16
-        } else if (barIdx === 3) {
-          const dip = smoothstep(0.06, 0.30, barFrac) * (1.0 - smoothstep(0.64, 0.86, barFrac))
-          dimmer = 0.94 - dip * 0.52 + smoothstep(0.82, 0.98, barFrac) * 0.26
-        } else {
-          dimmer = 0.88 + Math.sin(t2 * 0.78) * 0.08 + sb * 0.12
-        }
+      // 4-BAR 75 BPM GRAND CATHEDRAL LIGHT CHOREOGRAPHY:
+      //   Bar 0: Sequential clerestory window chase (slits 0->5 on every beat!) + primary beam kick pulse
+      //   Bar 1: Monumental wide god-ray breathing dramatically on 75 BPM kicks + floor pool flare
+      //   Bar 2: Twin cross-cathedral shafts + recessed brutalist double-doors & vaulted ceiling reveal on snares!
+      //   Bar 3: Reverent chiaroscuro dip (beats 1-3) -> explosive all-slits + full cathedral turnaround flare on beat 4!
+      let dimmer = 0.90 + kick75 * 0.22
+      let crossPower = snare75 * 0.35
+      let archReveal = 0.25 + kick75 * 0.28
+      let clerestoryStep = (beatInBar * 1.5 + beatFrac * 1.5) % 6.0
+      let clerestoryAll = 0.0
+
+      if (barIdx === 0) {
+        dimmer = 0.88 + kick75 * 0.28
+        crossPower = snare75 * 0.42
+        archReveal = 0.30 + snare75 * 0.35
+        clerestoryStep = (totalBeats % 4) * 1.5
+      } else if (barIdx === 1) {
+        dimmer = 1.00 + kick75 * 0.32
+        crossPower = 0.25 + snare75 * 0.58
+        archReveal = 0.50 + kick75 * 0.42
+        clerestoryStep = 5.0 - (totalBeats % 4) * 1.35
+      } else if (barIdx === 2) {
+        dimmer = 1.06 + kick75 * 0.30
+        crossPower = 0.55 + snare75 * 0.72
+        archReveal = 0.72 + snare75 * 0.45
+        clerestoryAll = 0.45 + snare75 * 0.55
+      } else {
+        const dip = smoothstep(0.05, 0.28, barFrac) * (1.0 - smoothstep(0.68, 0.86, barFrac))
+        const dropFlare = smoothstep(0.80, 0.98, barFrac)
+        dimmer = (0.94 - dip * 0.54) + dropFlare * 0.45 + kick75 * 0.14
+        crossPower = dropFlare * 0.95 + (1.0 - dip) * snare75 * 0.32
+        archReveal = (0.20 * (1.0 - dip)) + dropFlare * 0.95
+        clerestoryAll = dropFlare * 1.10
       }
 
-      const beamStartup = smoothstep(0.2, 2.6, t2)
-      const beamPower = clamp(beamStartup * dimmer, 0.0, 1.32)
-      const beamWidth = (isPortrait ? 0.155 : 0.132) * (0.78 + sweepEase * 0.34 + (barIdx === 2 ? 0.14 : 0) + sb * 0.06)
+      const beamStartup = smoothstep(0.15, 2.2, t2)
+      const beamPower = clamp(beamStartup * dimmer, 0.0, 1.38)
+      const beamWidth = (isPortrait ? 0.158 : 0.136) * (0.78 + sweepEase * 0.34 + (barIdx === 2 ? 0.16 : 0) + kick75 * 0.09)
 
       const beamDistToPope = Math.abs(beamU - popeU)
-      const beamHit = Math.exp(-Math.pow(beamDistToPope / 0.19, 2.0))
-      const popeLit = clamp(0.08 + beamHit * beamPower * 1.04, 0.07, 1.20)
-      const popeRim = clamp(0.16 + beamHit * beamPower * 0.96 + sb * 0.18, 0.14, 1.28)
-
-      const clerestory = clamp(0.18 + snare75 * 0.58 * beamPower, 0, 1)
+      const beamHit = Math.exp(-Math.pow(beamDistToPope / 0.20, 2.0))
+      const popeLit = clamp(0.10 + beamHit * beamPower * 1.02, 0.08, 1.24)
+      const popeRim = clamp(0.18 + beamHit * beamPower * 0.96 + kick75 * 0.26, 0.15, 1.32)
 
       this.beamGlow = clamp(beamHit * beamPower * a2 * this.fade, 0, 1)
 
@@ -1443,9 +1531,13 @@ export class HumbleScene {
       this.hallMat.uniforms.uBeamTargetU.value = beamU
       this.hallMat.uniforms.uBeamWidth.value = beamWidth
       this.hallMat.uniforms.uBeamPower.value = beamPower
-      this.hallMat.uniforms.uClerestory.value = clerestory
+      this.hallMat.uniforms.uCrossPower.value = clamp(beamStartup * crossPower, 0, 1.2)
+      this.hallMat.uniforms.uArchReveal.value = clamp(beamStartup * archReveal, 0, 1.2)
+      this.hallMat.uniforms.uClerestoryStep.value = clerestoryStep
+      this.hallMat.uniforms.uClerestoryAll.value = clamp(beamStartup * clerestoryAll, 0, 1.2)
 
-      // Update Pope Kendrick gliding horizontally on the beat across the cathedral floor!
+      // Update Pope Kendrick & his mirrored cathedral stone floor reflection gliding strictly on the 75 BPM beat!
+      const pH = this.popeH || 0.45
       this.popeMesh.position.set(popeX, this.popeBaseY + strideLift, -3.18)
       this.popeMesh.rotation.z = cloakTilt
       this.popeMat.uniforms.uOpacity.value = act2Alpha
@@ -1453,9 +1545,16 @@ export class HumbleScene {
       this.popeMat.uniforms.uRimLit.value = popeRim
       this.popeMat.uniforms.uSunBeat.value = sb
 
-      // Subtle optical parallax on the stark "H U M B L E" serif title as the god-ray sweeps across it!
-      const titleFade = smoothstep(2.6, 5.8, t2) * (0.48 + beamPower * 0.52)
-      this.titleMesh.position.x = -popeX * 0.09
+      this.popeRefMesh.position.set(popeX, this.popeBaseY - pH * 0.65 - strideLift * 0.5, -3.22)
+      this.popeRefMesh.rotation.z = -cloakTilt * 0.5
+      this.popeRefMat.uniforms.uOpacity.value = act2Alpha * 0.24 * beamHit
+      this.popeRefMat.uniforms.uLit.value = popeLit * 0.85
+      this.popeRefMat.uniforms.uRimLit.value = popeRim * 0.65
+      this.popeRefMat.uniforms.uSunBeat.value = sb
+
+      // Stark editorial "H U M B L E" serif title flaring optically on the beat as the beam tracks past!
+      const titleFade = smoothstep(2.0, 5.0, t2) * (0.50 + beamPower * 0.50)
+      this.titleMesh.position.x = -popeX * 0.08
       this.titleMat.uniforms.uOpacity.value = act2Alpha * titleFade
       this.titleMat.uniforms.uBeamPower.value = beamPower
       this.titleMat.uniforms.uBeamTargetU.value = beamU

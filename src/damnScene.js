@@ -82,7 +82,12 @@ function makePanoramicNoirWorldMaterial() {
       uProg1: { value: 0 }, // 0..1 song progression for LUST.
       uProg2: { value: 0 }, // 0..1 song progression for FEAR.
       uSunBeat: { value: 0 },
+      uSnare: { value: 0 },
       uBeatPhase: { value: 0 },
+      uLightL: { value: 0.4 },     // Strictly beat-synced left beam/searchlight intensity!
+      uLightC: { value: 0.8 },     // Strictly beat-synced center spotlight intensity!
+      uLightR: { value: 0.4 },     // Strictly beat-synced right beam/searchlight intensity!
+      uGunshotPulse: { value: 0 }, // Dramatic arterial bloom at BLOOD.'s ~1:14 climax!
       uImpactFlash: { value: 0 },
       uAspect: { value: 1.8 },
     },
@@ -98,7 +103,12 @@ function makePanoramicNoirWorldMaterial() {
       uniform float uProg1;
       uniform float uProg2;
       uniform float uSunBeat;
+      uniform float uSnare;
       uniform float uBeatPhase;
+      uniform float uLightL;
+      uniform float uLightC;
+      uniform float uLightR;
+      uniform float uGunshotPulse;
       uniform float uImpactFlash;
       uniform float uAspect;
 
@@ -138,114 +148,118 @@ function makePanoramicNoirWorldMaterial() {
         vec3 col = vec3(0.0);
 
         // =====================================================================
-        // CHAPTER I — "BLOOD." (FULL-PANORAMIC ARTERIAL INK-BLEED DARKROOM!)
-        //   Seamless deep vermilion-crimson darkroom field spreading wall-to-wall
-        //   with radial electric woodblock-ink ripples & escalating blood-ink clouds!
+        // CHAPTER I — "BLOOD." (78.5 BPM ORCHESTRAL DARKROOM INK-BLEED NOIR!)
+        //   Slow haunting bowed-string darkroom swell (NO pounding club rings!),
+        //   filmic charred oxblood-to-scarlet gradation, delicate ink lightning
+        //   veins, and dramatic arterial shockwave bloom at the ~1:14 climax!
         // =====================================================================
         if (uW0 > 0.004) {
-          float grow = 0.32 + 0.68 * smoothstep(0.0, 0.85, uProg0); // Expands dramatically as BLOOD. builds!
+          float grow = 0.28 + 0.72 * smoothstep(0.0, 0.88, uProg0);
+          // Slow majestic 4-bar bowed-string swell synchronized strictly to 78.5 BPM!
+          float stringSwell = 0.5 + 0.5 * sin(uBeatPhase * 0.3927); // 16-beat slow cinematic string breath
 
-          // Rich deep scarlet-crimson darkroom core radiating outward into charred oxblood margins
-          vec3 deepObs = vec3(0.035, 0.008, 0.010);
-          vec3 darkRed = vec3(0.32, 0.032, 0.030);
-          vec3 richCrimson = vec3(0.68, 0.095, 0.075);
+          // Richer, deeper filmic darkroom oxblood-crimson palette (museum screenprint noir!)
+          vec3 deepObs = vec3(0.024, 0.005, 0.007);
+          vec3 darkRed = vec3(0.24, 0.022, 0.022);
+          vec3 richCrimson = vec3(0.58, 0.068, 0.055);
 
-          float radField = exp(-rC * (1.25 - grow * 0.48));
-          vec3 c0 = mix(deepObs, darkRed, smoothstep(0.06, 0.72, radField + smoke * 0.35 * grow));
-          c0 = mix(c0, richCrimson, smoothstep(0.38, 0.92, radField * (0.75 + smoke * 0.55) + uSunBeat * 0.14));
+          float radField = exp(-rC * (1.35 - grow * 0.42 - stringSwell * 0.14));
+          vec3 c0 = mix(deepObs, darkRed, smoothstep(0.06, 0.74, radField + smoke * 0.34 * grow));
+          c0 = mix(c0, richCrimson, smoothstep(0.36, 0.92, radField * (0.72 + smoke * 0.52) + stringSwell * 0.12));
 
-          // Expanding arterial shockwave rings pulsing outward across the ENTIRE panoramic width on 78 BPM!
-          float wave1 = exp(-pow((rC - fract(uBeatPhase * 0.5) * 1.35) / (0.045 + uSunBeat * 0.025), 2.0));
-          float wave2 = exp(-pow((rC - fract(uBeatPhase * 0.5 + 0.5) * 1.35) / 0.035, 2.0)) * 0.6;
-          c0 += vec3(0.95, 0.22, 0.14) * (wave1 + wave2) * (0.20 + grow * 0.42) * (0.55 + uSunBeat * 0.65);
+          // Slow brooding 2-bar orchestral crimson breath halo (replaces rapid club rings!)
+          float slowRing = exp(-pow((rC - (0.34 + stringSwell * 0.52)) / (0.14 + grow * 0.06), 2.0));
+          c0 += vec3(0.76, 0.10, 0.08) * slowRing * (0.18 + grow * 0.28) * (0.65 + uSunBeat * 0.35);
 
-          // Graphic ink-woodblock electric veins branching across BOTH left & right panoramic wings!
-          float rayNoise = fbm(vec2(angC * 3.8 + uTime * 0.12, rC * 3.2 - uTime * 0.48));
-          float vein = exp(-abs(rayNoise - 0.50) * (24.0 - grow * 7.0)) * smoothstep(0.18, 0.95, rC) * exp(-rC * 0.65);
-          // White-hot electric crackle along peak ink veins!
-          float crackle = pow(vein, 2.2) * (0.45 + 0.55 * sin(rC * 22.0 - uTime * 9.5 + angC * 5.0));
-          c0 += vec3(0.96, 0.88, 0.82) * crackle * (0.28 + grow * 0.58) * (0.65 + uSunBeat * 0.75);
+          // Dramatic single arterial shockwave & flash at BLOOD.'s iconic ~1:14 gunshot climax!
+          if (uGunshotPulse > 0.01) {
+            float shotRing = exp(-pow((rC - (1.0 - uGunshotPulse) * 1.45) / 0.08, 2.0));
+            c0 += vec3(1.0, 0.24, 0.18) * (shotRing * 0.95 + exp(-rC * 1.8) * 0.55) * uGunshotPulse;
+          }
+
+          // Graphic ink-woodblock electric veins branching across BOTH left & right wings!
+          float rayNoise = fbm(vec2(angC * 3.8 + uBeatPhase * 0.04, rC * 3.2 - uTime * 0.32));
+          float vein = exp(-abs(rayNoise - 0.50) * (25.0 - grow * 7.0)) * smoothstep(0.20, 0.95, rC) * exp(-rC * 0.72);
+          float crackle = pow(vein, 2.2) * (0.42 + 0.58 * sin(rC * 18.0 - uBeatPhase * 3.14159 + angC * 4.0));
+          c0 += vec3(0.94, 0.86, 0.80) * crackle * (0.24 + grow * 0.50) * (0.55 + uSunBeat * 0.55);
+
           // Dark charred woodblock ink ridges framing the outer wings
           float inkRidge = smoothstep(0.54, 0.78, fbm(vec2(uv.x * 5.2, uv.y * 4.2 + n1 * 1.6)));
-          c0 *= (1.0 - inkRidge * 0.36 * smoothstep(0.22, 0.78, rC));
+          c0 *= (1.0 - inkRidge * 0.42 * smoothstep(0.20, 0.78, rC));
 
-          // Rising lower arterial blood-mist pooling softly along the sill
-          float lowMist = smoothstep(0.36, 0.0, uv.y) * (0.45 + 0.55 * smoke);
-          c0 += vec3(0.48, 0.04, 0.04) * lowMist * (0.35 + grow * 0.45);
+          float lowMist = smoothstep(0.34, 0.0, uv.y) * (0.45 + 0.55 * smoke);
+          c0 += vec3(0.42, 0.032, 0.032) * lowMist * (0.30 + grow * 0.42);
 
           col += c0 * uW0;
         }
 
         // =====================================================================
-        // CHAPTER II — "LUST." (FULL-PANORAMIC SIN-CITY SEARCHLIGHT UNDERWORLD!)
-        //   Endless high-contrast monochrome silver-noir atmosphere swept by 3
-        //   pivoting 35mm searchlights + expanding crimson-velvet ascension rings!
+        // CHAPTER II — "LUST." (EXACT 94 BPM SIN-CITY SEARCHLIGHT CHOREOGRAPHY!)
+        //   3 volumetric monochrome searchlights & crimson ascension aura locked
+        //   strictly to the 94 BPM reversed boom-bap pocket!
         // =====================================================================
         if (uW1 > 0.004) {
           float grow = 0.35 + 0.65 * smoothstep(0.0, 0.80, uProg1);
 
-          // Brooding 35mm silver-noir misty underworld base (NEVER dead black boxes!)
-          vec3 noirDark = vec3(0.025, 0.026, 0.032);
-          vec3 noirSilver = vec3(0.16, 0.17, 0.19);
-          vec3 c1 = mix(noirDark, noirSilver, smoke * (0.48 + grow * 0.30));
+          vec3 noirDark = vec3(0.020, 0.022, 0.028);
+          vec3 noirSilver = vec3(0.15, 0.16, 0.19);
+          vec3 c1 = mix(noirDark, noirSilver, smoke * (0.45 + grow * 0.28));
 
-          // 3 Volumetric 35mm Overhead Noir Searchlights fanning across the ENTIRE panoramic window!
-          float aL = -1.16 + sin(uTime * 0.34) * 0.28;
-          float aC = -1.57 + sin(uTime * 0.23 + 1.1) * 0.22;
-          float aR = -1.98 - cos(uTime * 0.31) * 0.28;
-          float beamL = spotCone(uv, uAspect, vec2(0.14, 1.12), aL, 0.18 + grow * 0.06);
-          float beamC = spotCone(uv, uAspect, vec2(0.50, 1.16), aC, 0.22 + uSunBeat * 0.04);
-          float beamR = spotCone(uv, uAspect, vec2(0.86, 1.12), aR, 0.18 + grow * 0.06);
-          float beams = (beamL * (0.55 + grow * 0.45) + beamC * 0.85 + beamR * (0.55 + grow * 0.45)) * (0.55 + smoke * 0.65);
-          c1 += vec3(0.76, 0.78, 0.82) * beams * (0.36 + uSunBeat * 0.18);
+          // 3 Volumetric 35mm Overhead Noir Searchlights locked strictly to the 94 BPM 4-beat bar!
+          float beatSweep = sin(uBeatPhase * 0.7854); // Smooth 8-beat symmetrical sweep locked to 94 BPM!
+          float aL = -1.16 + beatSweep * 0.22;
+          float aC = -1.57 + sin(uBeatPhase * 0.3927) * 0.12;
+          float aR = -1.98 - beatSweep * 0.22;
+          float beamL = spotCone(uv, uAspect, vec2(0.14, 1.12), aL, 0.16 + grow * 0.05) * uLightL;
+          float beamC = spotCone(uv, uAspect, vec2(0.50, 1.16), aC, 0.20 + uSunBeat * 0.04) * uLightC;
+          float beamR = spotCone(uv, uAspect, vec2(0.86, 1.12), aR, 0.16 + grow * 0.05) * uLightR;
+          float beams = (beamL + beamC + beamR) * (0.55 + smoke * 0.68);
+          c1 += vec3(0.82, 0.84, 0.88) * beams * (0.46 + uSnare * 0.24);
 
-          // Expanding Sin-City ARTERIAL-CRIMSON velvet resonance rings pulsing wide across the monochrome room!
-          float lustRing1 = exp(-pow((rC - fract(uBeatPhase * 0.5) * 1.45) / (0.055 + uSunBeat * 0.02), 2.0));
-          float lustRing2 = exp(-pow((rC - fract(uBeatPhase * 0.5 + 0.5) * 1.45) / 0.042, 2.0)) * 0.65;
-          // Subtle horizontal velvet light-flare radiating out from Kendrick's outstretched crimson arms!
-          float armFlare = exp(-abs(uv.y - (0.52 + sin(uTime * 0.85) * 0.025)) * 14.0) * exp(-abs(uv.x - 0.5) * 1.35);
-          c1 += vec3(0.78, 0.055, 0.075) * (lustRing1 + lustRing2) * (0.28 + grow * 0.50) * (0.55 + uSunBeat * 0.55);
-          c1 += vec3(0.62, 0.04, 0.06) * armFlare * (0.28 + grow * 0.36 + uSunBeat * 0.28);
+          // Beat-locked Sin-City ARTERIAL-CRIMSON velvet aura expanding cleanly ONLY on the 94 BPM downbeat!
+          float beatPulse = fract(uBeatPhase * 0.5); // 2-beat smooth expansion synced strictly to 94 BPM kick-snare!
+          float ringFade = smoothstep(0.0, 0.12, beatPulse) * (1.0 - smoothstep(0.55, 1.0, beatPulse));
+          float lustRing = exp(-pow((rC - (0.20 + beatPulse * 1.15)) / (0.065 + uSunBeat * 0.02), 2.0)) * ringFade;
+          // Sleek horizontal crimson velvet light-flare behind Kendrick's outstretched cruciform arms!
+          float armFlare = exp(-abs(uv.y - (0.52 + sin(uBeatPhase * 0.7854) * 0.02)) * 16.0) * exp(-abs(uv.x - 0.5) * 1.45);
+          c1 += vec3(0.82, 0.055, 0.075) * lustRing * (0.34 + grow * 0.48) * (0.55 + uSunBeat * 0.65);
+          c1 += vec3(0.68, 0.042, 0.062) * armFlare * (0.24 + grow * 0.32 + uSnare * 0.34);
 
-          // Reverse-time rising silver-crimson rain/haze streaks (signature LUST. reversed groove!)
-          float revRain = smoothstep(0.72, 0.96, sin(uv.x * uAspect * 34.0 + n1 * 4.5))
-                        * smoothstep(0.35, 0.85, sin(uv.y * 16.0 - uTime * 3.8 + n2 * 5.0));
-          c1 += mix(vec3(0.55, 0.58, 0.62), vec3(0.85, 0.12, 0.14), 0.35) * revRain * (0.08 + grow * 0.16);
+          // Reverse-time rising silver-crimson haze streaks locked to 94 BPM
+          float revRain = smoothstep(0.74, 0.96, sin(uv.x * uAspect * 34.0 + n1 * 4.5))
+                        * smoothstep(0.35, 0.85, sin(uv.y * 16.0 - uBeatPhase * 3.14159 + n2 * 4.0));
+          c1 += mix(vec3(0.58, 0.60, 0.64), vec3(0.86, 0.12, 0.14), 0.35) * revRain * (0.07 + grow * 0.14);
 
           col += c1 * uW1;
         }
 
         // =====================================================================
-        // CHAPTER III — "FEAR." (FULL-PANORAMIC 35MM THEATRICAL STAGE & MIST!)
-        //   Luminous swaying cold-silver spotlight rig, rolling floor stage fog,
-        //   expanding dramatic crimson curtain-bleed as Age 7 -> 17 -> 27 builds!
+        // CHAPTER III — "FEAR." (EXACT 75 BPM ALCHEMIST THEATRICAL NOIR STAGE!)
+        //   3-beam stage spotlight rig & rolling mist synced strictly to 75 BPM!
         // =====================================================================
         if (uW2 > 0.004) {
           float grow = 0.25 + 0.75 * smoothstep(0.0, 0.85, uProg2);
 
-          // Deep theater cyclorama backdrop with subtle pleated stage-curtain shimmer
           float pleats = 0.90 + 0.10 * sin(uv.x * uAspect * 28.0 + n1 * 0.6);
-          vec3 stageDark = vec3(0.018, 0.024, 0.032);
-          vec3 stageMistCol = mix(vec3(0.12, 0.18, 0.23), vec3(0.28, 0.08, 0.10), grow * 0.42);
-          vec3 c2 = stageDark + stageMistCol * smoke * pleats * (0.32 + grow * 0.28);
+          vec3 stageDark = vec3(0.015, 0.020, 0.028);
+          vec3 stageMistCol = mix(vec3(0.11, 0.17, 0.22), vec3(0.28, 0.075, 0.095), grow * 0.42);
+          vec3 c2 = stageDark + stageMistCol * smoke * pleats * (0.30 + grow * 0.26);
 
-          // Primary swaying overhead cold-silver stage spotlight + secondary expanding cross-beams!
-          float mainAng = -1.57 + sin(uTime * 0.32) * 0.11;
-          float mainBeam = spotCone(uv, uAspect, vec2(0.49, 1.18), mainAng, 0.24 + grow * 0.06);
-          float sideBeamL = spotCone(uv, uAspect, vec2(0.18, 1.14), -1.24 + sin(uTime * 0.25) * 0.14, 0.17) * grow;
-          float sideBeamR = spotCone(uv, uAspect, vec2(0.82, 1.14), -1.90 - cos(uTime * 0.27) * 0.14, 0.17) * grow;
-          float stageLight = (mainBeam * 1.15 + (sideBeamL + sideBeamR) * 0.62) * (0.58 + smoke * 0.62);
+          // 3 Overhead Stage Spotlights strictly locked to the 75 BPM kick/snare & 4-bar cadence!
+          float fearSway = sin(uBeatPhase * 0.3927) * 0.09; // 16-beat slow anxious theatrical pendulum
+          float mainBeam  = spotCone(uv, uAspect, vec2(0.49, 1.18), -1.57 + fearSway,       0.24 + grow * 0.05) * uLightC;
+          float sideBeamL = spotCone(uv, uAspect, vec2(0.18, 1.14), -1.24 + fearSway * 1.2, 0.16) * uLightL * grow;
+          float sideBeamR = spotCone(uv, uAspect, vec2(0.82, 1.14), -1.90 - fearSway * 1.2, 0.16) * uLightR * grow;
+          float stageLight = (mainBeam * 1.20 + (sideBeamL + sideBeamR) * 0.72) * (0.58 + smoke * 0.66);
 
-          vec3 beamCol = mix(vec3(0.56, 0.68, 0.76), vec3(0.82, 0.34, 0.32), grow * 0.24 + uImpactFlash * 0.45);
-          c2 += beamCol * stageLight * (0.48 + uSunBeat * 0.20);
+          vec3 beamCol = mix(vec3(0.58, 0.70, 0.78), vec3(0.84, 0.32, 0.30), grow * 0.22 + uImpactFlash * 0.48);
+          c2 += beamCol * stageLight * (0.50 + uSunBeat * 0.22);
 
-          // Rolling luminous stage floor fog drifting slowly left-to-right across the entire window!
-          float fogWave = fbm(vec2(uv.x * 3.4 - uTime * 0.14, uv.y * 4.5 + uTime * 0.04));
+          float fogWave = fbm(vec2(uv.x * 3.4 - uTime * 0.11, uv.y * 4.5 + uTime * 0.03));
           float floorFog = smoothstep(0.42, 0.0, uv.y) * smoothstep(0.22, 0.78, fogWave);
-          c2 += mix(vec3(0.26, 0.34, 0.40), vec3(0.52, 0.14, 0.15), grow * 0.30) * floorFog * (0.45 + uSunBeat * 0.18);
+          c2 += mix(vec3(0.26, 0.35, 0.42), vec3(0.54, 0.14, 0.15), grow * 0.30) * floorFog * (0.42 + uSunBeat * 0.18);
 
-          // Subtle spine-impact crimson stage flash echoing across the cyclorama when arrows hit!
-          c2 += vec3(0.65, 0.09, 0.11) * exp(-rC * 1.4) * uImpactFlash * 0.42;
+          c2 += vec3(0.68, 0.09, 0.11) * exp(-rC * 1.4) * uImpactFlash * 0.46;
 
           col += c2 * uW2;
         }
@@ -1089,9 +1103,10 @@ export class DamnScene {
     if (!this.active) return
 
     const t = this.seqElapsed
+    // Lock strictly to real YouTube audio time when playing (zero local timer racing ahead during buffer!)
     const pt = this.urlDebugTime !== null
       ? Math.max(0, this.urlDebugTime + this.partElapsed)
-      : Math.max(songSec || 0, this.partElapsed)
+      : (songSec > 0.05 ? songSec : this.partElapsed)
 
     for (let i = 0; i < 3; i++) {
       const target = i === this.partIndex ? 1 : 0
@@ -1100,13 +1115,45 @@ export class DamnScene {
       if (this.partWeights[i] < 0.004 && target === 0) this.partWeights[i] = 0
     }
 
-    const bpm = this.partIndex === 0 ? 78 : this.partIndex === 1 ? 104 : 72
+    // Exact verified track BPMs: BLOOD. = 78.5 BPM, LUST. = 94 BPM, FEAR. = 75 BPM!
+    const bpm = this.partIndex === 0 ? 78.5 : this.partIndex === 1 ? 94 : 75
     const totalBeats = pt / (60 / bpm)
     const beatFrac = totalBeats % 1.0
-    const kick = Math.exp(-beatFrac * 4.5)
-    const targetBeat = clamp(kick * 0.58 + Math.min(1, beatEnergy) * 0.52, 0, 1)
-    this.smoothBeat += (targetBeat - this.smoothBeat) * Math.min(1, dt * 8.0)
+    const beatInBar = Math.floor(totalBeats) % 4
+    const barIdx = Math.floor(totalBeats / 4) % 4
+    const barFrac = (totalBeats % 4) / 4
+
+    const kick = Math.exp(-beatFrac * 4.8)
+    const snare = Math.exp(-(((totalBeats + 0.5) % 1.0)) * 5.2)
+    // For BLOOD. (slow cinematic string prelude), keep pulse orchestral & restrained rather than pounding club kicks
+    const musicKick = this.partIndex === 0 ? (0.35 + 0.45 * Math.sin(totalBeats * Math.PI * 0.5) * 0.5 + kick * 0.25) : kick
+    const targetBeat = clamp(musicKick * 0.62 + Math.min(1, beatEnergy) * 0.48, 0, 1)
+    this.smoothBeat += (targetBeat - this.smoothBeat) * Math.min(1, dt * 9.0)
     const sb = this.smoothBeat
+
+    // Exact gunshot climax bloom around 1:14 (74s) of BLOOD.!
+    const gunshotPulse = this.partIndex === 0 && pt >= 73.5 && pt <= 77.5
+      ? Math.exp(-(pt - 73.8) * 1.45) * smoothstep(73.5, 73.85, pt)
+      : 0.0
+
+    // STRICTLY BEAT-LOCKED 3-BEAM LIGHTING CHOREOGRAPHY (ZERO out-of-sync random sweeping!)
+    let lightL = 0.35
+    let lightC = 0.85
+    let lightR = 0.35
+    if (this.partIndex === 1) {
+      // LUST. (94 BPM): 4-beat Sin-City searchlight chase locked strictly to kick & snare!
+      // Beat 0: Left beam -> Beat 1 (snare): Center crimson lock -> Beat 2: Right beam -> Beat 3 (snare): All 3 cross!
+      lightL = (beatInBar === 0 ? 0.95 : beatInBar === 3 ? 0.78 : 0.22) * (0.65 + kick * 0.45)
+      lightC = (beatInBar === 1 ? 1.15 : beatInBar === 3 ? 0.98 : 0.58) * (0.72 + snare * 0.38)
+      lightR = (beatInBar === 2 ? 0.95 : beatInBar === 3 ? 0.78 : 0.22) * (0.65 + kick * 0.45)
+    } else if (this.partIndex === 2) {
+      // FEAR. (75 BPM): Alchemist slow theatrical spotlight & 4-bar dimmer cadence!
+      const dip = barIdx === 3 ? smoothstep(0.08, 0.30, barFrac) * (1.0 - smoothstep(0.72, 0.90, barFrac)) : 0
+      const flare = barIdx === 3 ? smoothstep(0.82, 0.98, barFrac) : 0
+      lightC = clamp((0.88 + kick * 0.35) * (1.0 - dip * 0.38) + flare * 0.42, 0.35, 1.35)
+      lightL = clamp((0.28 + snare * 0.68) * (1.0 - dip * 0.75) + flare * 0.75, 0.08, 1.2)
+      lightR = clamp((0.28 + snare * 0.68) * (1.0 - dip * 0.75) + flare * 0.75, 0.08, 1.2)
+    }
 
     // Full-song normalized progression (0.0 -> 1.0) so each chapter genuinely EXPANDS & GROWS across its entire runtime!
     // Plus a gentle quick initial bloom in the first 12s so every chapter feels richly alive right away!
@@ -1187,22 +1234,22 @@ export class DamnScene {
       const s = (this.p2BaseScale || 1.2) * (1.0 + Math.sin(t * 0.45) * 0.015)
       this.p2Group.scale.set(s, s, 1)
 
-      // Dedicated 3D Floating Crimson Hero ascends steadily higher in cruciform levitation as LUST. builds!
-      const ascendY = 0.012 + grow1 * 0.055 + Math.sin(t * 0.95) * 0.028 + sb * 0.010
-      const heroSwayX = Math.sin(t * 0.52) * 0.022
+      // Dedicated 3D Floating Crimson Hero ascends steadily higher in cruciform levitation locked to 94 BPM!
+      const ascendY = 0.012 + grow1 * 0.055 + Math.sin(totalBeats * Math.PI * 0.5) * 0.022 + sb * 0.010
+      const heroSwayX = Math.sin(totalBeats * Math.PI * 0.25) * 0.018
       const heroScale = 1.02 + grow1 * 0.055 + sb * 0.014
       this.p2HeroMesh.position.set(heroSwayX, ascendY, 0.06)
       this.p2HeroMesh.scale.set(heroScale, heroScale, 1)
-      this.p2HeroMesh.rotation.z = Math.sin(t * 0.46) * 0.024
+      this.p2HeroMesh.rotation.z = Math.sin(totalBeats * Math.PI * 0.25) * 0.020
 
-      // Twin crimson-velvet echoes peel smoothly left & right off Kendrick's outstretched arms on 104 BPM!
-      const echoOff = (0.06 + grow1 * 0.18) * (0.6 + 0.4 * Math.sin(totalBeats * Math.PI * 0.5))
-      this.p2EchoL.position.set(heroSwayX - echoOff, ascendY - 0.015, 0.02)
+      // Twin crimson-velvet echoes peel cleanly left & right off Kendrick's arms strictly on the 94 BPM snare!
+      const echoOff = (0.05 + grow1 * 0.16) * (0.55 + snare * 0.65)
+      this.p2EchoL.position.set(heroSwayX - echoOff, ascendY - 0.014, 0.02)
       this.p2EchoL.scale.set(heroScale * 0.97, heroScale * 0.97, 1)
-      this.p2EchoL.rotation.z = this.p2HeroMesh.rotation.z - 0.03
-      this.p2EchoR.position.set(heroSwayX + echoOff, ascendY - 0.015, 0.02)
+      this.p2EchoL.rotation.z = this.p2HeroMesh.rotation.z - 0.025
+      this.p2EchoR.position.set(heroSwayX + echoOff, ascendY - 0.014, 0.02)
       this.p2EchoR.scale.set(heroScale * 0.97, heroScale * 0.97, 1)
-      this.p2EchoR.rotation.z = this.p2HeroMesh.rotation.z + 0.03
+      this.p2EchoR.rotation.z = this.p2HeroMesh.rotation.z + 0.025
 
       const crowdUniforms = [this.p2WingLMat, this.p2WingRMat, this.p2CenterCrowdMat]
       for (const m of crowdUniforms) {
@@ -1307,7 +1354,12 @@ export class DamnScene {
     this.bgMat.uniforms.uProg1.value = this.partIndex === 1 ? expandFactor : 0.4
     this.bgMat.uniforms.uProg2.value = this.partIndex === 2 ? expandFactor : 0.4
     this.bgMat.uniforms.uSunBeat.value = sb
+    this.bgMat.uniforms.uSnare.value = snare
     this.bgMat.uniforms.uBeatPhase.value = totalBeats
+    this.bgMat.uniforms.uLightL.value = lightL
+    this.bgMat.uniforms.uLightC.value = lightC
+    this.bgMat.uniforms.uLightR.value = lightR
+    this.bgMat.uniforms.uGunshotPulse.value = gunshotPulse
     this.bgMat.uniforms.uImpactFlash.value = maxImpactFlash
 
     // Update 72 Atmospheric Noir Particles (embers in BLOOD., reverse-rising crimson-silver ash in LUST., stage dust in FEAR.)
