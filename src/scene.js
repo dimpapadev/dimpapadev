@@ -1446,14 +1446,21 @@ export class PixelWorld {
               col += mix(nebLit * 1.1, vec3(0.92, 0.96, 1.0), 0.38 + uSunBeat * 0.28)
                    * choirPillars * pillarFade * uFxExitMusic * (0.18 + uExitChoir * 0.28 + uExitClimax * 0.22 + uSunBeat * 0.18);
 
-              // 5. WIDE 35MM ANAMORPHIC CINEMA LENS FLARE + LUMINOUS MOON HALO RING!
+              // 5. WIDE 35MM ANAMORPHIC CINEMA LENS FLARE + LUMINOUS MOON HALO RING + PURE-LIGHT SKY CONVERGENCE!
               float anamY = exp(-abs(uv.y - sunPos.y) * (46.0 - uExitClimax * 14.0));
               float anamX = exp(-abs(uv.x - sunPos.x) * (1.85 - uExitClimax * 0.65));
-              vec3 flareCol = mix(vec3(0.72, 0.88, 1.0), vec3(1.0, 0.92, 0.84), 0.30 + uExitClimax * 0.25);
-              col += flareCol * anamY * anamX * uFxExitMusic * (0.44 + uExitChoir * 0.26 + uExitClimax * 0.48 + uSunBeat * 0.38);
+              vec3 flareCol = mix(vec3(0.72, 0.88, 1.0), vec3(1.0, 0.94, 0.96), 0.30 + uExitClimax * 0.35);
+              col += flareCol * anamY * anamX * uFxExitMusic * (0.44 + uExitChoir * 0.26 + uExitClimax * 0.52 + uSunBeat * 0.38);
               // Subtle grand lunar eclipse corona ring breathing around the moon
               float moonHalo = exp(-pow((sunDist - (0.245 + uSunBeat * 0.02)) / 0.055, 2.0));
               col += vec3(0.76, 0.90, 1.0) * moonHalo * uFxExitMusic * (0.32 + uSunBeat * 0.35);
+              // Act II/III Pure-Light Sky Fusion behind Thom Yorke's center apparition (strictly in upper sky!)
+              //   Blends glacial cyan, twilight magenta & soft luminous light into the Donwood sky nebula without clipping!
+              float figSkyDist = length((uv - vec2(0.50, horizon + 0.30)) * vec2(uAspect * 0.72, 1.0));
+              float pureSkyBloom = exp(-figSkyDist * (2.6 - uExitClimax * 0.75)) * smoothstep(0.04, 0.26, h);
+              vec3 thomLightCol = mix(vec3(0.42, 0.78, 0.96), vec3(0.92, 0.88, 0.98), 0.30 + uExitClimax * 0.42);
+              vec3 donwoodMagenta = vec3(0.86, 0.28, 0.56);
+              col += mix(donwoodMagenta, thomLightCol, 0.55 + uExitClimax * 0.28) * pureSkyBloom * uFxExitMusic * (uExitChoir * 0.20 + uExitClimax * 0.32 + uSunBeat * 0.10);
 
               // 6. DRIFTING WINTER-MOONLIGHT SNOW & WARM RISING CANDLE SPARKS ("keep us warm / such a chill")
               for (int ch = 0; ch < 14; ch++) {

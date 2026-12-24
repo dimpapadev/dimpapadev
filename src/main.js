@@ -1693,8 +1693,10 @@ world.setTafLathosCanvas(tafLathosScene.canvas)
 const activeMemberScene = new ActiveMemberScene()
 world.setActiveMemberCanvas(activeMemberScene.canvas)
 
-// Optional timing helper for auditing Act 1 & Act 2 transitions cleanly
+// Optional timing helpers for auditing multi-act song scenes cleanly
 window.__setHumbleTime = (sec) => world.setKendrickDebugTime(sec)
+const _exitUrlT = new URLSearchParams(window.location.search).get('exitTime')
+const _exitDebugStart = _exitUrlT !== null && _exitUrlT !== '' && !Number.isNaN(Number(_exitUrlT)) ? Number(_exitUrlT) : null
 
 function updateSkyLyrics(beatEnergy = 0) {
   const cur = ambient.getCurrentTrack()
@@ -1708,9 +1710,10 @@ function updateSkyLyrics(beatEnergy = 0) {
   const isKendrick = cur?.id === 'kendrick' && !nukeSequence?.active
   const isDamn = cur?.id === 'damn' && !nukeSequence?.active
   const tSec = isExit || isMysterons || isMassive || isJigsaw || isDiablo || isTafLathos || isActiveMember || isKendrick || isDamn ? ambient.getPlaybackTimeSec() : 0
-  world.setExitMusicTime(isExit ? tSec : 0)
+  const exitSec = isExit ? (_exitDebugStart !== null ? _exitDebugStart + exitMusicScene.seqElapsed : tSec) : 0
+  world.setExitMusicTime(exitSec)
   stage3d.setWindowGazeMode(isExit || isMysterons || isMassive || isJigsaw || isDiablo || isTafLathos || isActiveMember || isKendrick || isDamn)
-  const dirtyExit = exitMusicScene.render({ isActive: isExit, songSec: isExit ? tSec : 0, beatEnergy })
+  const dirtyExit = exitMusicScene.render({ isActive: isExit, songSec: exitSec, beatEnergy })
   world.markExitMusicDirty(dirtyExit && exitMusicScene.active)
   const dirtyMyst = mysteronsScene.render({ isActive: isMysterons, songSec: isMysterons ? tSec : 0, beatEnergy })
   world.setMysteronsScratch(mysteronsScene.sunScratchAngle, mysteronsScene.sunScratchEnergy)

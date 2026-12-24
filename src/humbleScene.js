@@ -483,12 +483,20 @@ function makeMoneyGunBaseMaterial(tex) {
       uMap: { value: tex },
       uOpacity: { value: 0.0 },
       uTime: { value: 0.0 },
+      uBeatPhase: { value: 0.0 },
       uKick: { value: 0.0 },
       uSnare: { value: 0.0 },
       uMuzzleFlash: { value: 0.0 },
       uLightL: { value: 0.4 },
       uLightC: { value: 0.9 },
       uLightR: { value: 0.4 },
+      // 4-Corner Perimeter Crimson-Neon Light Show (TL, TR, BR, BL) synced strictly to 75/150 BPM!
+      uCornerTL: { value: 0.0 },
+      uCornerTR: { value: 0.0 },
+      uCornerBR: { value: 0.0 },
+      uCornerBL: { value: 0.0 },
+      uSweepAng: { value: 0.0 },
+      uNeonWave: { value: 0.0 },
       uWinHalfW: { value: 0.92 },
       uSillY: { value: -0.34 },
       uWinTopY: { value: 0.90 },
@@ -500,17 +508,37 @@ function makeMoneyGunBaseMaterial(tex) {
       uniform sampler2D uMap;
       uniform float uOpacity;
       uniform float uTime;
+      uniform float uBeatPhase;
       uniform float uKick;
       uniform float uSnare;
       uniform float uMuzzleFlash;
       uniform float uLightL;
       uniform float uLightC;
       uniform float uLightR;
+      uniform float uCornerTL;
+      uniform float uCornerTR;
+      uniform float uCornerBR;
+      uniform float uCornerBL;
+      uniform float uSweepAng;
+      uniform float uNeonWave;
       uniform float uWinHalfW;
       uniform float uSillY;
       uniform float uWinTopY;
 
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+
+      // Sleek volumetric corner light shaft projecting inward from the outer perimeter toward the cash bed!
+      float cornerBeam(vec2 uv, vec2 orig, vec2 target, float width) {
+        vec2 dir = normalize(target - orig);
+        vec2 perpDir = vec2(-dir.y, dir.x);
+        vec2 rel = uv - orig;
+        float along = max(0.0, dot(rel, dir));
+        float perp = abs(dot(rel, perpDir));
+        float cone = mix(width * 0.45, width * 1.85, clamp(along / 0.85, 0.0, 1.0));
+        float core = exp(-pow(perp / max(0.018, cone), 2.0));
+        float halo = exp(-pow(perp / max(0.045, cone * 2.3), 2.0)) * 0.38;
+        return (core + halo) * smoothstep(0.0, 0.06, along) * exp(-along * 1.15);
+      }
 
       void main() {
         if (uOpacity < 0.004) discard;
@@ -523,44 +551,151 @@ function makeMoneyGunBaseMaterial(tex) {
         vec4 tex = texture2D(uMap, vUv);
         vec3 col = tex.rgb;
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        float sat = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
 
         // 1. Deep 35mm cinema chiaroscuro grade matching our HUMBLE. world!
         col = mix(col * vec3(0.76, 0.80, 0.84), col * vec3(1.06, 1.00, 0.90), smoothstep(0.16, 0.72, lum));
 
-        // 2. BEAT-BOUNCING OVERHEAD STUDIO LIGHTING POOLS (Strictly locked to 75 BPM kick & snare!):
-        //    Left money counter pool, Center Kendrick + Cash Cannon pool, Right counter pool!
+        // 2. BEAT-BOUNCING OVERHEAD STUDIO LIGHTING POOLS (Strictly locked to 75 BPM kick & snare!)
         float poolL = exp(-length((vUv - vec2(0.27, 0.58)) * vec2(2.6, 2.2)) * 1.85);
         float poolC = exp(-length((vUv - vec2(0.49, 0.52)) * vec2(2.3, 2.0)) * 1.65);
         float poolR = exp(-length((vUv - vec2(0.69, 0.62)) * vec2(2.6, 2.2)) * 1.85);
 
-        float bounceLight = 0.62 + poolC * (0.42 + uLightC * 0.42 + uKick * 0.28)
+        float bounceLight = 0.60 + poolC * (0.42 + uLightC * 0.42 + uKick * 0.28)
                           + poolL * (uLightL * 0.44)
                           + poolR * (uLightR * 0.44);
         col *= bounceLight;
 
-        // Warm incandescent overhead key-sheen kissing the bright $100 bills & counters on the beat!
         vec3 warmCinema = vec3(1.00, 0.86, 0.64);
         col += warmCinema * smoothstep(0.25, 0.82, lum) * (poolC * uKick * 0.22 + (poolL * uLightL + poolR * uLightR) * uSnare * 0.16);
 
-        // 3. CRISP CASH-CANNON MUZZLE FLASH right at the black money-gun slot (uv ≈ 0.495, 0.50) on 150 BPM bursts!
+        // 3. SEQUENCED RED-NEON HIGHLIGHTS ON FLOOR $100 BILLS + 4-CORNER PERIMETER LIGHT SHOW!
+        //    Detects pale paper banknotes surrounding Kendrick (keeping his central face/black hoodie clean!)
+        vec2 fromCenter = vUv - vec2(0.48, 0.48);
+        float rC = length(fromCenter * vec2(1.15, 1.0));
+        float angC = atan(fromCenter.y, fromCenter.x);
+        float outerBills = smoothstep(0.18, 0.34, rC);
+        float isBillPaper = smoothstep(0.32, 0.70, lum) * smoothstep(0.34, 0.08, sat) * outerBills;
+
+        // Expanding radial red-neon wave rippling outward across the floor bills on every 75 BPM beat!
+        float ringDist = abs(rC - (0.16 + fract(uBeatPhase * 0.5) * 0.58));
+        float billWave = exp(-ringDist * 14.0) * (0.45 + uKick * 0.75 + uSnare * 0.45);
+        // Directional perimeter angular sweep catching bill edges in sequence around the room!
+        float angDiff = abs(sin((angC - uSweepAng) * 0.5));
+        float sweepMask = exp(-angDiff * angDiff * 7.5);
+        vec3 redNeon = vec3(1.0, 0.09, 0.16);
+        vec3 rubyGlow = vec3(0.86, 0.04, 0.10);
+        col += redNeon * isBillPaper * (billWave * 0.58 + sweepMask * uNeonWave * 0.52);
+
+        // 4 Volumetric Perimeter Corner Beams firing inward in beat-locked choreography!
+        float bTL = cornerBeam(vUv, vec2(0.00, 1.00), vec2(0.44, 0.52), 0.11) * uCornerTL;
+        float bTR = cornerBeam(vUv, vec2(1.00, 1.00), vec2(0.56, 0.52), 0.11) * uCornerTR;
+        float bBR = cornerBeam(vUv, vec2(1.00, 0.00), vec2(0.56, 0.46), 0.11) * uCornerBR;
+        float bBL = cornerBeam(vUv, vec2(0.00, 0.00), vec2(0.44, 0.46), 0.11) * uCornerBL;
+        float cornerGlow =
+            exp(-length((vUv - vec2(0.02, 0.98)) * vec2(1.6, 1.2)) * 3.8) * uCornerTL
+          + exp(-length((vUv - vec2(0.98, 0.98)) * vec2(1.6, 1.2)) * 3.8) * uCornerTR
+          + exp(-length((vUv - vec2(0.98, 0.02)) * vec2(1.6, 1.2)) * 3.8) * uCornerBR
+          + exp(-length((vUv - vec2(0.02, 0.02)) * vec2(1.6, 1.2)) * 3.8) * uCornerBL;
+
+        col += mix(rubyGlow, redNeon, 0.65) * (bTL + bTR + bBR + bBL) * (0.34 + isBillPaper * 0.52 + uKick * 0.16);
+        col += redNeon * cornerGlow * 0.36;
+
+        // 4. CRISP CASH-CANNON MUZZLE FLASH (warm cinema gold + subtle crimson-neon kick rim!)
         float mDist = length((vUv - vec2(0.495, 0.505)) * vec2(3.6, 2.4));
         float mGlow = exp(-mDist * 3.8) * uMuzzleFlash;
-        col += vec3(1.00, 0.90, 0.72) * mGlow * 0.42;
+        col += mix(vec3(1.00, 0.88, 0.70), redNeon, 0.24 + uSnare * 0.22) * mGlow * 0.46;
 
         // Subtle red counter-machine LED blink on the left cash counter (uv ≈ 0.225, 0.61)
         float ledDist = length((vUv - vec2(0.224, 0.605)) * vec2(18.0, 12.0));
-        col += vec3(1.0, 0.18, 0.12) * exp(-ledDist * 3.2) * (0.4 + uSnare * 0.8);
+        col += vec3(1.0, 0.16, 0.12) * exp(-ledDist * 3.2) * (0.45 + uSnare * 0.90);
 
-        // 4. AUTHENTIC 35MM SILVER-HALIDE GRAIN + DEEP OVERHEAD CHIAROSCURO VIGNETTE!
+        // 5. AUTHENTIC 35MM SILVER-HALIDE GRAIN + DEEP OVERHEAD CHIAROSCURO VIGNETTE!
         float grain = (hash(floor(vUv * vec2(360.0, 220.0)) + floor(uTime * 20.0) * 17.3) - 0.5) * 0.046;
         col += vec3(grain);
-        float vig = smoothstep(0.36, 1.06, length((vUv - vec2(0.50, 0.50)) * vec2(1.08, 1.08)));
-        col *= (1.0 - vig * (0.64 - uKick * 0.10));
+        float vig = smoothstep(0.38, 1.08, length((vUv - vec2(0.50, 0.50)) * vec2(1.08, 1.08)));
+        col *= (1.0 - vig * (0.58 - uKick * 0.10));
 
         gl_FragColor = vec4(col, clamp(uOpacity * winMask, 0.0, 0.99));
       }
     `,
     transparent: true,
+    depthWrite: false,
+  })
+}
+
+// ============================================================================
+// ACT 2 — FOREGROUND PERIMETER RED-NEON & WARM-AMBER ATMOSPHERIC LIGHT WASH
+//   Frames the outer edges of the window softly behind the curtains with
+//   beat-synced volumetric crimson-neon edge spill & sweeping light shafts!
+// ============================================================================
+function makeMoneyPerimeterLightsMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uOpacity: { value: 0.0 },
+      uAspect: { value: 1.8 },
+      uKick: { value: 0.0 },
+      uSnare: { value: 0.0 },
+      uCornerTL: { value: 0.0 },
+      uCornerTR: { value: 0.0 },
+      uCornerBR: { value: 0.0 },
+      uCornerBL: { value: 0.0 },
+      uSideScanY: { value: 0.5 },
+      uSidePower: { value: 0.0 },
+    },
+    vertexShader: COMMON_VERT,
+    fragmentShader: `
+      varying vec2 vUv;
+      uniform float uOpacity;
+      uniform float uAspect;
+      uniform float uKick;
+      uniform float uSnare;
+      uniform float uCornerTL;
+      uniform float uCornerTR;
+      uniform float uCornerBR;
+      uniform float uCornerBL;
+      uniform float uSideScanY;
+      uniform float uSidePower;
+
+      float rimBeam(vec2 uv, float asp, vec2 orig, vec2 target, float width) {
+        vec2 dir = normalize((target - orig) * vec2(asp, 1.0));
+        vec2 perpDir = vec2(-dir.y, dir.x);
+        vec2 rel = (uv - orig) * vec2(asp, 1.0);
+        float along = max(0.0, dot(rel, dir));
+        float perp = abs(dot(rel, perpDir));
+        float cone = mix(width * 0.35, width * 1.75, clamp(along / 1.1, 0.0, 1.0));
+        return exp(-pow(perp / max(0.015, cone), 2.0)) * smoothstep(0.0, 0.08, along) * exp(-along * 1.45);
+      }
+
+      void main() {
+        if (uOpacity < 0.004) discard;
+        vec2 uv = vUv;
+
+        // 4 Sleek Volumetric Corner Rim Shafts slicing cleanly across the outer dark vignette!
+        float sTL = rimBeam(uv, uAspect, vec2(0.00, 1.00), vec2(0.38, 0.52), 0.11) * uCornerTL;
+        float sTR = rimBeam(uv, uAspect, vec2(1.00, 1.00), vec2(0.62, 0.52), 0.11) * uCornerTR;
+        float sBR = rimBeam(uv, uAspect, vec2(1.00, 0.00), vec2(0.62, 0.48), 0.11) * uCornerBR;
+        float sBL = rimBeam(uv, uAspect, vec2(0.00, 0.00), vec2(0.38, 0.48), 0.11) * uCornerBL;
+
+        // Feathered vertical crimson-neon side light tubes breathing along left & right outer edges!
+        float leftEdge = exp(-uv.x * 16.0) * exp(-pow((uv.y - uSideScanY) / 0.34, 2.0));
+        float rightEdge = exp(-(1.0 - uv.x) * 16.0) * exp(-pow((uv.y - (1.0 - uSideScanY)) / 0.34, 2.0));
+        float topEdge = exp(-(1.0 - uv.y) * 18.0) * exp(-pow((uv.x - 0.5) / 0.36, 2.0)) * (0.35 + uKick * 0.65);
+
+        vec3 redNeon = vec3(1.00, 0.08, 0.16);
+        vec3 warmRim = vec3(1.00, 0.52, 0.24);
+
+        vec3 col = redNeon * (sTL + sTR + sBR + sBL) * 0.34;
+        col += mix(redNeon, warmRim, uSnare * 0.35) * (leftEdge + rightEdge) * uSidePower * 0.52;
+        col += mix(redNeon, warmRim, 0.45) * topEdge * 0.28;
+
+        float a = clamp(max(max(col.r, col.g), col.b) * uOpacity, 0.0, 0.72);
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(col, a);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
     depthWrite: false,
   })
 }
@@ -572,6 +707,7 @@ function makeFlyingBillMaterial(tex) {
       uOpacity: { value: 0.0 },
       uKick: { value: 0.0 },
       uLightC: { value: 0.9 },
+      uNeonPulse: { value: 0.0 }, // Sequenced per-bill red-neon highlight intensity (0..1) locked to 75/150 BPM!
       uWinHalfW: { value: 0.92 },
       uSillY: { value: -0.34 },
       uWinTopY: { value: 0.90 },
@@ -596,6 +732,7 @@ function makeFlyingBillMaterial(tex) {
       uniform float uOpacity;
       uniform float uKick;
       uniform float uLightC;
+      uniform float uNeonPulse;
       uniform float uWinHalfW;
       uniform float uSillY;
       uniform float uWinTopY;
@@ -616,11 +753,26 @@ function makeFlyingBillMaterial(tex) {
         vec3 keyDir = normalize(vec3(0.08, 0.28, 0.95));
         float facing = abs(dot(N, keyDir));
         float spec = pow(facing, 4.0);
-        // Dark edge shadows when bill flips edge-on, warm ivory-gold cinema flash when catching overhead spotlight!
+        float fresnel = pow(clamp(1.0 - facing, 0.0, 1.0), 1.8);
+
+        // Crisp red-neon banknote border outline + fine engraved ink highlight catching the sequenced neon pulse!
+        float edgeX = 1.0 - smoothstep(0.03, 0.11, min(vUv.x, 1.0 - vUv.x));
+        float edgeY = 1.0 - smoothstep(0.05, 0.16, min(vUv.y, 1.0 - vUv.y));
+        float billRim = clamp(max(edgeX, edgeY), 0.0, 1.0);
+        float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+        // Subtle neon ink-engraving catch on the $100 numerals & Ben Franklin portrait lines
+        float inkDetail = smoothstep(0.18, 0.48, lum) * (1.0 - smoothstep(0.56, 0.84, lum));
+
         vec3 col = tex.rgb * (0.48 + facing * 0.72) * (0.88 + uLightC * 0.24 + uKick * 0.22);
         col += vec3(1.0, 0.92, 0.76) * spec * (0.14 + uKick * 0.26);
 
-        gl_FragColor = vec4(col, clamp(tex.a * uOpacity * winMask, 0.0, 0.98));
+        // Sleek electric crimson-red neon border, Fresnel edge & engraved highlight strictly synced to the beat!
+        vec3 redNeon = vec3(1.00, 0.08, 0.16);
+        vec3 hotCore = vec3(1.00, 0.42, 0.42);
+        col += redNeon * (billRim * 0.88 + fresnel * 0.65 + inkDetail * 0.34) * uNeonPulse;
+        col += hotCore * billRim * billRim * uNeonPulse * 0.48;
+
+        gl_FragColor = vec4(col, clamp(tex.a * uOpacity * winMask, 0.0, 0.99));
       }
     `,
     transparent: true,
@@ -1194,6 +1346,12 @@ export class HumbleScene {
     this.moneyBaseMesh.position.set(0, 0, -3.62)
     this.actMoneyGroup.add(this.moneyBaseMesh)
 
+    // Atmospheric Perimeter Red-Neon Light Show framing the outer window behind the curtains!
+    this.moneyPerimeterMat = makeMoneyPerimeterLightsMaterial()
+    this.moneyPerimeterMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.moneyPerimeterMat)
+    this.moneyPerimeterMesh.position.set(0, 0, -2.94)
+    this.actMoneyGroup.add(this.moneyPerimeterMesh)
+
     // 44 True 3D Curved Banknote Meshes launching continuously out of Kendrick's cash-cannon muzzle!
     const sharedBillGeo = createCurvedBillGeometry()
     this.billMats = [
@@ -1395,6 +1553,9 @@ export class HumbleScene {
     this.moneyCenterY = winCenterY
     this.moneyBaseMesh.scale.set(mgH, mgH, 1)
     this.moneyBaseMesh.position.set(0, winCenterY, -3.62)
+    this.moneyPerimeterMesh.scale.set(winW + 0.04, winH + 0.04, 1)
+    this.moneyPerimeterMesh.position.set(0, winCenterY, -2.94)
+    this.moneyPerimeterMat.uniforms.uAspect.value = aspect
     // Exact world-space position of the black cash-cannon muzzle slot (u = 0.495, v = 0.505 in plate coords!)
     this.muzzleX = (0.495 - 0.5) * this.moneyBaseW
     this.muzzleY = winCenterY + (0.505 - 0.5) * this.moneyBaseH
@@ -1712,21 +1873,64 @@ export class HumbleScene {
     }
 
     // =========================================================================
-    // ACT 2 UPDATE — OVERHEAD MONEY-GUN CASH CANNON + BEAT-BOUNCING LIGHTING!
+    // ACT 2 UPDATE — OVERHEAD MONEY-GUN CASH CANNON + SYNCED RED-NEON LIGHT SHOW!
     // =========================================================================
     this.actMoneyGroup.visible = aMoney > 0.005
     if (this.actMoneyGroup.visible) {
       const mgAlpha = this.fade * aMoney
       const beatInBarM = Math.floor(totalBeats) % 4
+      const barIdxM = Math.floor(totalBeats / 4) % 4
+      const barFracM = (totalBeats % 4) / 4
       const hit150 = Math.exp(-(((totalBeats * 2.0) % 1.0)) * 5.6)
 
-      // 4-Beat Overhead Chiaroscuro Lighting Bounce (strictly locked to 75 BPM kick & snare!):
-      //   Beat 0: Left counter + cash bed -> Beat 1 (Snare): Center Kendrick & Gun ->
-      //   Beat 2: Right counter & masked woman -> Beat 3 (Snare): Full overhead studio flood!
+      // 4-Beat Overhead Chiaroscuro Lighting Bounce (strictly locked to 75 BPM kick & snare!)
       const mLightL = (beatInBarM === 0 ? 1.15 : beatInBarM === 3 ? 0.92 : 0.24) * (0.65 + kick75 * 0.45)
       const mLightC = (beatInBarM === 1 ? 1.25 : beatInBarM === 3 ? 1.10 : 0.72) * (0.72 + kick75 * 0.40)
       const mLightR = (beatInBarM === 2 ? 1.15 : beatInBarM === 3 ? 0.92 : 0.24) * (0.65 + kick75 * 0.45)
       const muzzleFlash = clamp(hit150 * 0.75 + kick75 * 0.45, 0, 1.2)
+
+      // 4-BAR PERIMETER RED-NEON LIGHT SHOW CHOREOGRAPHY (strictly synced to 75/150 BPM!)
+      //   Bar 0: Clockwise 4-corner chase (TL -> TR -> BR -> BL on beats 1, 2, 3, 4!)
+      //   Bar 1: Diagonal cross-fire (TL+BR on kicks 1&3 vs TR+BL on snares 2&4!)
+      //   Bar 2: Sweeping twin edge-bars + smooth 360° crimson light sweep around the bills!
+      //   Bar 3: Crisp tension pinch -> full 4-corner crimson-neon turnaround flare on beat 4!
+      let cTL = 0.16
+      let cTR = 0.16
+      let cBR = 0.16
+      let cBL = 0.16
+      let sidePower = 0.35 + snare75 * 0.45
+      let sideScanY = 0.5 + Math.sin(totalBeats * Math.PI * 0.5) * 0.36
+      const sweepAng = (totalBeats * Math.PI * 0.5) % (Math.PI * 2.0)
+      let neonWave = 0.55 + kick75 * 0.45
+
+      if (barIdxM === 0) {
+        cTL = (beatInBarM === 0 ? 1.15 : 0.14) * (0.65 + kick75 * 0.55)
+        cTR = (beatInBarM === 1 ? 1.15 : 0.14) * (0.65 + snare75 * 0.55)
+        cBR = (beatInBarM === 2 ? 1.15 : 0.14) * (0.65 + kick75 * 0.55)
+        cBL = (beatInBarM === 3 ? 1.15 : 0.14) * (0.65 + snare75 * 0.55)
+        sidePower = 0.45 + kick75 * 0.45
+      } else if (barIdxM === 1) {
+        const diagA = (beatInBarM === 0 || beatInBarM === 2)
+        cTL = diagA ? (0.45 + kick75 * 0.85) : 0.14
+        cBR = diagA ? (0.45 + kick75 * 0.85) : 0.14
+        cTR = !diagA ? (0.45 + snare75 * 0.90) : 0.14
+        cBL = !diagA ? (0.45 + snare75 * 0.90) : 0.14
+        sidePower = 0.55 + snare75 * 0.55
+      } else if (barIdxM === 2) {
+        cTL = 0.32 + Math.max(0, Math.cos(sweepAng - 2.35)) * (0.65 + hit150 * 0.45)
+        cTR = 0.32 + Math.max(0, Math.cos(sweepAng - 0.78)) * (0.65 + hit150 * 0.45)
+        cBR = 0.32 + Math.max(0, Math.cos(sweepAng + 0.78)) * (0.65 + hit150 * 0.45)
+        cBL = 0.32 + Math.max(0, Math.cos(sweepAng + 2.35)) * (0.65 + hit150 * 0.45)
+        sidePower = 0.82 + hit150 * 0.45
+        neonWave = 0.85 + hit150 * 0.35
+      } else {
+        const pinch = smoothstep(0.05, 0.25, barFracM) * (1.0 - smoothstep(0.70, 0.86, barFracM))
+        const flare = smoothstep(0.78, 0.96, barFracM)
+        const baseLvl = (0.12 * (1.0 - pinch)) + flare * 1.15 + hit150 * 0.30
+        cTL = baseLvl; cTR = baseLvl; cBR = baseLvl; cBL = baseLvl
+        sidePower = 0.28 + flare * 0.95 + hit150 * 0.35
+        neonWave = 0.35 + flare * 0.95 + hit150 * 0.35
+      }
 
       // Subtle Bolt motion-control camera punch zoom + crisp mechanical snap on every 75 BPM 808 kick!
       const camZoom = 1.0 + kick75 * 0.022 + Math.sin(totalBeats * Math.PI * 0.25) * 0.010
@@ -1738,50 +1942,84 @@ export class HumbleScene {
 
       this.moneyBaseMat.uniforms.uOpacity.value = mgAlpha
       this.moneyBaseMat.uniforms.uTime.value = t
+      this.moneyBaseMat.uniforms.uBeatPhase.value = totalBeats
       this.moneyBaseMat.uniforms.uKick.value = kick75
       this.moneyBaseMat.uniforms.uSnare.value = snare75
       this.moneyBaseMat.uniforms.uMuzzleFlash.value = muzzleFlash
       this.moneyBaseMat.uniforms.uLightL.value = mLightL
       this.moneyBaseMat.uniforms.uLightC.value = mLightC
       this.moneyBaseMat.uniforms.uLightR.value = mLightR
+      this.moneyBaseMat.uniforms.uCornerTL.value = cTL
+      this.moneyBaseMat.uniforms.uCornerTR.value = cTR
+      this.moneyBaseMat.uniforms.uCornerBR.value = cBR
+      this.moneyBaseMat.uniforms.uCornerBL.value = cBL
+      this.moneyBaseMat.uniforms.uSweepAng.value = sweepAng
+      this.moneyBaseMat.uniforms.uNeonWave.value = neonWave
 
-      // 44 TRUE 3D CURVED $100 BILLS SHOOTING CONTINUOUSLY OUT OF THE CASH-CANNON MUZZLE!
-      // Launch cycle runs strictly on the 75/150 BPM musical clock (every 4 beats = full stream cycle, ~14 bills/sec!)
-      const streamClock = totalBeats * 0.34 // Smooth rapid-fire cash-cannon stream locked to 75 BPM!
+      this.moneyPerimeterMat.uniforms.uOpacity.value = mgAlpha
+      this.moneyPerimeterMat.uniforms.uKick.value = kick75
+      this.moneyPerimeterMat.uniforms.uSnare.value = snare75
+      this.moneyPerimeterMat.uniforms.uCornerTL.value = cTL
+      this.moneyPerimeterMat.uniforms.uCornerTR.value = cTR
+      this.moneyPerimeterMat.uniforms.uCornerBR.value = cBR
+      this.moneyPerimeterMat.uniforms.uCornerBL.value = cBL
+      this.moneyPerimeterMat.uniforms.uSideScanY.value = sideScanY
+      this.moneyPerimeterMat.uniforms.uSidePower.value = sidePower
+
+      // 44 TRUE 3D CURVED $100 BILLS SHOOTING CONTINUOUSLY OUT OF THE CASH-CANNON MUZZLE
+      // WITH BEAT-SEQUENCED RED-NEON EDGE & ENGRAVING HIGHLIGHTS!
+      const streamClock = totalBeats * 0.34
       const billUnit = Math.min(this.winW, this.winH) * 0.145
       const mzX = this.muzzleX || 0
       const mzY = this.muzzleY || 0.28
+      const beatParity = Math.floor(totalBeats * 2.0) % 2 // 150 BPM double-time pocket parity
 
       for (let i = 0; i < this.moneyBills.length; i++) {
         const b = this.moneyBills[i]
-        // Age 0.0 (just shot out of black slot!) -> 1.0 (flew close past camera lens & drifted outward!)
         const age = ((streamClock + b.slotOffset) % 1.0 + 1.0) % 1.0
-        // Decelerating aerodynamic flight curve (explosive launch out of cannon -> floating paper flutter!)
         const travel = 1.0 - Math.pow(1.0 - age, 2.25)
         const dist = travel * b.speed * this.winH * (0.95 + kick75 * 0.06)
 
-        // Aerodynamic side-to-side paper flutter wobble perpendicular to flight path
         const flutter = Math.sin(age * b.flutterFreq * Math.PI + b.flutterPhase) * 0.065 * travel
         const px = mzX + b.dirX * dist - b.dirY * flutter
         const py = mzY + b.dirY * dist + b.dirX * flutter
-        // Perspective flight UPWARD TOWARD CAMERA: z = -3.26 (gun muzzle) -> -2.96 (right past the lens!)
         const pz = -3.26 + Math.pow(age, 0.85) * 0.30
         const scale = billUnit * b.scaleVar * (0.48 + Math.pow(age, 0.92) * 1.48)
 
         b.mesh.position.set(px, py, pz)
         b.mesh.scale.set(scale, scale, scale)
-        // True 3D tumbling spin as the curved paper catches air resistance!
         b.mesh.rotation.set(
           age * b.spinX + Math.sin(age * 6.0 + b.flutterPhase) * 0.45,
           age * b.spinY + Math.cos(age * 5.0 + b.flutterPhase) * 0.40,
           b.initRotZ + age * b.spinZ
         )
 
-        // Crisp emergence right out of the black nozzle -> full vivid presence -> soft fade passing the lens!
+        // Sequenced red-neon highlight per bill matching the active 4-bar light-show choreography!
+        let billNeon = 0.22
+        if (barIdxM === 0) {
+          // Traveling red-neon shockwave racing outward along the cash stream from the gun muzzle on each beat!
+          const waveAge = (totalBeats % 1.0)
+          const waveDist = Math.abs(age - waveAge)
+          billNeon = 0.18 + Math.exp(-waveDist * waveDist * 28.0) * (0.72 + kick75 * 0.45)
+        } else if (barIdxM === 1) {
+          // Alternating pockets of flying bills snapping electric red neon on 150 BPM hits!
+          const activeSlot = (i % 2) === beatParity
+          billNeon = activeSlot ? (0.42 + hit150 * 0.72) : 0.14
+        } else if (barIdxM === 2) {
+          // Bills ignite fiery red-neon as the clockwise perimeter beam sweeps across their flight angle!
+          const bAng = Math.atan2(b.dirY, b.dirX)
+          const align = Math.pow(Math.max(0, Math.cos(bAng - sweepAng)), 2.5)
+          billNeon = 0.20 + align * (0.75 + hit150 * 0.42)
+        } else {
+          // Unison crimson-neon shimmer pulsing hard on every 150 BPM cash-cannon burst!
+          billNeon = 0.34 + hit150 * 0.65 + kick75 * 0.32
+        }
+
         const billAlpha = mgAlpha * smoothstep(0.0, 0.06, age) * (1.0 - smoothstep(0.76, 1.0, age))
         b.mat.uniforms.uOpacity.value = billAlpha
         b.mat.uniforms.uKick.value = kick75
         b.mat.uniforms.uLightC.value = mLightC
+        b.mat.uniforms.uNeonPulse.value = clamp(billNeon, 0, 1.2)
       }
     }
 

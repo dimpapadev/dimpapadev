@@ -1,31 +1,33 @@
-import heartLinesSrc from './assets/exit-heart-lines.webp'
-import heartMaskSrc from './assets/exit-heart-mask.webp'
+import thomFigureSrc from './assets/exit-thom-figure.webp'
+import thomContourSrc from './assets/exit-thom-contour.webp'
+import thomPureLightSrc from './assets/exit-thom-purelight.webp'
+import donwoodSkySrc from './assets/exit-donwood-sky.webp'
 import okcLostChildSrc from './assets/exit-okc-lostchild.webp'
 import okcEscapeSrc from './assets/exit-okc-escape.webp'
 import okcHighwaySrc from './assets/exit-okc-highway.webp'
 
 // ============================================================================
-// ExitMusicScene — Poetic Night-Sky Lyric Wall & Beating Anatomical Heart
+// ExitMusicScene — Poetic Night-Sky Lyric Wall, Donwood Sky Wash &
+//   Sequencing Thom Yorke -> Pure-Light Celestial Transformation
 //   Rendered onto an offscreen canvas and mounted natively in WebGL at z = -3.4
 //   strictly BEHIND the architectural window mullions & matte-black curtains!
 //
-//   Aesthetic & Details:
-//   • Slow, hypnotic, zero-jitter hand-drawn lyric rows ("Amatic SC") with
-//     depth-of-field opacity hierarchy & drifting starlight shimmer, cleanly
-//     parting around the anatomical heart's silhouette
-//   • Luminous velvet-core beating anatomical heart (silky slow lub-dub breath)
-//     smoothly cycling across rich twilight palette hues (arterial crimson ->
-//     Aegean amber-gold -> OK Computer glacier-cyan -> twilight rose)
-//   • Fine counter-rotating celestial astrolabe rings framing the heart
-//   • Graceful delicate ECG heartbeat pulse wave gliding along the Aegean horizon
-//   • Soft starlight ember motes rising slowly from the heart's crown into the sky
+//   4-Act Musical & Visual Arc (strictly locked to real YouTube playback time):
+//   • Act I   (0:00 – 1:26.5): Cracking sun -> ghostly acoustic apparition of
+//     Thom Yorke rises at 0:23.5 ("WAKE FROM YOUR SLEEP") with delicate
+//     traveling light contours over his guitar & singing silhouette, framed by
+//     flowing Amatic SC sky lyrics & subtle Donwood twilight washes.
+//   • Act II  (1:26.5 – 2:49.8): Mellotron choir ("BREATHE, KEEP BREATHING") —
+//     sequencing cyan/magenta chromatic light-echo trails ripple outward from
+//     Thom as his figure begins illuminating from within.
+//   • Act III (2:50.0 – 3:51.5): Full fuzz-bass & drum climax ("NOW WE ARE ONE
+//     IN EVERLASTING PEACE") — Thom's solid form dissolves into PURE INCANDESCENT
+//     LIGHT, radiating solar rays & pure-light shockwaves that mesh seamlessly
+//     into the Donwood cosmic sky, god-rays, and thunderstorm sequence!
+//   • Act IV  (3:51.5 – END): Whispered outro ("WE HOPE THAT YOU CHOKE") —
+//     exhales calmly back into a fragile starlight apparition fading to night.
 // ============================================================================
 
-// Exact official synced timestamps for Radiohead — "Exit Music (For a Film)" (OK Computer / YouTube eVUHlIato6o)
-//   0:00–0:23.5: Quiet acoustic intro (sun cracks & splits open -> heart arrives right on "WAKE FROM YOUR SLEEP"!)
-//   1:26.5:      Mellotron choir enters ("BREATHE, KEEP BREATHING")
-//   2:50.0:      Exact drum & fuzz-bass liftoff ("AND YOU CAN LAUGH")
-//   3:52.0:      Drums drop out into quiet whispered outro
 const EXIT_LYRICS_TIMELINE = [
   { start: 0.0,   end: 23.5,  text: 'EXIT MUSIC (FOR A FILM)' },
   { start: 23.5,  end: 31.4,  text: 'WAKE FROM YOUR SLEEP' },
@@ -48,12 +50,12 @@ const EXIT_LYRICS_TIMELINE = [
   { start: 216.8, end: 270.0, text: 'WE HOPE THAT YOU CHOKE' },
 ]
 
-// Rich, slow-cycling jewel-toned studio twilight palette (no harsh disco flashes!)
-const HEART_PALETTE = [
-  [240, 62, 74],   // Velvet arterial crimson
-  [238, 152, 82],  // Warm Aegean dusk gold-amber
-  [112, 198, 240], // OK Computer glacier ice-cyan
-  [218, 98, 146],  // Melancholic twilight rose
+// Rich nocturnal Radiohead palette (OK Computer glacier-cyan, twilight magenta-rose, warm amber, arterial crimson)
+const LIGHT_PALETTE = [
+  [112, 212, 248], // OK Computer glacier ice-cyan
+  [234, 86, 148],  // Live stage twilight magenta-rose
+  [242, 162, 86],  // Donwood warm dusk amber-gold
+  [240, 66, 84],   // Arterial climax crimson
 ]
 
 function lerp(a, b, t) {
@@ -74,10 +76,14 @@ export class ExitMusicScene {
     this._lastSongSec = 0
     this._lastMs = performance.now()
 
-    this.heartLinesImg = new Image()
-    this.heartLinesImg.src = heartLinesSrc
-    this.heartMaskImg = new Image()
-    this.heartMaskImg.src = heartMaskSrc
+    this.thomFigureImg = new Image()
+    this.thomFigureImg.src = thomFigureSrc
+    this.thomContourImg = new Image()
+    this.thomContourImg.src = thomContourSrc
+    this.thomPureLightImg = new Image()
+    this.thomPureLightImg.src = thomPureLightSrc
+    this.donwoodSkyImg = new Image()
+    this.donwoodSkyImg.src = donwoodSkySrc
     this.okcLostChildImg = new Image()
     this.okcLostChildImg.src = okcLostChildSrc
     this.okcEscapeImg = new Image()
@@ -85,21 +91,23 @@ export class ExitMusicScene {
     this.okcHighwayImg = new Image()
     this.okcHighwayImg.src = okcHighwaySrc
 
-    // Reusable offscreen buffer for smooth dynamic color tinting of the anatomical heart linework
-    this.tintCanvas = document.createElement('canvas')
-    this.tintCtx = this.tintCanvas.getContext('2d')
+    // Reusable offscreen tinting buffers for chromatic & pure-light Thom contour passes
+    this.tintCanvasA = document.createElement('canvas')
+    this.tintCtxA = this.tintCanvasA.getContext('2d')
+    this.tintCanvasB = document.createElement('canvas')
+    this.tintCtxB = this.tintCanvasB.getContext('2d')
 
-    // Gentle floating starlight ember particles rising slowly from the beating heart & cracking sun
-    this.sparks = Array.from({ length: 24 }, (_, i) => ({
-      phase: i / 24,
-      speed: 0.052 + (i % 5) * 0.013,
+    // Gentle floating starlight ember particles rising slowly from the cracking sun & Thom's light crown
+    this.sparks = Array.from({ length: 28 }, (_, i) => ({
+      phase: i / 28,
+      speed: 0.052 + (i % 5) * 0.014,
       spreadX: ((i * 37) % 100) / 100 - 0.5,
       size: 1.3 + (i % 4) * 0.72,
       swayAmp: 10 + (i % 4) * 7,
       swayFreq: 0.55 + (i % 3) * 0.25,
     }))
 
-    // Delicate winter-chill moonlight motes / falling tears ("THE DRYING OF YOUR TEARS" / "THERE'S SUCH A CHILL")
+    // Delicate winter-chill moonlight motes / falling tears
     this.chillDrops = Array.from({ length: 28 }, (_, i) => ({
       x: ((i * 61.7 + 13) % 100) / 100,
       phase: (i * 0.137) % 1,
@@ -108,18 +116,14 @@ export class ExitMusicScene {
       drift: -0.025 + (i % 3) * 0.012,
     }))
 
-    // 8 organic branching arterial capillary tendrils radiating from the heart during Act III (2:50+ climax!)
-    this.veins = Array.from({ length: 8 }, (_, i) => {
-      const baseAngle = (i / 8) * Math.PI * 2 + ((i % 2 === 0 ? 1 : -1) * 0.18)
-      return {
-        angle: baseAngle,
-        lenScale: 0.95 + (i % 3) * 0.28,
-        curve: ((i % 2 === 0 ? 1 : -1) * (0.28 + (i % 4) * 0.09)),
-        branchAt: 0.48 + (i % 3) * 0.12,
-        branchDir: i % 2 === 0 ? 0.44 : -0.44,
-        phase: i * 0.85,
-      }
-    })
+    // 10 radial celestial light-filaments blooming outward as Thom transforms into pure light at Act III!
+    this.lightRays = Array.from({ length: 10 }, (_, i) => ({
+      angle: -Math.PI * 0.94 + (i / 9) * Math.PI * 0.88 + ((i % 2 === 0 ? 1 : -1) * 0.04),
+      lenScale: 0.88 + (i % 3) * 0.28,
+      width: 14 + (i % 4) * 9,
+      phase: i * 0.92,
+      isMagenta: i % 2 === 1,
+    }))
 
     this.width = 0
     this.height = 0
@@ -147,23 +151,22 @@ export class ExitMusicScene {
     return EXIT_LYRICS_TIMELINE[EXIT_LYRICS_TIMELINE.length - 1].text
   }
 
-  _getHeartRgb(t, climax) {
+  _getLightRgb(t, climax) {
     if (climax > 0.35) {
-      const p = 0.5 + 0.5 * Math.sin(t * 1.1)
+      const p = 0.5 + 0.5 * Math.sin(t * 1.15)
       return [
-        Math.round(lerp(244, 255, p)),
-        Math.round(lerp(52, 102, p)),
-        Math.round(lerp(66, 98, p)),
+        Math.round(lerp(182, 255, p)),
+        Math.round(lerp(226, 206, p)),
+        Math.round(lerp(255, 232, p)),
       ]
     }
-    // Unhurried, deeply hypnotic ~28-second smooth color cycle across the palette
-    const cycle = (t * 0.045) % HEART_PALETTE.length
+    const cycle = (t * 0.045) % LIGHT_PALETTE.length
     const i0 = Math.floor(cycle)
-    const i1 = (i0 + 1) % HEART_PALETTE.length
+    const i1 = (i0 + 1) % LIGHT_PALETTE.length
     const f = cycle - i0
     const sf = f * f * (3 - 2 * f)
-    const c0 = HEART_PALETTE[i0]
-    const c1 = HEART_PALETTE[i1]
+    const c0 = LIGHT_PALETTE[i0]
+    const c1 = LIGHT_PALETTE[i1]
     return [
       Math.round(lerp(c0[0], c1[0], sf)),
       Math.round(lerp(c0[1], c1[1], sf)),
@@ -171,23 +174,22 @@ export class ExitMusicScene {
     ]
   }
 
-  _getTintedHeart(rgb) {
-    if (!this.heartLinesImg.complete || !this.heartLinesImg.naturalWidth) return null
-    const iw = this.heartLinesImg.naturalWidth
-    const ih = this.heartLinesImg.naturalHeight
-    if (this.tintCanvas.width !== iw || this.tintCanvas.height !== ih) {
-      this.tintCanvas.width = iw
-      this.tintCanvas.height = ih
+  _getTintedSprite(img, rgb, bufCanvas, bufCtx) {
+    if (!img.complete || !img.naturalWidth) return null
+    const iw = img.naturalWidth
+    const ih = img.naturalHeight
+    if (bufCanvas.width !== iw || bufCanvas.height !== ih) {
+      bufCanvas.width = iw
+      bufCanvas.height = ih
     }
-    const tc = this.tintCtx
-    tc.clearRect(0, 0, iw, ih)
-    tc.globalCompositeOperation = 'source-over'
-    tc.drawImage(this.heartLinesImg, 0, 0, iw, ih)
-    tc.globalCompositeOperation = 'source-in'
-    tc.fillStyle = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`
-    tc.fillRect(0, 0, iw, ih)
-    tc.globalCompositeOperation = 'source-over'
-    return this.tintCanvas
+    bufCtx.clearRect(0, 0, iw, ih)
+    bufCtx.globalCompositeOperation = 'source-over'
+    bufCtx.drawImage(img, 0, 0, iw, ih)
+    bufCtx.globalCompositeOperation = 'source-in'
+    bufCtx.fillStyle = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`
+    bufCtx.fillRect(0, 0, iw, ih)
+    bufCtx.globalCompositeOperation = 'source-over'
+    return bufCanvas
   }
 
   render({ isActive, songSec, beatEnergy }) {
@@ -197,7 +199,6 @@ export class ExitMusicScene {
     this._lastMs = now
 
     const targetOp = isActive ? 1 : 0
-    // Snappy exit fade (7.5x) so switching tracks leaves zero lingering ghosts!
     this.opacity += (targetOp - this.opacity) * Math.min(1, dt * (isActive ? 1.8 : 7.5))
     if (this.opacity < 0.004 && !isActive) {
       if (this.active) {
@@ -212,13 +213,11 @@ export class ExitMusicScene {
       return false
     }
     if (!this.active && isActive) {
-      // Fresh start when OK Computer vinyl is clicked
       this.seqElapsed = 0
       this.curText = EXIT_LYRICS_TIMELINE[0].text
       this.prevText = ''
       this.textBlend = 0
     } else if (isActive && songSec < 0.45 && this._lastSongSec > 2.5) {
-      // User re-clicked OK Computer vinyl to restart the song & sun-crack sequence!
       this.seqElapsed = 0
       this.curText = EXIT_LYRICS_TIMELINE[0].text
       this.prevText = ''
@@ -234,7 +233,7 @@ export class ExitMusicScene {
     const h = this.height
     ctx.clearRect(0, 0, w, h)
 
-    // Strictly locked to real YouTube songSec (never races ahead while YouTube buffers!)
+    // Strictly locked to real YouTube songSec (or URL debug time passed cleanly from main.js)
     const tSong = Math.max(0, songSec)
     const nextLine = this._getCurrentLyric(tSong)
     if (nextLine !== this.curText) {
@@ -246,58 +245,93 @@ export class ExitMusicScene {
       this.textBlend = Math.min(1, this.textBlend + dt * 0.85)
     }
 
-    // 4-Act dramatic progression locked to exact real track cues:
+    // 4-Act dramatic progression locked to exact real Exit Music cues:
     //   0:00–1:26.5: Quiet acoustic intro & verses
-    //   1:26.5–2:49.8: Mellotron choir build ("BREATHE, KEEP BREATHING" / "THERE'S SUCH A CHILL")
+    //   1:26.5–2:49.8: Mellotron choir build ("BREATHE, KEEP BREATHING")
     //   2:50.0–3:51.5: Exact drum & fuzz-bass liftoff crescendo!
-    //   3:51.5–4:24: Quiet whispered outro ("WE HOPE THAT YOU CHOKE" -> breathless fade)
+    //   3:51.5–4:24: Quiet whispered outro ("WE HOPE THAT YOU CHOKE")
     const outroCalm = 1 - Math.max(0, Math.min(1, (tSong - 231.5) / 11))
     const choir = Math.max(0, Math.min(1, (tSong - 86.0) / 68.0)) * (0.20 + 0.80 * outroCalm)
     const climax = Math.max(0, Math.min(1, (tSong - 169.8) / 2.2)) * outroCalm
-    // Lyric-reactive emotional micro-envelopes:
+    // Smooth progressive transformation into PURE LIGHT as song builds (Act I -> Act II -> Act III full fusion!)
+    const pureLightMix = Math.min(1, Math.max(0,
+      0.06
+      + choir * 0.42
+      + climax * 0.56
+    ) * (0.28 + 0.72 * outroCalm))
+
     const tearsEnv = Math.max(0, Math.min(1, (tSong - 30.5) / 2.2)) * (1 - Math.max(0, Math.min(1, (tSong - 41.0) / 3.0)))
     const chillEnv = Math.max(0, Math.min(1, (tSong - 152.5) / 3.0)) * (1 - Math.max(0, Math.min(1, (tSong - 171.5) / 2.5)))
     const frostFactor = Math.max(tearsEnv * 0.72, chillEnv * 1.0, climax * 0.35)
-    // Slow 4.5s cathedral inhale/exhale breath during "BREATHE, KEEP BREATHING" choir section
     const choirBreath = choir * (0.5 + 0.5 * Math.sin(this.elapsed * 1.38))
-    // Crisp 35mm storm-sheet lightning flash on Act III drum/bass peaks
+
     const boltTick = Math.floor(this.elapsed * 1.35)
     const boltSeed = Math.abs(Math.sin(boltTick * 127.1 + 7.13) * 43758.5453) % 1
     const stormFlash = climax * (boltSeed > 0.64 ? Math.pow(Math.max(0, beatEnergy), 1.35) * 0.55 : 0)
 
-    // Synchronized Sun-Crack (0:03.0..0:11.5) -> Sun-Split & Heart Emergence (0:11.5..0:23.5)
-    // Heart finishes rising into center stage right as Thom sings "WAKE FROM YOUR SLEEP" at 0:23.5!
+    // Synchronized Sun-Crack (0:03.0..0:11.5) -> Sun-Split & Thom Yorke Emergence (0:11.5..0:23.5)
     const crackP = Math.max(0, Math.min(1, (tSong - 3.0) / 8.5))
     const emergeRaw = Math.max(0, Math.min(1, (tSong - 11.5) / 12.0))
     const emergeEase = emergeRaw * emergeRaw * (3 - 2 * emergeRaw)
-    const heartAlpha = Math.max(0, Math.min(1, emergeRaw / 0.22))
-    const detailAlpha = Math.max(0, Math.min(1, (emergeRaw - 0.36) / 0.58))
+    const figAlpha = Math.max(0, Math.min(1, emergeRaw / 0.22))
+    const detailAlpha = Math.max(0, Math.min(1, (emergeRaw - 0.34) / 0.58))
     const lyricReveal = Math.max(0, Math.min(1, (tSong - 0.6) / 2.4))
 
-    // Silky, weighted human heartbeat (~56 BPM lub-dub -> intensifies cleanly on 2:50 liftoff!)
-    const heartBpm = 56 + choir * 4 + climax * 12
-    const beatFrac = ((tSong > 0.05 ? tSong : this.elapsed) * heartBpm / 60) % 1
+    // Weighted rhythmic pulse (~56 BPM acoustic -> 60 BPM choir -> 72 BPM climax drums!)
+    const pulseBpm = 56 + choir * 4 + climax * 16
+    const beatFrac = ((tSong > 0.05 ? tSong : this.elapsed) * pulseBpm / 60) % 1
+    const beatCount = ((tSong > 0.05 ? tSong : this.elapsed) * pulseBpm / 60)
     const lub = Math.exp(-Math.pow((beatFrac - 0.10) / 0.095, 2))
     const dub = Math.exp(-Math.pow((beatFrac - 0.30) / 0.085, 2)) * 0.58
-    const cardiac = Math.min(1.15, lub + dub + beatEnergy * 0.16)
+    const cardiac = Math.min(1.15, lub + dub + beatEnergy * 0.18)
 
-    const heartRgb = this._getHeartRgb(this.elapsed, climax)
-    const rgbStr = `${heartRgb[0]}, ${heartRgb[1]}, ${heartRgb[2]}`
+    const lightRgb = this._getLightRgb(this.elapsed, climax)
+    const rgbStr = `${lightRgb[0]}, ${lightRgb[1]}, ${lightRgb[2]}`
 
     const cx = w * 0.5
-    // Heart originates inside the cracking sun (y = h * 0.72) and settles lower (h * 0.51)
-    // so it blends gracefully into the twilight sky with room above for clouds, stars & flowing lyrics!
     const sunCy = h * 0.72
-    const targetCy = h * 0.51 + Math.sin(this.elapsed * 0.48) * 4 * emergeEase
+    const targetCy = h * 0.475 + Math.sin(this.elapsed * 0.52) * 4.5 * emergeEase
     const cy = lerp(sunCy, targetCy, emergeEase)
 
     ctx.save()
     ctx.globalAlpha = this.opacity
 
     // =========================================================================
+    // 0. STANLEY DONWOOD PAINTERLY COSMIC NIGHT-SKY WASH (Strictly SKY ONLY!)
+    //    Weaves Radiohead's Kid A / In Rainbows / OKC painterly texture softly
+    //    into the upper night sky without touching the sea below h * 0.72!
+    // =========================================================================
+    if (this.donwoodSkyImg.complete && this.donwoodSkyImg.naturalWidth) {
+      const donIntro = Math.max(0, Math.min(1, (tSong - 2.0) / 10.0))
+      const donOp = (0.14 * donIntro + 0.14 * choir + 0.24 * climax) * (0.28 + 0.72 * outroCalm)
+      if (donOp > 0.01) {
+        ctx.save()
+        // Hard-safe clip strictly above the Aegean Sea horizon so the sea sequence stays 100% untouched!
+        ctx.beginPath()
+        ctx.rect(0, 0, w, h * 0.73)
+        ctx.clip()
+
+        const skyW = w * 1.12
+        const skyH = h * 0.76
+        const driftX = Math.sin(this.elapsed * 0.11) * w * 0.03
+        const driftY = Math.cos(this.elapsed * 0.09) * h * 0.015
+        ctx.globalCompositeOperation = 'screen'
+        ctx.globalAlpha = this.opacity * donOp * (0.85 + cardiac * 0.22 + stormFlash * 0.35)
+        ctx.drawImage(this.donwoodSkyImg, (w - skyW) * 0.5 + driftX, -h * 0.03 + driftY, skyW, skyH)
+
+        // Secondary subtle counter-drifting Donwood wash swelling during Act II/III pure-light fusion!
+        if (choir > 0.05 || climax > 0.05) {
+          ctx.globalAlpha = this.opacity * (choir * 0.10 + climax * 0.22) * (0.8 + cardiac * 0.3)
+          ctx.translate(w, 0)
+          ctx.scale(-1, 1)
+          ctx.drawImage(this.donwoodSkyImg, (w - skyW) * 0.5 - driftX * 1.3, -h * 0.02 - driftY, skyW, skyH)
+        }
+        ctx.restore()
+      }
+    }
+
+    // =========================================================================
     // 1. ALIVE, GRACEFULLY FLOWING HAND-DRAWN LYRIC WALL IN THE NIGHT SKY
-    //    Smooth opposing horizontal drift (18-26 px/s — clearly alive, zero jitter!)
-    //    + gentle vertical float + moonlight shimmer + crisp line transitions
     // =========================================================================
     const rows = 6
     const topY = h * 0.11
@@ -314,7 +348,6 @@ export class ExitMusicScene {
       for (let r = 0; r < rows; r++) {
         const floatY = Math.sin(this.elapsed * 0.52 + r * 0.95) * 3.8
         const rowY = topY + r * rowStep + floatY + yOffset
-        // Depth-of-field focus: middle rows flanking the heart are crisper & slightly larger
         const distFromFocus = Math.abs((r - 2.3) / 2.6)
         const focusFactor = Math.max(0.32, 1.0 - distFromFocus * 0.54)
         const rowFontSz = Math.round(baseFontSize * (0.90 + focusFactor * 0.15))
@@ -323,17 +356,15 @@ export class ExitMusicScene {
         const unit = `${phrase}        ·        `
         const unitW = Math.max(180, ctx.measureText(unit).width)
 
-        // Smooth, unhurried cinema marquee drift (18–26 px/s: visibly gliding, effortlessly readable!)
         const dir = r % 2 === 0 ? 1 : -1
         const speed = (18.0 + (r % 3) * 4.2 + choir * 5.0 + climax * 10.0) * dir
         const offset = (((this.elapsed * speed + r * 145) % unitW) + unitW) % unitW
 
-        // Gentle traveling moonlight shimmer wave across each row
         const shimmer = 0.80 + 0.20 * Math.sin(this.elapsed * 0.95 + r * 1.15)
-        const rowAlpha = alphaMult * lyricReveal * focusFactor * shimmer * (0.48 + choir * 0.14 + climax * 0.22 + cardiac * 0.06)
+        const rowAlpha = alphaMult * lyricReveal * focusFactor * shimmer * (0.46 + choir * 0.14 + climax * 0.22 + cardiac * 0.06)
 
         ctx.fillStyle = climax > 0.45
-          ? `rgba(255, 242, 240, ${rowAlpha.toFixed(3)})`
+          ? `rgba(255, 246, 250, ${rowAlpha.toFixed(3)})`
           : `rgba(232, 242, 252, ${rowAlpha.toFixed(3)})`
         ctx.shadowColor = climax > 0.45
           ? `rgba(${rgbStr}, ${(rowAlpha * 0.72).toFixed(3)})`
@@ -356,22 +387,20 @@ export class ExitMusicScene {
     }
     drawLyricWall(this.curText, easeIn, (1 - easeIn) * 8)
 
-    // Soft atmospheric vignette mask on the lyric wall so letters melt seamlessly into the sky edges & horizon
+    // Soft atmospheric vignette mask on the lyric wall + Donwood wash so edges melt into the sky & horizon
     ctx.save()
     ctx.globalCompositeOperation = 'destination-in'
-    const edgeGrad = ctx.createRadialGradient(w * 0.5, h * 0.38, Math.min(w, h) * 0.14, w * 0.5, h * 0.40, Math.max(w, h) * 0.56)
+    const edgeGrad = ctx.createRadialGradient(w * 0.5, h * 0.38, Math.min(w, h) * 0.16, w * 0.5, h * 0.40, Math.max(w, h) * 0.58)
     edgeGrad.addColorStop(0, 'rgba(0,0,0,1)')
-    edgeGrad.addColorStop(0.68, 'rgba(0,0,0,0.82)')
-    edgeGrad.addColorStop(1, 'rgba(0,0,0,0.04)')
+    edgeGrad.addColorStop(0.70, 'rgba(0,0,0,0.84)')
+    edgeGrad.addColorStop(1, 'rgba(0,0,0,0.05)')
     ctx.fillStyle = edgeGrad
     ctx.fillRect(0, 0, w, h)
     ctx.restore()
 
     // =========================================================================
     // 1B. GHOSTLY OK COMPUTER ARTWORK DOUBLE-EXPOSURES (Subtle, Lyric-Timed!)
-    //     Composited AFTER the lyric vignette so left/right sky bays stay crisp!
     // =========================================================================
-    // A. Dreamy OK Computer Highway Interchange veil (whispers in from 0:06+, swells on "TODAY WE ESCAPE" & Act III)
     if (this.okcHighwayImg.complete && this.okcHighwayImg.naturalWidth) {
       const hwIntro = Math.max(0, Math.min(1, (tSong - 6.0) / 7.0))
       const hwEscape = Math.max(0, Math.min(1, (tSong - 36.0) / 6.0)) * (1 - Math.max(0, Math.min(1, (tSong - 96.0) / 10.0)))
@@ -389,7 +418,6 @@ export class ExitMusicScene {
       }
     }
 
-    // B. "Lost Child" twin ghostly silhouettes materializing in upper-right sky bay
     if (this.okcLostChildImg.complete && this.okcLostChildImg.naturalWidth) {
       const lcEarly = Math.max(0, Math.min(1, (tSong - 12.0) / 7.0)) * 0.18
       const lcChoir = Math.max(0, Math.min(1, (tSong - 68.0) / 7.0)) * (1 - Math.max(0, Math.min(1, (tSong - 154.0) / 9.0))) * 0.28
@@ -408,7 +436,6 @@ export class ExitMusicScene {
       }
     }
 
-    // C. Safety-diagram Escaping Figures + Airplane + Bold X gliding in lower-right sky bay
     if (this.okcEscapeImg.complete && this.okcEscapeImg.naturalWidth) {
       const escCue1 = Math.max(0, Math.min(1, (tSong - 38.0) / 4.0)) * (1 - Math.max(0, Math.min(1, (tSong - 76.0) / 6.0)))
       const escCueEarly = Math.max(0, Math.min(1, (tSong - 18.0) / 5.0)) * 0.20
@@ -429,24 +456,25 @@ export class ExitMusicScene {
     }
 
     // =========================================================================
-    // 2. FINE CELESTIAL ASTROLABE RINGS & DELICATE HORIZON ECG HEARTBEAT LINE
-    //    Bloom open smoothly as the heart emerges from inside the split sun!
+    // 2. PRE-SPLIT CRACKING SUN, CHOIR VEILS, TEARS/FROST & HORIZON ECG WAVE
     // =========================================================================
     const emergeScale = lerp(0.28, 1.0, emergeEase)
-    const heartBaseH = Math.min(h * 0.36, w * 0.46) * emergeScale
-    const heartAspect = 250 / 420
-    const scaleX = 1.0 + cardiac * (0.048 + climax * 0.036) + choir * 0.03
-    const scaleY = 1.0 + cardiac * (0.060 + climax * 0.044) + choir * 0.03
-    const drawH = heartBaseH * scaleY
-    const drawW = heartBaseH * heartAspect * scaleX
+    const figBaseH = Math.min(h * 0.52, w * 0.66) * emergeScale
+    const figAspect = 520 / 700
+    const breathX = 1.0 + cardiac * (0.022 + climax * 0.024) + choir * 0.022
+    const breathY = 1.0 + cardiac * (0.028 + climax * 0.028) + choir * 0.022
+    const drawH = figBaseH * breathY
+    const drawW = figBaseH * figAspect * breathX
+    // Natural acoustic strumming & singing vocal sway (tightened during pure-light climax!)
+    const thomTilt = Math.sin(this.elapsed * 0.82) * (0.024 + choir * 0.014) * (1.0 - climax * 0.35)
 
-    // Pre-split internal arterial heartbeat glow + rising incandescent fissure sparks inside the cracking sun!
+    // Pre-split internal glow + rising sparks inside the cracking sun (0:03.0..0:11.5)
     if (crackP > 0.01 && emergeEase < 0.88) {
       ctx.save()
       const fissureAlpha = crackP * (1 - emergeEase * 0.85) * (0.55 + cardiac * 0.45)
       const fR = Math.min(w, h) * (0.15 + cardiac * 0.055)
       const fGrad = ctx.createRadialGradient(cx, sunCy, 2, cx, sunCy, fR)
-      fGrad.addColorStop(0, `rgba(255, 236, 226, ${(fissureAlpha * 0.72).toFixed(3)})`)
+      fGrad.addColorStop(0, `rgba(255, 244, 248, ${(fissureAlpha * 0.76).toFixed(3)})`)
       fGrad.addColorStop(0.35, `rgba(${rgbStr}, ${(fissureAlpha * 0.52).toFixed(3)})`)
       fGrad.addColorStop(1, 'rgba(0,0,0,0)')
       ctx.fillStyle = fGrad
@@ -454,7 +482,6 @@ export class ExitMusicScene {
       ctx.arc(cx, sunCy, fR, 0, Math.PI * 2)
       ctx.fill()
 
-      // Rising fine incandescent fissure ember-sparks escaping upward from the cracking sun before the heart breaks free!
       ctx.globalCompositeOperation = 'lighter'
       for (let i = 0; i < 12; i++) {
         const sp = this.sparks[i]
@@ -464,7 +491,7 @@ export class ExitMusicScene {
         const life = Math.sin(p * Math.PI) * fissureAlpha
         const rSpark = Math.max(1.2, sp.size * 1.45)
         const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, rSpark * 2.2)
-        sg.addColorStop(0, `rgba(255, 248, 240, ${(life * 0.90).toFixed(3)})`)
+        sg.addColorStop(0, `rgba(255, 248, 244, ${(life * 0.90).toFixed(3)})`)
         sg.addColorStop(0.32, `rgba(${rgbStr}, ${(life * 0.42).toFixed(3)})`)
         sg.addColorStop(1, 'rgba(0,0,0,0)')
         ctx.fillStyle = sg
@@ -475,7 +502,7 @@ export class ExitMusicScene {
       ctx.restore()
     }
 
-    // Act II Cathedral Mellotron Choir Light-Veils & Breathing Halo ("BREATHE, KEEP BREATHING")
+    // Act II Cathedral Mellotron Choir Light-Veils ("BREATHE, KEEP BREATHING")
     if (choir > 0.02 && detailAlpha > 0.05) {
       ctx.save()
       ctx.globalAlpha = this.opacity * detailAlpha * choir * (0.22 + choirBreath * 0.24)
@@ -487,7 +514,7 @@ export class ExitMusicScene {
         const vg = ctx.createLinearGradient(vx, h * 0.80, vx, h * 0.04)
         vg.addColorStop(0, 'rgba(156, 204, 242, 0)')
         vg.addColorStop(0.35, `rgba(176, 218, 250, ${(0.28 + choirBreath * 0.18).toFixed(3)})`)
-        vg.addColorStop(0.75, `rgba(${rgbStr}, ${(0.12 + climax * 0.14).toFixed(3)})`)
+        vg.addColorStop(0.75, `rgba(${rgbStr}, ${(0.14 + climax * 0.16).toFixed(3)})`)
         vg.addColorStop(1, 'rgba(156, 204, 242, 0)')
         ctx.fillStyle = vg
         ctx.fillRect(vx - vw * 0.5, h * 0.04, vw, h * 0.76)
@@ -495,7 +522,7 @@ export class ExitMusicScene {
       ctx.restore()
     }
 
-    // Lyric-Synced Falling Silver Tears & Winter Chill Frost Motes ("THE DRYING OF YOUR TEARS" / "THERE'S SUCH A CHILL")
+    // Lyric-Synced Falling Silver Tears & Winter Chill Frost Motes
     if (frostFactor > 0.02) {
       ctx.save()
       ctx.globalAlpha = this.opacity * frostFactor * 0.72
@@ -519,72 +546,28 @@ export class ExitMusicScene {
       ctx.restore()
     }
 
-    // Act III (2:50+ Climax): Organic Glowing Arterial Capillaries Blooming Outward from the Heart on Drum/Bass Peaks!
-    if (climax > 0.02 && heartAlpha > 0.2) {
-      ctx.save()
-      ctx.globalAlpha = this.opacity * climax * (0.48 + cardiac * 0.42)
-      ctx.globalCompositeOperation = 'lighter'
-      ctx.translate(cx, cy)
-      for (let i = 0; i < this.veins.length; i++) {
-        const v = this.veins[i]
-        const reach = heartBaseH * (0.58 + v.lenScale * (0.52 + cardiac * 0.24)) * climax
-        const ang = v.angle + Math.sin(this.elapsed * 0.7 + v.phase) * 0.05
-        const cpX = Math.cos(ang + v.curve) * reach * 0.54
-        const cpY = Math.sin(ang + v.curve) * reach * 0.54
-        const endX = Math.cos(ang) * reach
-        const endY = Math.sin(ang) * reach
-
-        const vg = ctx.createLinearGradient(0, 0, endX, endY)
-        vg.addColorStop(0, `rgba(${rgbStr}, 0)`)
-        vg.addColorStop(0.28, `rgba(${rgbStr}, ${(0.62 + cardiac * 0.30).toFixed(3)})`)
-        vg.addColorStop(0.75, `rgba(255, 220, 224, ${(0.34 + stormFlash * 0.45).toFixed(3)})`)
-        vg.addColorStop(1, 'rgba(255, 220, 224, 0)')
-
-        ctx.strokeStyle = vg
-        ctx.lineWidth = 1.45 + cardiac * 0.85
-        ctx.beginPath()
-        ctx.moveTo(Math.cos(ang) * heartBaseH * 0.24, Math.sin(ang) * heartBaseH * 0.24)
-        ctx.quadraticCurveTo(cpX, cpY, endX, endY)
-        ctx.stroke()
-
-        // Secondary delicate tributary fork
-        const bx = cpX * 0.65 + endX * 0.35
-        const by = cpY * 0.65 + endY * 0.35
-        const bAng = ang + v.branchDir
-        const bLen = reach * 0.42
-        ctx.lineWidth = 0.95 + cardiac * 0.45
-        ctx.beginPath()
-        ctx.moveTo(bx, by)
-        ctx.lineTo(bx + Math.cos(bAng) * bLen, by + Math.sin(bAng) * bLen)
-        ctx.stroke()
-      }
-      ctx.restore()
-    }
-
-    // A. Counter-rotating ultra-fine celestial orbital rings framing the heart once it claims center stage
+    // Counter-rotating fine celestial astrolabe rings framing Thom Yorke
     if (detailAlpha > 0.01) {
       ctx.save()
-      ctx.globalAlpha = this.opacity * detailAlpha
-      ctx.translate(cx, cy)
-      const ringExpand = 0.72 + 0.28 * detailAlpha
-      const rOuter = heartBaseH * (0.64 + cardiac * 0.025) * ringExpand
-      const rInner = heartBaseH * (0.55 - cardiac * 0.015) * ringExpand
+      ctx.globalAlpha = this.opacity * detailAlpha * (0.78 + pureLightMix * 0.22)
+      ctx.translate(cx, cy - drawH * 0.04)
+      const ringExpand = 0.76 + 0.24 * detailAlpha + pureLightMix * 0.14
+      const rOuter = figBaseH * (0.54 + cardiac * 0.025) * ringExpand
+      const rInner = figBaseH * (0.46 - cardiac * 0.015) * ringExpand
 
-      // Outer dashed astronomical arc
       ctx.save()
       ctx.rotate(this.elapsed * 0.045)
-      ctx.strokeStyle = `rgba(${rgbStr}, ${(0.24 + cardiac * 0.16).toFixed(3)})`
-      ctx.lineWidth = 1.1
+      ctx.strokeStyle = `rgba(${rgbStr}, ${(0.22 + cardiac * 0.16 + pureLightMix * 0.18).toFixed(3)})`
+      ctx.lineWidth = 1.05
       ctx.setLineDash([4, 10])
       ctx.beginPath()
       ctx.arc(0, 0, rOuter, 0, Math.PI * 2)
       ctx.stroke()
       ctx.restore()
 
-      // Inner slender solid halo arc with 4 tiny cardinal star ticks
       ctx.save()
       ctx.rotate(-this.elapsed * 0.032)
-      ctx.strokeStyle = `rgba(228, 240, 252, ${(0.16 + cardiac * 0.14).toFixed(3)})`
+      ctx.strokeStyle = `rgba(228, 244, 255, ${(0.16 + cardiac * 0.14 + pureLightMix * 0.22).toFixed(3)})`
       ctx.lineWidth = 0.85
       ctx.beginPath()
       ctx.arc(0, 0, rInner, 0.25, Math.PI * 1.15)
@@ -592,18 +575,11 @@ export class ExitMusicScene {
       ctx.beginPath()
       ctx.arc(0, 0, rInner, Math.PI + 0.25, Math.PI * 2.15)
       ctx.stroke()
-      for (let k = 0; k < 4; k++) {
-        const a = (k * Math.PI) / 2
-        ctx.fillStyle = `rgba(${rgbStr}, ${(0.48 + cardiac * 0.35).toFixed(3)})`
-        ctx.beginPath()
-        ctx.arc(Math.cos(a) * rOuter, Math.sin(a) * rOuter, 2.0 + cardiac * 0.8, 0, Math.PI * 2)
-        ctx.fill()
-      }
       ctx.restore()
       ctx.restore()
     }
 
-    // B. Living traveling ECG cardiac pulse wave gliding smoothly along the Aegean horizon seam!
+    // Living traveling horizon pulse wave gliding smoothly along the Aegean horizon seam (h * 0.775)
     if (detailAlpha > 0.01) {
       ctx.save()
       ctx.globalAlpha = this.opacity * detailAlpha * (0.35 + 0.65 * outroCalm)
@@ -611,7 +587,6 @@ export class ExitMusicScene {
       const ecgLeft = w * 0.12
       const ecgRight = w * 0.88
       const ecgSpan = ecgRight - ecgLeft
-      // Smooth traveling heartbeat sweep across the horizon (2-beat cycle -> slows calmly in outro!)
       const sweepU = ((this.elapsed * (0.28 + climax * 0.14)) % 1.24) - 0.12
       const ecgGrad = ctx.createLinearGradient(ecgLeft, ecgY, ecgRight, ecgY)
       ecgGrad.addColorStop(0, `rgba(${rgbStr}, 0)`)
@@ -629,7 +604,6 @@ export class ExitMusicScene {
       for (let i = 0; i <= samples; i++) {
         const u = i / samples
         const x = ecgLeft + u * ecgSpan
-        // Center QRS pulse + traveling secondary phosphor pulse wave
         const dCenter = (u - 0.5) * 16.0
         const dSweep = (u - sweepU) * 18.0
         const qrsC =
@@ -645,7 +619,6 @@ export class ExitMusicScene {
       }
       ctx.stroke()
 
-      // Pinpoint glowing phosphor dot leading the traveling horizon pulse!
       if (sweepU > 0.04 && sweepU < 0.96) {
         const px = ecgLeft + sweepU * ecgSpan
         const pg = ctx.createRadialGradient(px, ecgY, 0, px, ecgY, 9 + cardiac * 6)
@@ -661,105 +634,212 @@ export class ExitMusicScene {
     }
 
     // =========================================================================
-    // 3. UNIFIED VELVET-CORE BEATING ANATOMICAL HEART + RISING STARLIGHT EMBERS
-    //    Emerges smoothly out from inside the split sun to claim center stage!
+    // 3. SEQUENCING THOM YORKE FIGURE -> PURE INCANDESCENT LIGHT TRANSFORMATION!
+    //    Replaces the heart cleanly:
+    //      Act I  -> Ghostly cyan/magenta live figure + traveling contour light
+    //      Act II -> Chromatic kinetic sequencing echoes + rising internal light
+    //      Act III -> Dissolves into PURE LIGHT + radiant sky-meshing solar beams!
     // =========================================================================
-    if (heartAlpha > 0.01) {
-      if (this.heartMaskImg.complete && this.heartMaskImg.naturalWidth) {
-        // Softly part the sky lyrics behind the heart silhouette while letting twilight sky breathe through
-        ctx.save()
-        ctx.globalAlpha = this.opacity * heartAlpha * 0.78
+    if (figAlpha > 0.01) {
+      // 3A. Softly part the sky lyrics right behind Thom (letting pure light mesh freely at Act III!)
+      ctx.save()
+      const partStrength = (1.0 - pureLightMix * 0.65) * 0.58 * figAlpha
+      if (partStrength > 0.02) {
         ctx.globalCompositeOperation = 'destination-out'
-        ctx.drawImage(this.heartMaskImg, cx - drawW * 0.54, cy - drawH * 0.53, drawW * 1.08, drawH * 1.06)
-        ctx.restore()
-
-        // Translucent dark velvet interior core so clouds & moonlight bleed subtly through the heart!
-        ctx.save()
-        ctx.globalAlpha = this.opacity * heartAlpha * 0.48
-        ctx.drawImage(this.heartMaskImg, cx - drawW * 0.50, cy - drawH * 0.50, drawW * 1.00, drawH * 1.00)
-        ctx.restore()
-      }
-
-      // Soft atmospheric internal & external cardiac luminescence
-      ctx.save()
-      ctx.globalAlpha = this.opacity * heartAlpha * 0.85
-      const auraR = drawH * (0.74 + cardiac * 0.20)
-      const aura = ctx.createRadialGradient(cx, cy, drawH * 0.03, cx, cy, auraR)
-      aura.addColorStop(0, `rgba(${rgbStr}, ${(0.22 + cardiac * 0.20 + climax * 0.12).toFixed(3)})`)
-      aura.addColorStop(0.45, `rgba(${rgbStr}, ${(0.08 + cardiac * 0.08).toFixed(3)})`)
-      aura.addColorStop(1, 'rgba(0, 0, 0, 0)')
-      ctx.fillStyle = aura
-      ctx.beginPath()
-      ctx.arc(cx, cy, auraR, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.restore()
-
-      // Gentle rising arterial starlight embers floating slowly upward from the split sun & heart's crown
-      ctx.save()
-      ctx.globalAlpha = this.opacity * heartAlpha * 0.88
-      ctx.globalCompositeOperation = 'lighter'
-      for (let i = 0; i < this.sparks.length; i++) {
-        const sp = this.sparks[i]
-        const p = (this.elapsed * sp.speed + sp.phase) % 1
-        const sx = cx + sp.spreadX * Math.max(drawW, w * 0.12) * 0.95 + Math.sin(this.elapsed * sp.swayFreq + i * 2.1) * sp.swayAmp
-        const sy = cy - drawH * 0.08 - p * h * 0.34
-        const life = Math.sin(p * Math.PI)
-        const sa = life * (0.44 + cardiac * 0.32)
-        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, sp.size * 4.5)
-        g.addColorStop(0, `rgba(255, 248, 244, ${(sa * 0.85).toFixed(3)})`)
-        g.addColorStop(0.38, `rgba(${rgbStr}, ${(sa * 0.60).toFixed(3)})`)
-        g.addColorStop(1, 'rgba(0,0,0,0)')
-        ctx.fillStyle = g
+        const partGrad = ctx.createRadialGradient(cx, cy, drawH * 0.05, cx, cy, drawH * 0.52)
+        partGrad.addColorStop(0, `rgba(0,0,0,${partStrength.toFixed(3)})`)
+        partGrad.addColorStop(0.65, `rgba(0,0,0,${(partStrength * 0.45).toFixed(3)})`)
+        partGrad.addColorStop(1, 'rgba(0,0,0,0)')
+        ctx.fillStyle = partGrad
         ctx.beginPath()
-        ctx.arc(sx, sy, sp.size * 4.5, 0, Math.PI * 2)
+        ctx.arc(cx, cy, drawH * 0.52, 0, Math.PI * 2)
         ctx.fill()
       }
       ctx.restore()
 
-      // Expanding silky cardiac echo-wave + translucent blended glowing anatomical heart linework
-      const tintedHeart = this._getTintedHeart(heartRgb)
-      if (tintedHeart) {
-        if (beatFrac < 0.68 && detailAlpha > 0.1) {
-          const echoP = beatFrac / 0.68
-          const echoScale = 1.01 + echoP * (0.16 + climax * 0.12)
-          const echoW = drawW * echoScale
-          const echoH = drawH * echoScale
+      // 3B. RADIANT PURE-LIGHT SKY-MESHING BEAMS (bloom out of Thom into the night sky as pureLightMix -> 1.0!)
+      if (pureLightMix > 0.14) {
+        const beamPower = Math.max(0, (pureLightMix - 0.14) / 0.86)
+        ctx.save()
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.translate(cx, cy - drawH * 0.14) // Radiating from Thom's singing face, throat & guitar heart!
+        for (let i = 0; i < this.lightRays.length; i++) {
+          const ray = this.lightRays[i]
+          const ang = ray.angle + Math.sin(this.elapsed * 0.42 + ray.phase) * 0.055
+          const pulse = 0.55 + 0.45 * Math.sin(beatCount * Math.PI * 0.5 + ray.phase)
+          const rLen = Math.max(w, h) * (0.34 + beamPower * 0.48) * ray.lenScale * (0.85 + cardiac * 0.25)
+          const rW = ray.width * (0.65 + beamPower * 1.15 + cardiac * 0.45)
+
           ctx.save()
-          ctx.globalAlpha = this.opacity * heartAlpha * detailAlpha * Math.pow(1 - echoP, 2.2) * (0.24 + climax * 0.22)
-          ctx.globalCompositeOperation = 'lighter'
-          ctx.drawImage(tintedHeart, cx - echoW * 0.5, cy - echoH * 0.5, echoW, echoH)
+          ctx.rotate(ang)
+          const rg = ctx.createLinearGradient(0, 0, rLen, 0)
+          const colA = ray.isMagenta ? '242, 118, 182' : '142, 224, 255'
+          const peakA = beamPower * pulse * (0.10 + climax * 0.14 + stormFlash * 0.14)
+          rg.addColorStop(0, `rgba(240, 248, 255, ${(peakA * 0.92).toFixed(3)})`)
+          rg.addColorStop(0.28, `rgba(${colA}, ${(peakA * 0.58).toFixed(3)})`)
+          rg.addColorStop(0.70, `rgba(${rgbStr}, ${(peakA * 0.18).toFixed(3)})`)
+          rg.addColorStop(1, 'rgba(0,0,0,0)')
+          ctx.fillStyle = rg
+          ctx.beginPath()
+          ctx.moveTo(0, -rW * 0.18)
+          ctx.lineTo(rLen, -rW * 1.15)
+          ctx.lineTo(rLen, rW * 1.15)
+          ctx.lineTo(0, rW * 0.18)
+          ctx.closePath()
+          ctx.fill()
           ctx.restore()
         }
+        ctx.restore()
+      }
 
+      // 3C. Wide atmospheric luminescence behind Thom (ethereal halo that meshes into the sky without blowing out white!)
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      const auraR = drawH * (0.58 + pureLightMix * 0.56 + cardiac * 0.14)
+      const aura = ctx.createRadialGradient(cx, cy - drawH * 0.06, drawH * 0.04, cx, cy - drawH * 0.06, auraR)
+      aura.addColorStop(0, `rgba(220, 242, 255, ${(figAlpha * (0.10 + pureLightMix * 0.20 + cardiac * 0.08)).toFixed(3)})`)
+      aura.addColorStop(0.28, `rgba(${rgbStr}, ${(figAlpha * (0.16 + pureLightMix * 0.22 + cardiac * 0.10)).toFixed(3)})`)
+      aura.addColorStop(0.64, `rgba(128, 206, 248, ${(figAlpha * (0.06 + pureLightMix * 0.14)).toFixed(3)})`)
+      aura.addColorStop(1, 'rgba(0, 0, 0, 0)')
+      ctx.fillStyle = aura
+      ctx.beginPath()
+      ctx.arc(cx, cy - drawH * 0.06, auraR, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+
+      // 3D. Rising celestial starlight embers streaming upward from Thom's guitar & singing silhouette
+      ctx.save()
+      ctx.globalAlpha = this.opacity * figAlpha * (0.78 + pureLightMix * 0.22)
+      ctx.globalCompositeOperation = 'lighter'
+      for (let i = 0; i < this.sparks.length; i++) {
+        const sp = this.sparks[i]
+        const p = (this.elapsed * (sp.speed * (1 + climax * 0.65)) + sp.phase) % 1
+        const sx = cx + sp.spreadX * Math.max(drawW, w * 0.14) * (0.85 + pureLightMix * 0.45) + Math.sin(this.elapsed * sp.swayFreq + i * 2.1) * sp.swayAmp
+        const sy = cy + drawH * 0.12 - p * h * (0.38 + pureLightMix * 0.18)
+        const life = Math.sin(p * Math.PI)
+        const sa = life * (0.44 + cardiac * 0.32 + pureLightMix * 0.25)
+        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, sp.size * (4.2 + pureLightMix * 2.2))
+        g.addColorStop(0, `rgba(255, 252, 255, ${(sa * 0.92).toFixed(3)})`)
+        g.addColorStop(0.38, `rgba(${rgbStr}, ${(sa * 0.62).toFixed(3)})`)
+        g.addColorStop(1, 'rgba(0,0,0,0)')
+        ctx.fillStyle = g
+        ctx.beginPath()
+        ctx.arc(sx, sy, sp.size * (4.2 + pureLightMix * 2.2), 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.restore()
+
+      // Prepare tinted luminous contours for dual-chromatic cyan/magenta sequencing!
+      const cyanContour = this._getTintedSprite(this.thomContourImg, [118, 224, 255], this.tintCanvasA, this.tintCtxA)
+      const roseContour = this._getTintedSprite(this.thomContourImg, [248, 102, 168], this.tintCanvasB, this.tintCtxB)
+
+      ctx.save()
+      ctx.translate(cx, cy)
+      ctx.rotate(thomTilt)
+
+      // 3E. SEQUENCING KINETIC ECHO SILHOUETTES (Act I subtle whisper -> Act II choir trails -> Act III pure-light shockwaves!)
+      if (detailAlpha > 0.05 && cyanContour && roseContour) {
+        const seqSpread = (8 + choir * 26 + climax * 48) * (0.45 + 0.55 * Math.sin(beatCount * Math.PI * 0.25))
+        // Twin opposing cyan & magenta sequencing ghosts breathing left & right from Thom!
+        const ghostAlpha = figAlpha * detailAlpha * (0.14 + choir * 0.30 + climax * 0.36) * (0.72 + cardiac * 0.42)
         ctx.save()
-        ctx.globalAlpha = this.opacity * heartAlpha * 0.78
-        ctx.shadowColor = `rgba(${rgbStr}, ${(0.62 + cardiac * 0.28).toFixed(2)})`
-        ctx.shadowBlur = 14 + cardiac * 14 + climax * 10
-        ctx.drawImage(tintedHeart, cx - drawW * 0.5, cy - drawH * 0.5, drawW, drawH)
-        // Subtle luminous arterial blend highlight on lub peak
         ctx.globalCompositeOperation = 'lighter'
-        ctx.globalAlpha = this.opacity * heartAlpha * (0.20 + cardiac * 0.28)
-        ctx.drawImage(tintedHeart, cx - drawW * 0.5, cy - drawH * 0.5, drawW, drawH)
+        ctx.globalAlpha = this.opacity * ghostAlpha
+        ctx.drawImage(cyanContour, -drawW * 0.5 - seqSpread, -drawH * 0.5 - seqSpread * 0.14, drawW, drawH)
+        ctx.drawImage(roseContour, -drawW * 0.5 + seqSpread, -drawH * 0.5 + seqSpread * 0.10, drawW, drawH)
         ctx.restore()
 
-        // Razor-thin 35mm Panavision anamorphic lens flare grazing the beating heart on strong lub peaks!
-        if (detailAlpha > 0.15 && (cardiac > 0.42 || climax > 0.2)) {
+        // Expanding rhythmic pure-light shockwave silhouette rippling outward on every beat!
+        if (beatFrac < 0.72) {
+          const echoP = beatFrac / 0.72
+          const echoS = 1.01 + echoP * (0.16 + choir * 0.12 + climax * 0.26)
+          const ew = drawW * echoS
+          const eh = drawH * echoS
           ctx.save()
-          const flareStrength = Math.max(0, (cardiac - 0.35) * 0.75 + climax * 0.45 + stormFlash * 0.45) * detailAlpha * (0.3 + 0.7 * outroCalm)
-          const flareW = w * (0.38 + cardiac * 0.22 + climax * 0.20)
-          const flareH = 2.6 + climax * 1.8
-          const fg = ctx.createLinearGradient(cx - flareW * 0.5, cy, cx + flareW * 0.5, cy)
-          fg.addColorStop(0, 'rgba(180, 220, 255, 0)')
-          fg.addColorStop(0.32, `rgba(${rgbStr}, ${(flareStrength * 0.28).toFixed(3)})`)
-          fg.addColorStop(0.50, `rgba(255, 248, 246, ${(flareStrength * 0.62).toFixed(3)})`)
-          fg.addColorStop(0.68, `rgba(${rgbStr}, ${(flareStrength * 0.28).toFixed(3)})`)
-          fg.addColorStop(1, 'rgba(180, 220, 255, 0)')
           ctx.globalCompositeOperation = 'lighter'
-          ctx.globalAlpha = this.opacity * heartAlpha
-          ctx.fillStyle = fg
-          ctx.fillRect(cx - flareW * 0.5, cy - flareH * 0.5, flareW, flareH)
+          ctx.globalAlpha = this.opacity * figAlpha * detailAlpha * Math.pow(1 - echoP, 2.1) * (0.20 + choir * 0.20 + climax * 0.45)
+          const echoImg = pureLightMix > 0.48 && this.thomPureLightImg.complete ? this.thomPureLightImg : cyanContour
+          ctx.drawImage(echoImg, -ew * 0.5, -eh * 0.5, ew, eh)
           ctx.restore()
         }
+      }
+
+      // 3F. PHOTOGRAPHIC LIVE THOM YORKE APPARITION (strong in Act I/II, gracefully dissolving into PURE LIGHT in Act III!)
+      if (this.thomFigureImg.complete && this.thomFigureImg.naturalWidth) {
+        const solidWeight = Math.max(0.10, 1.0 - pureLightMix * 0.88)
+        ctx.save()
+        // Use 'screen' as pureLightMix rises so dark shadows vanish into the night sky and ONLY light remains!
+        ctx.globalCompositeOperation = pureLightMix > 0.42 ? 'screen' : 'source-over'
+        ctx.globalAlpha = this.opacity * figAlpha * solidWeight * 0.88
+        ctx.shadowColor = `rgba(${rgbStr}, ${(0.42 + pureLightMix * 0.45).toFixed(2)})`
+        ctx.shadowBlur = 12 + cardiac * 12 + pureLightMix * 18
+        ctx.drawImage(this.thomFigureImg, -drawW * 0.5, -drawH * 0.5, drawW, drawH)
+        ctx.restore()
+      }
+
+      // 3G. SEQUENCING LUMINOUS CONTOUR FILAMENTS (travels across Thom's guitar & singing silhouette!)
+      if (this.thomContourImg.complete && this.thomContourImg.naturalWidth) {
+        ctx.save()
+        ctx.globalCompositeOperation = 'lighter'
+        // Base glowing edge contours tracing his guitar strings, hands & tilted head
+        ctx.globalAlpha = this.opacity * figAlpha * (0.34 + choir * 0.34 + climax * 0.42 + cardiac * 0.22)
+        ctx.shadowColor = `rgba(${rgbStr}, 0.85)`
+        ctx.shadowBlur = 8 + cardiac * 12 + pureLightMix * 14
+        ctx.drawImage(this.thomContourImg, -drawW * 0.5, -drawH * 0.5, drawW, drawH)
+
+        // Sequencing vertical light-scan sweep climbing from his strumming guitar up to his singing voice!
+        const scanY = (1.0 - ((this.elapsed * (0.36 + choir * 0.22 + climax * 0.35)) % 1.0)) * drawH - drawH * 0.5
+        const bandH = drawH * (0.24 + pureLightMix * 0.30)
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(-drawW * 0.55, scanY - bandH * 0.5, drawW * 1.1, bandH)
+        ctx.clip()
+        ctx.globalAlpha = this.opacity * figAlpha * (0.58 + cardiac * 0.35)
+        if (cyanContour) ctx.drawImage(cyanContour, -drawW * 0.5, -drawH * 0.5, drawW, drawH)
+        ctx.restore()
+        ctx.restore()
+      }
+
+      // 3H. PURE INCANDESCENT LIGHT BODY (sculpted pure-light figure — zero blown-out white blob, full silhouette clarity!)
+      if (this.thomPureLightImg.complete && this.thomPureLightImg.naturalWidth && pureLightMix > 0.04) {
+        ctx.save()
+        // Use 'screen' so highlights cap cleanly at luminous ivory-cyan light instead of clipping into a featureless white mass!
+        ctx.globalCompositeOperation = 'screen'
+        ctx.globalAlpha = this.opacity * figAlpha * Math.min(0.84, pureLightMix * (0.62 + cardiac * 0.20))
+        ctx.shadowColor = `rgba(${rgbStr}, ${(0.48 + climax * 0.32).toFixed(2)})`
+        ctx.shadowBlur = 12 + pureLightMix * 16 + cardiac * 8
+        ctx.drawImage(this.thomPureLightImg, -drawW * 0.5, -drawH * 0.5, drawW, drawH)
+
+        // Crisp luminous guitar & face contour re-etched right over the pure-light core so Thom's form reads unmistakably!
+        if (this.thomContourImg.complete && climax > 0.05) {
+          ctx.globalCompositeOperation = 'lighter'
+          ctx.globalAlpha = this.opacity * figAlpha * (0.45 + climax * 0.35 + cardiac * 0.18)
+          ctx.shadowBlur = 6 + cardiac * 6
+          ctx.drawImage(this.thomContourImg, -drawW * 0.5, -drawH * 0.5, drawW, drawH)
+        }
+        ctx.restore()
+      }
+
+      ctx.restore() // end Thom transform
+
+      // 3I. Razor-thin 35mm Panavision anamorphic light flare slicing through Thom's singing head & guitar!
+      if (detailAlpha > 0.15 && (cardiac > 0.36 || pureLightMix > 0.30)) {
+        ctx.save()
+        const flareStrength = Math.max(0, (cardiac - 0.30) * 0.65 + pureLightMix * 0.58 + stormFlash * 0.48) * detailAlpha * (0.3 + 0.7 * outroCalm)
+        const flareW = w * (0.44 + pureLightMix * 0.48 + cardiac * 0.18)
+        const flareH = 2.6 + pureLightMix * 3.2
+        const flareY = cy - drawH * 0.18 // Passes right across Thom's singing voice & mic!
+        const fg = ctx.createLinearGradient(cx - flareW * 0.5, flareY, cx + flareW * 0.5, flareY)
+        fg.addColorStop(0, 'rgba(180, 224, 255, 0)')
+        fg.addColorStop(0.28, `rgba(${rgbStr}, ${(flareStrength * 0.34).toFixed(3)})`)
+        fg.addColorStop(0.50, `rgba(255, 252, 255, ${(flareStrength * 0.78).toFixed(3)})`)
+        fg.addColorStop(0.72, `rgba(${rgbStr}, ${(flareStrength * 0.34).toFixed(3)})`)
+        fg.addColorStop(1, 'rgba(180, 224, 255, 0)')
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.globalAlpha = this.opacity * figAlpha
+        ctx.fillStyle = fg
+        ctx.fillRect(cx - flareW * 0.5, flareY - flareH * 0.5, flareW, flareH)
+        ctx.restore()
       }
     }
 
@@ -767,7 +847,7 @@ export class ExitMusicScene {
     if (stormFlash > 0.04) {
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'
-      ctx.fillStyle = `rgba(210, 232, 255, ${(stormFlash * 0.14).toFixed(3)})`
+      ctx.fillStyle = `rgba(210, 236, 255, ${(stormFlash * 0.15).toFixed(3)})`
       ctx.fillRect(0, 0, w, h)
       ctx.restore()
     }
