@@ -192,14 +192,66 @@ export const POSTER_TRACKS = {
   },
 }
 
+// Kendrick Lamar — DAMN. Floor Vinyl 3-Part Full-Song Trilogy (BLOOD. -> LUST. -> FEAR.)
+export const DAMN_MEDLEY_PARTS = [
+  {
+    id: 'damn',
+    partIndex: 0,
+    posterId: null,
+    visualKey: 'damn',
+    videoId: 'hcnNvy_svTE',
+    startSeconds: 0,
+    fullDurationSec: 118,
+    bpm: 78,
+    title: 'Kendrick Lamar — BLOOD. (DAMN. I/III)',
+    shortLabel: 'DAMN. [I/III · BLOOD.]',
+    vibe: '78 BPM · BLOOD.',
+    isJukebox: false,
+    isPoster: true,
+  },
+  {
+    id: 'damn',
+    partIndex: 1,
+    posterId: null,
+    visualKey: 'damn',
+    videoId: 'qUx8EwR0Otg',
+    startSeconds: 0,
+    fullDurationSec: 308,
+    bpm: 104,
+    title: 'Kendrick Lamar — LUST. (DAMN. II/III)',
+    shortLabel: 'DAMN. [II/III · LUST.]',
+    vibe: '104 BPM · LUST.',
+    isJukebox: false,
+    isPoster: true,
+  },
+  {
+    id: 'damn',
+    partIndex: 2,
+    posterId: null,
+    visualKey: 'damn',
+    videoId: 'jdbQYDkNjfk',
+    startSeconds: 0,
+    fullDurationSec: 460,
+    bpm: 72,
+    title: 'Kendrick Lamar — FEAR. (DAMN. III/III)',
+    shortLabel: 'DAMN. [III/III · FEAR.]',
+    vibe: '72 BPM · FEAR.',
+    isJukebox: false,
+    isPoster: true,
+  },
+]
+
 const DEFAULT_VOLUME = 18
 
 export class AmbientTrack {
-  constructor({ initialVolume = DEFAULT_VOLUME, onStateChange } = {}) {
+  constructor({ initialVolume = DEFAULT_VOLUME, onStateChange, onDamnPartChange } = {}) {
     this.onStateChange = onStateChange
+    this.onDamnPartChange = onDamnPartChange
     // -1 = initial entry ambient (Moby); 0..N-1 = vinyl jukebox tracks
     this.trackIndex = -1
     this.radioheadIndex = -1
+    this.damnPartIndex = 0
+    this._damnSeqTimer = null
     this.customTrack = null
     this.tempTrack = null
     this._preTempCustomTrack = null
@@ -321,7 +373,13 @@ export class AmbientTrack {
             } catch {}
             this._notify()
           } else if (e.data === YTState.ENDED) {
-            // Seamless infinite loop on the active jukebox record
+            // If playing the DAMN. 3-song vinyl trilogy, automatically advance to the next full song!
+            const cur = this.getCurrentTrack()
+            if (cur?.id === 'damn' && !this.tempTrack) {
+              this.nextDamnPart()
+              return
+            }
+            // Seamless infinite loop on all other jukebox / poster records
             try {
               this.player.seekTo(0, true)
               if (!this.userMuted && !this.ducked) this.player.playVideo()
@@ -386,7 +444,47 @@ export class AmbientTrack {
     return this.selectTrack((this.trackIndex + 1) % JUKEBOX_TRACKS.length)
   }
 
+  _clearDamnTimer() {
+    if (this._damnSeqTimer) {
+      clearTimeout(this._damnSeqTimer)
+      this._damnSeqTimer = null
+    }
+  }
+
+  _scheduleNextDamnPart(part) {
+    this._clearDamnTimer()
+    const durMs = Math.max(12, part?.durationSec || 30) * 1000
+    this._damnSeqTimer = setTimeout(() => {
+      this._damnSeqTimer = null
+      const cur = this.getCurrentTrack()
+      if (cur?.id !== 'damn' || this.tempTrack) return
+      const nextIdx = (this.damnPartIndex + 1) % DAMN_MEDLEY_PARTS.length
+      this.startDamnMedley(nextIdx)
+    }, durMs)
+  }
+
+  startDamnMedley(partIndex = 0) {
+    this._clearDamnTimer()
+    const idx = ((partIndex % DAMN_MEDLEY_PARTS.length) + DAMN_MEDLEY_PARTS.length) % DAMN_MEDLEY_PARTS.length
+    this.damnPartIndex = idx
+    const part = DAMN_MEDLEY_PARTS[idx]
+    this.tempTrack = null
+    this.customTrack = part
+    this._startTrack(part)
+    if (typeof this.onDamnPartChange === 'function') this.onDamnPartChange(part)
+    return part
+  }
+
+  nextDamnPart() {
+    return this.startDamnMedley((this.damnPartIndex + 1) % DAMN_MEDLEY_PARTS.length)
+  }
+
+  getDamnPartIndex() {
+    return this.damnPartIndex
+  }
+
   selectTrack(index) {
+    this._clearDamnTimer()
     this.tempTrack = null
     this.customTrack = null
     this.trackIndex = ((index % JUKEBOX_TRACKS.length) + JUKEBOX_TRACKS.length) % JUKEBOX_TRACKS.length
@@ -396,6 +494,7 @@ export class AmbientTrack {
 
   // Play & restart a dedicated framed wall-poster track from 0:00!
   playPosterTrack(posterId) {
+    this._clearDamnTimer()
     const track = POSTER_TRACKS[posterId]
     if (!track) return null
     this.tempTrack = null
@@ -511,7 +610,7 @@ export class AmbientTrack {
         this.player.unMute()
         this.player.setVolume(this.targetVolume)
         this.currentVolume = this.targetVolume
-        this.player.loadVideoById({ videoId: track.videoId, startSeconds: 0 })
+        this.player.loadVideoById({ videoId: track.videoId, startSeconds: track.startSeconds || 0 })
         this.player.playVideo()
       } catch {}
     } else if (!this.ready && !document.querySelector('script[src*="youtube.com/iframe_api"]')) {

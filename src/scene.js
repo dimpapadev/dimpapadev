@@ -16,6 +16,8 @@ import nickWaterhouseGuitarSrc from './assets/nick-waterhouse-guitar.webp'
 import fontainesDcBandSrc from './assets/fontaines-dc-band.webp'
 import thomYorkeImgSrc from './assets/thom-yorke-jigsaw.webp'
 import radioheadFerrymanSrc from './assets/radiohead-ferryman.webp'
+import { HumbleScene } from './humbleScene.js'
+import { DamnScene } from './damnScene.js'
 
 // ============================================================================
 // PixelWorld — Architectural 8-Bit × Photorealistic Aegean Home Studio
@@ -264,6 +266,8 @@ export class PixelWorld {
     this._buildAegeanVista()
     this._buildJukeboxWindowVisuals()
     this._buildExitFerryman()
+    this.humbleScene = new HumbleScene(this.scene)
+    this.damnScene = new DamnScene(this.scene)
     this._buildWoodFloor()
     this._buildArchitecturalWalls()
     this._buildWindowCurtains()
@@ -315,6 +319,7 @@ export class PixelWorld {
       this._fxWeights.macmiller = 0
       this._fxWeights.taflathos = 0
       this._fxWeights.activemember = 0
+      this._fxWeights.kendrick = 0
       if (this.exitMusicMesh) this.exitMusicMesh.visible = false
       if (this.mysteronsMesh) this.mysteronsMesh.visible = false
       if (this.massiveAttackMesh) this.massiveAttackMesh.visible = false
@@ -322,6 +327,8 @@ export class PixelWorld {
       if (this.diabloMesh) this.diabloMesh.visible = false
       if (this.tafLathosMesh) this.tafLathosMesh.visible = false
       if (this.activeMemberMesh) this.activeMemberMesh.visible = false
+      if (this.humbleScene) this.humbleScene.hideImmediate()
+      if (this.damnScene) this.damnScene.hideImmediate()
       if (this.ferrymanMesh) this.ferrymanMesh.visible = false
       if (this.balloonMesh) this.balloonMesh.visible = false
     }
@@ -597,6 +604,37 @@ export class PixelWorld {
     this.activeCrimson = Math.max(0, Math.min(1, crimson))
   }
 
+  setKendrickState(isActive, songSec = 0, beatEnergy = 0) {
+    if (!this.humbleScene) return
+    this.humbleScene.update({
+      isActive: Boolean(isActive) && !this.curtainsForcedOpen,
+      songSec,
+      beatEnergy,
+    })
+  }
+
+  resetKendrick() {
+    this.humbleScene?.reset()
+  }
+
+  setKendrickDebugTime(sec) {
+    this.humbleScene?.setDebugTime(sec)
+  }
+
+  setDamnState(isActive, partIndex = 0, songSec = 0, beatEnergy = 0) {
+    if (!this.damnScene) return
+    this.damnScene.update({
+      isActive: Boolean(isActive) && !this.curtainsForcedOpen,
+      partIndex,
+      songSec,
+      beatEnergy,
+    })
+  }
+
+  resetDamn(partIndex = 0) {
+    this.damnScene?.reset(partIndex)
+  }
+
   setHoveredWallArt(id) {
     this.hoveredWallArt = id || null
   }
@@ -699,6 +737,7 @@ export class PixelWorld {
         uTafRain: { value: 0.0 },
         uActiveFlare: { value: 0.0 },
         uActiveCrimson: { value: 0.0 },
+        uHumbleCathedral: { value: 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -750,6 +789,7 @@ export class PixelWorld {
         uniform float uTafRain;
         uniform float uActiveFlare;
         uniform float uActiveCrimson;
+        uniform float uHumbleCathedral;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -1149,7 +1189,10 @@ export class PixelWorld {
                 float sd = length((uv - vec2(sx, sy)) * vec2(uAspect, 1.0));
                 float spark = exp(-sd * 135.0) * 1.55 + exp(-sd * 36.0) * 0.28;
                 float sFade = smoothstep(0.0, 0.09, sp) * smoothstep(1.0, 0.55, sp);
-                col += mix(vec3(1.0, 0.42, 0.12), uSunCore, fract(fs * 0.41)) * spark * sFade * fxKendrick * (0.65 + uSunBeat * 0.55);
+                col += mix(vec3(1.0, 0.42, 0.12), uSunCore, fract(fs * 0.41)) * spark * sFade * fxKendrick * (0.65 + uSunBeat * 0.55) * (1.0 - uHumbleCathedral);
+              }
+              if (uHumbleCathedral > 0.005) {
+                col = mix(col, vec3(0.015, 0.022, 0.026), uHumbleCathedral * 0.96);
               }
             }
 
@@ -3129,6 +3172,12 @@ export class PixelWorld {
       this.activeMemberMesh.scale.set(winW, winH, 1)
       this.activeMemberMesh.position.set(0, winCenterY, -3.305)
     }
+    if (this.humbleScene) {
+      this.humbleScene.layout(winW, winH, SILL_Y, WIN_TOP_Y, this.winHalfW)
+    }
+    if (this.damnScene) {
+      this.damnScene.layout(winW, winH, SILL_Y, WIN_TOP_Y, this.winHalfW)
+    }
 
     // Floor window sunlight pool ratio
     if (this.floorMat) {
@@ -3715,6 +3764,27 @@ export class PixelWorld {
       this._beatPaletteColor2.lerp(this._tmpArtColor, amw * 0.68)
     }
 
+    // Strictly scoped to Kendrick Lamar "HUMBLE.": Act 1 fiery molten-gold bounce -> Act 2 cool 35mm cathedral spotlight bounce!
+    if (this._fxWeights.kendrick > 0.005) {
+      const kw = this._fxWeights.kendrick
+      const cath = this.humbleScene?.cathedralMix || 0
+      const bGlow = this.humbleScene?.beamGlow || 0
+      this._tmpBeatHarmonic.setHex(cath > 0.45 ? (bGlow > 0.4 ? 0xbec6c0 : 0x5c7276) : 0xe88a32)
+      this._beatPaletteColor.lerp(this._tmpBeatHarmonic, kw * 0.66)
+      this._tmpArtColor.setHex(cath > 0.45 ? 0x1e2c32 : 0x7c2a12)
+      this._beatPaletteColor2.lerp(this._tmpArtColor, kw * 0.68)
+    }
+
+    // Strictly scoped to Kendrick Lamar "DAMN." Trilogy: brooding crimson/obsidian (BLOOD/LUST) -> cold steel noir (FEAR)!
+    if (this.damnScene?.active) {
+      const dw = this.damnScene.fade
+      const isFear = this.damnScene.partIndex === 2
+      this._tmpBeatHarmonic.setHex(isFear ? 0x8ea4b2 : 0xc82422)
+      this._beatPaletteColor.lerp(this._tmpBeatHarmonic, dw * 0.72)
+      this._tmpArtColor.setHex(isFear ? 0x18242c : 0x4e0d10)
+      this._beatPaletteColor2.lerp(this._tmpArtColor, dw * 0.72)
+    }
+
     // Update Aegean panoramic window shader
     const vu = this.vistaMat.uniforms
     vu.uTime.value = t
@@ -3760,6 +3830,7 @@ export class PixelWorld {
     vu.uTafRain.value = this._fxWeights.taflathos > 0.01 ? (this.tafRain || 0) : 0
     vu.uActiveFlare.value = this._fxWeights.activemember > 0.01 ? (this.activeFlare || 0) : 0
     vu.uActiveCrimson.value = this._fxWeights.activemember > 0.01 ? (this.activeCrimson || 0) : 0
+    vu.uHumbleCathedral.value = this._fxWeights.kendrick > 0.01 ? (this.humbleScene?.cathedralMix || 0) : 0
     // Progressive sun-crack/split timer & 4-Act ocean/cinema envelope STRICTLY locked to YouTube's real playback time!
     //   0:00–0:23.5 (Intro):   Sun cracks (3–11.5s) & splits (11.5–23.5s) -> Heart arrives right on "Wake from your sleep"!
     //   0:39–1:26.5 (Verse):   Calm midnight sea gradually deepens (wave 0.16 -> 0.38)
@@ -3944,7 +4015,7 @@ export class PixelWorld {
 
     // Update active Interactive Vinyl Jukebox / Wall Poster Twilight Window Visual (restarts cleanly on every click!)
     if (this.balloonMesh && this.balloonMat && this.balloonMat.uniforms.uMap.value) {
-      if (this.curtainsForcedOpen || this.jukeboxVisualKey === 'exitmusic' || this.jukeboxVisualKey === 'massiveattack' || this.jukeboxVisualKey === 'radiohead' || this.jukeboxEffectKey === 'macmiller' || this.jukeboxEffectKey === 'taflathos' || this.jukeboxEffectKey === 'activemember') {
+      if (this.curtainsForcedOpen || this.jukeboxVisualKey === 'exitmusic' || this.jukeboxVisualKey === 'massiveattack' || this.jukeboxVisualKey === 'radiohead' || this.jukeboxEffectKey === 'macmiller' || this.jukeboxEffectKey === 'taflathos' || this.jukeboxEffectKey === 'activemember' || this.jukeboxEffectKey === 'kendrick' || this.jukeboxEffectKey === 'damn') {
         this.balloonMesh.visible = false
       } else {
         this.balloonMesh.visible = true

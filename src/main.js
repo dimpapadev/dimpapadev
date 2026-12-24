@@ -48,6 +48,16 @@ const volumePctEl = document.getElementById('hud-vol-pct')
 
 const ambient = new AmbientTrack({
   initialVolume: initialVol,
+  onDamnPartChange: (part) => {
+    if (typeof world !== 'undefined' && world) {
+      world.setActiveWallArt(null)
+      world.setJukeboxVisual('damn', 'damn')
+    }
+    if (typeof triggerDamnSpeechBubble === 'function') triggerDamnSpeechBubble()
+    if (part && typeof showToast === 'function') {
+      showToast(`♪ DAMN. TRILOGY — ${part.title}`)
+    }
+  },
   onStateChange: ({ playing, muted, track }) => {
     if (track && typeof PROP_TOOLTIPS !== 'undefined') {
       PROP_TOOLTIPS.vinyl = track.isJukebox
@@ -188,6 +198,7 @@ const PROP_TOOLTIPS = {
   'poster-fontainesdc': '♪ Fontaines D.C. — Starburster · Click poster to play',
   radiohead: '♪ Radiohead — Jigsaw Falling Into Place (In Rainbows LP) · Click vinyl to play',
   okcomputer: '♪ Radiohead — Exit Music (For a Film) (OK Computer LP) · Click vinyl to play',
+  damn: '♪ Kendrick Lamar — DAMN. Trilogy (BLOOD. · LUST. · FEAR.) · Click vinyl to play / next part',
 }
 
 // ---------------- Background Atmospheric WebGL World ----------------
@@ -309,6 +320,24 @@ function runCatAction(action, e) {
   }
 }
 
+let damnSpeechTimer = null
+function triggerDamnSpeechBubble() {
+  if (!speechBubble || redBtnHoverActive || nukeSequence?.active) return
+  if (damnSpeechTimer) clearTimeout(damnSpeechTimer)
+  propSpeechLockUntil = performance.now() + 2800
+  speechBubble.textContent = 'DAMN.'
+  speechBubble.classList.add('damn-callout', 'visible')
+  const head = stage3d.getDevHeadScreen()
+  speechBubble.style.left = `${clampX(head.x)}px`
+  speechBubble.style.top = `${head.y - 10}px`
+  damnSpeechTimer = setTimeout(() => {
+    damnSpeechTimer = null
+    if (!redBtnHoverActive) {
+      speechBubble.classList.remove('visible', 'damn-callout')
+    }
+  }, 2600)
+}
+
 function handlePropClick(propId, e) {
   const cx = e?.clientX || window.innerWidth * 0.5
   const cy = e?.clientY || window.innerHeight * 0.8
@@ -317,6 +346,7 @@ function handlePropClick(propId, e) {
     audio.playClick()
     stage3d.triggerDevWave()
     propSpeechLockUntil = performance.now() + 2800
+    speechBubble.classList.remove('damn-callout')
     speechBubble.textContent = SPEECH_LINES.avatarClick[avatarQuoteIdx % SPEECH_LINES.avatarClick.length]
     avatarQuoteIdx++
     speechBubble.classList.add('visible')
@@ -357,6 +387,7 @@ function handlePropClick(propId, e) {
     const track = ambient.playPosterTrack(propId)
     if (track) {
       if (track.id === 'radiohead' && typeof jigsawScene !== 'undefined') jigsawScene.reset()
+      if (track.id === 'kendrick') world.resetKendrick()
       world.setActiveWallArt(track.posterId || null)
       world.setJukeboxVisual(track.visualKey, track.id)
       stage3d.setAudioPlaying(true)
@@ -366,6 +397,27 @@ function handlePropClick(propId, e) {
       addBonusXp(75, cx, cy - 28, `♪ ${track.shortLabel}`)
       showToast(`${track.posterId ? '♪ WALL RECORD' : '♪ FLOOR VINYL'} — ${track.title}`)
     }
+  } else if (propId === 'damn') {
+    closePetDocks()
+    if (audio.enabled) {
+      audio.stop()
+      document.body.classList.remove('audio-on')
+      toggleAudioBtn?.classList.remove('active')
+      toggleAudioBtn?.setAttribute('aria-pressed', 'false')
+    }
+    if (ambient.targetVolume === 0) applyMasterVolume(DEFAULT_MASTER_VOL, true)
+    const cur = ambient.getCurrentTrack()
+    const urlPartParam = new URLSearchParams(window.location.search).get('damnPart')
+    const initialPart = urlPartParam !== null && urlPartParam !== '' && !Number.isNaN(Number(urlPartParam)) ? Number(urlPartParam) : 0
+    const part = cur?.id === 'damn' ? ambient.nextDamnPart() : ambient.startDamnMedley(initialPart)
+    world.resetDamn(part.partIndex)
+    world.setActiveWallArt(null)
+    world.setJukeboxVisual('damn', 'damn')
+    stage3d.setAudioPlaying(true)
+    enterSceneModeForSong()
+    audio.playClick()
+    stats.studioJams++
+    addBonusXp(75, cx, cy - 28, `♪ ${part.shortLabel}`)
   } else if (propId === 'mpc') {
     closePetDocks()
     ambient.duckBriefly(950)
@@ -1641,6 +1693,9 @@ world.setTafLathosCanvas(tafLathosScene.canvas)
 const activeMemberScene = new ActiveMemberScene()
 world.setActiveMemberCanvas(activeMemberScene.canvas)
 
+// Optional timing helper for auditing Act 1 & Act 2 transitions cleanly
+window.__setHumbleTime = (sec) => world.setKendrickDebugTime(sec)
+
 function updateSkyLyrics(beatEnergy = 0) {
   const cur = ambient.getCurrentTrack()
   const isExit = cur?.id === 'exitmusic' && !nukeSequence?.active
@@ -1650,9 +1705,11 @@ function updateSkyLyrics(beatEnergy = 0) {
   const isDiablo = cur?.id === 'macmiller' && !nukeSequence?.active
   const isTafLathos = cur?.id === 'taflathos' && !nukeSequence?.active
   const isActiveMember = cur?.id === 'activemember' && !nukeSequence?.active
-  const tSec = isExit || isMysterons || isMassive || isJigsaw || isDiablo || isTafLathos || isActiveMember ? ambient.getPlaybackTimeSec() : 0
+  const isKendrick = cur?.id === 'kendrick' && !nukeSequence?.active
+  const isDamn = cur?.id === 'damn' && !nukeSequence?.active
+  const tSec = isExit || isMysterons || isMassive || isJigsaw || isDiablo || isTafLathos || isActiveMember || isKendrick || isDamn ? ambient.getPlaybackTimeSec() : 0
   world.setExitMusicTime(isExit ? tSec : 0)
-  stage3d.setWindowGazeMode(isExit || isMysterons || isMassive || isJigsaw || isDiablo || isTafLathos || isActiveMember)
+  stage3d.setWindowGazeMode(isExit || isMysterons || isMassive || isJigsaw || isDiablo || isTafLathos || isActiveMember || isKendrick || isDamn)
   const dirtyExit = exitMusicScene.render({ isActive: isExit, songSec: isExit ? tSec : 0, beatEnergy })
   world.markExitMusicDirty(dirtyExit && exitMusicScene.active)
   const dirtyMyst = mysteronsScene.render({ isActive: isMysterons, songSec: isMysterons ? tSec : 0, beatEnergy })
@@ -1673,6 +1730,8 @@ function updateSkyLyrics(beatEnergy = 0) {
   const dirtyActive = activeMemberScene.render({ isActive: isActiveMember, songSec: isActiveMember ? tSec : 0, beatEnergy })
   world.setActiveMemberLights(activeMemberScene.lightFlare, activeMemberScene.crimsonEnergy)
   world.markActiveMemberDirty(dirtyActive && activeMemberScene.active)
+  world.setKendrickState(isKendrick, isKendrick ? tSec : 0, beatEnergy)
+  world.setDamnState(isDamn, isDamn ? ambient.getDamnPartIndex() : 0, isDamn ? tSec : 0, beatEnergy)
 }
 
 function syncStaticStageLayout() {
@@ -1784,6 +1843,13 @@ function tick() {
     if (aboutSection && aboutSection.classList.contains('in-view') && radarAnimProgress < 1) {
       radarAnimProgress = Math.min(1, radarAnimProgress + 0.045)
       drawRadar()
+    }
+
+    // Keep programmer speech bubble locked cleanly above his CRT head (whether at desk OR gazing at window!)
+    if (speechBubble.classList.contains('visible')) {
+      const devHead = stage3d.getDevHeadScreen()
+      speechBubble.style.left = `${clampX(devHead.x)}px`
+      speechBubble.style.top = `${devHead.y - 10}px`
     }
 
     // Update only moving elements (dog hotspot, dog bubble/dock, cat sleep state)

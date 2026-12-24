@@ -16,6 +16,7 @@ import fireplaceSrc from './assets/fireplace-studio.webp'
 import mpcMonitorSrc from './assets/mpc-monitor-studio.webp'
 import inRainbowsVinylSrc from './assets/in-rainbows-vinyl.webp'
 import okComputerVinylSrc from './assets/ok-computer-vinyl.webp'
+import damnVinylSrc from './assets/damn-vinyl.webp'
 
 // ============================================================================
 // ForegroundStage — Photorealistic Multi-Pose Cinemagraph Stage
@@ -453,8 +454,9 @@ export class ForegroundStage {
     this._createCinemagraphProp('plant', oliveTreeSrc, 4, 0.13, 242 / 760)
     this._createCinemagraphProp('vinyl', vinylImgSrc, 1, 0.16, 494 / 640)
     this._createCinemagraphProp('lamp', akariLampSrc, 5, 0.21, 369 / 520)
-    this._createCinemagraphProp('radiohead', inRainbowsVinylSrc, 8, 0.25, 480 / 223)
-    this._createCinemagraphProp('okcomputer', okComputerVinylSrc, 9, 0.25, 422 / 191)
+    this._createCinemagraphProp('radiohead', inRainbowsVinylSrc, 8, 0.24, 480 / 223)
+    this._createCinemagraphProp('okcomputer', okComputerVinylSrc, 9, 0.24, 422 / 191)
+    this._createCinemagraphProp('damn', damnVinylSrc, 11, 0.27, 480 / 252)
     this._createCinemagraphProp('cat', catSleepSrc, 3, 0.28, 640 / 540)
     this._createCinemagraphProp('dev', devImgSrc, 0, 0.36, 769 / 790)
     this._createCinemagraphProp('mpc', mpcMonitorSrc, 7, 0.42, 860 / 428)
@@ -618,8 +620,9 @@ export class ForegroundStage {
           { id: 'vinyl',      h: 0.155, x: -aspect * 0.69,    y: -0.618, shW: 0.94, shH: 0.14, shY: 0.014 },
           { id: 'lamp',       h: 0.114, x: aspect * 0.64,     y: -0.648, shW: 0.88, shH: 0.22, shY: 0.032 },
           { id: 'mpc',        h: 0.064, x: -aspect * 0.27,    y: -0.822, shW: 0.94, shH: 0.20, shY: 0.035 },
-          { id: 'radiohead',  h: 0.056, x: -0.078,            y: -0.694, shW: 0.96, shH: 0.42, shY: 0.045 },
-          { id: 'okcomputer', h: 0.056, x:  0.082,            y: -0.694, shW: 0.96, shH: 0.42, shY: 0.045 },
+          { id: 'radiohead',  h: 0.055, x: -0.102,            y: -0.684, shW: 0.96, shH: 0.42, shY: 0.045 },
+          { id: 'okcomputer', h: 0.055, x:  0.102,            y: -0.684, shW: 0.96, shH: 0.42, shY: 0.045 },
+          { id: 'damn',       h: 0.058, x:  0.000,            y: -0.744, shW: 0.96, shH: 0.42, shY: 0.045 },
           { id: 'cat',        h: 0.125, x: aspect * 0.66,     y: -0.896, shW: 0.92, shH: 0.22, shY: 0.032 },
           { id: 'dev',        h: 0.272, x: -aspect * 0.70,    y: -0.946, shW: 0.92, shH: 0.16, shY: 0.055 },
           { id: 'devGaze',    h: 0.305, x: 0.02,              y: -0.862, shW: 1.05, shH: 0.14, shY: 0.022 },
@@ -631,8 +634,9 @@ export class ForegroundStage {
           { id: 'vinyl',      h: 0.305, x: -aspect * 0.385,   y: -0.628, shW: 0.94, shH: 0.14, shY: 0.014 },
           { id: 'lamp',       h: 0.225, x: aspect * 0.38,     y: -0.675, shW: 0.88, shH: 0.22, shY: 0.032 },
           { id: 'mpc',        h: 0.205, x: -aspect * 0.31,    y: -0.825, shW: 0.94, shH: 0.20, shY: 0.035 },
-          { id: 'radiohead',  h: 0.106, x: -0.152,            y: -0.742, shW: 0.96, shH: 0.42, shY: 0.045 },
-          { id: 'okcomputer', h: 0.106, x:  0.152,            y: -0.742, shW: 0.96, shH: 0.42, shY: 0.045 },
+          { id: 'radiohead',  h: 0.098, x: -0.160,            y: -0.708, shW: 0.96, shH: 0.42, shY: 0.045 },
+          { id: 'okcomputer', h: 0.098, x:  0.160,            y: -0.708, shW: 0.96, shH: 0.42, shY: 0.045 },
+          { id: 'damn',       h: 0.104, x:  0.000,            y: -0.795, shW: 0.96, shH: 0.42, shY: 0.045 },
           { id: 'cat',        h: 0.235, x: aspect * 0.59,     y: -0.845, shW: 0.92, shH: 0.22, shY: 0.032 },
           { id: 'dev',        h: 0.625, x: -aspect * 0.72,    y: -0.935, shW: 0.92, shH: 0.16, shY: 0.055 },
           { id: 'devGaze',    h: 0.585, x: 0.04,              y: -0.845, shW: 1.05, shH: 0.14, shY: 0.022 },
@@ -835,6 +839,10 @@ export class ForegroundStage {
   }
 
   getDevHeadScreen() {
+    if (this.windowGazeMode && this.props.devGaze?.group?.visible) {
+      const g = this.props.devGaze
+      return this._worldToScreen(g.group.position.x, g.group.position.y + g.h * 0.98)
+    }
     const p = this.props.dev
     return this._worldToScreen(p.group.position.x + p.w * 0.08, p.group.position.y + p.h * 0.96)
   }
