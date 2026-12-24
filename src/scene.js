@@ -209,6 +209,7 @@ export class PixelWorld {
     this.curtainSway = 0
     this.curtainsForcedOpen = false
     this.sceneViewOpen = false
+    this.mullionVis = 1.0
     this.jukeboxVisualKey = 'balloonerism'
     this.jukeboxEffectKey = 'none'
     this.jukeboxVisualStart = 0
@@ -722,6 +723,7 @@ export class PixelWorld {
         uniform vec3 uAccent;
         uniform float uSunBeat;
         uniform vec3 uBeatColor;
+        uniform float uMullionVis;
         uniform vec3 uBeatColor2;
         uniform float uBeatPhase;
         uniform vec4 uFxWeightsA;
@@ -2545,6 +2547,7 @@ export class PixelWorld {
         uFireScreenU: { value: 0.5 },
         uSunBeat: { value: 0.0 },
         uBeatColor: { value: new THREE.Color(THEMES[0].accent) },
+        uMullionVis: { value: 1.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -2565,6 +2568,7 @@ export class PixelWorld {
         uniform float uFireScreenU;
         uniform float uSunBeat;
         uniform vec3 uBeatColor;
+        uniform float uMullionVis;
 
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -2654,9 +2658,9 @@ export class PixelWorld {
           vec3 hearthGold = vec3(1.0, 0.78, 0.38);
           col += (hearthWarm * firePool * 0.30 + hearthGold * fireCore * 0.18) * uFireFlicker * (0.72 + 0.28 * satin);
 
-          // Subtle soft mullion shadow lines cast gently across the floor
+          // Subtle soft mullion shadow lines cast gently across the floor (fade out with mullions in Scene Mode!)
           float m1 = exp(-pow((abs(uv.x - 0.5) - uWinHalfRatio * 0.17) * 55.0, 2.0));
-          col *= (1.0 - m1 * windowPool * 0.14);
+          col *= (1.0 - m1 * windowPool * 0.14 * uMullionVis);
 
           // Gentle ambient occlusion darkening right under the baseboard wall seam
           float wallAO = smoothstep(1.0, 0.86, uv.y);
@@ -2744,8 +2748,9 @@ export class PixelWorld {
     this.frameBottom = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.024), trimMat)
     this.frameLeft = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 1), trimMat)
     this.frameRight = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 1), trimMat)
-    this.mullionL = new THREE.Mesh(new THREE.PlaneGeometry(0.014, 1), trimMat)
-    this.mullionR = new THREE.Mesh(new THREE.PlaneGeometry(0.014, 1), trimMat)
+    this.mullionMat = new THREE.MeshBasicMaterial({ color: 0x0b0d14, transparent: true, opacity: 1.0 })
+    this.mullionL = new THREE.Mesh(new THREE.PlaneGeometry(0.014, 1), this.mullionMat)
+    this.mullionR = new THREE.Mesh(new THREE.PlaneGeometry(0.014, 1), this.mullionMat)
 
     // Warm sunset light catching the inner vertical window jambs
     this.jambGlowL = new THREE.Mesh(new THREE.PlaneGeometry(0.028, 1), revealGlowMat)
@@ -2843,6 +2848,7 @@ export class PixelWorld {
         uniform float uFireFlicker;
         uniform float uSunBeat;
         uniform vec3 uBeatColor;
+        uniform float uMullionVis;
         uniform float uBeatPhase;
 
         vec4 renderPanel(vec2 uv, float edge, float sideSign) {
@@ -3840,6 +3846,18 @@ export class PixelWorld {
     const openVel = (this.curtainOpen - prevOpen) / Math.max(0.008, dt)
     this.curtainSway += (Math.max(-1, Math.min(1, openVel * 0.45)) - this.curtainSway) * Math.min(1, dt * 6.0)
 
+    // Smoothly remove the 2 interior vertical window mullions whenever Scene Mode is active
+    // (including clicking SCENE, any wall poster, floor vinyl, turntable jukebox, or Red Button!)
+    const targetMullion = openForced ? 0.0 : 1.0
+    this.mullionVis += (targetMullion - this.mullionVis) * Math.min(1, dt * 7.0)
+    if (Math.abs(this.mullionVis - targetMullion) < 0.005) this.mullionVis = targetMullion
+    if (this.mullionMat && this.mullionL && this.mullionR) {
+      this.mullionMat.opacity = this.mullionVis
+      const showMullions = this.mullionVis > 0.01
+      this.mullionL.visible = showMullions
+      this.mullionR.visible = showMullions
+    }
+
     // Live organic hearth firelight flicker (flares warmly when user stokes the fireplace!)
     if (this.fireStokeBoost > 0) {
       this.fireStokeBoost = Math.max(0, this.fireStokeBoost - dt * 0.55)
@@ -3872,6 +3890,7 @@ export class PixelWorld {
     this.floorMat.uniforms.uFireFlicker.value = fireFlicker
     this.floorMat.uniforms.uSunBeat.value = this.sunBeat
     this.floorMat.uniforms.uBeatColor.value.copy(this._beatPaletteColor)
+    this.floorMat.uniforms.uMullionVis.value = this.mullionVis
 
     // Update recessed ceiling cove light & warm architectural wall sconces harmoniously with active beat pattern
     if (this.coveWashMat && this.coveStripMat) {
