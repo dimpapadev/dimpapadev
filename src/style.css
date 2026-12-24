@@ -211,6 +211,12 @@ h1.glitch,
   outline: none;
 }
 
+.stage-hotspot[data-prop="radiohead"],
+.stage-hotspot[data-prop="okcomputer"],
+.stage-hotspot[data-prop="damn"] {
+  z-index: 3;
+}
+
 .stage-hotspot:focus-visible {
   outline: 1.5px dashed var(--accent-cyan);
   border-radius: 8px;
