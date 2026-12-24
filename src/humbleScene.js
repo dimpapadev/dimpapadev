@@ -40,12 +40,17 @@ import bust7Src from './assets/humble-bust-7.webp'
 import bustUp0Src from './assets/humble-bust-up-0.webp'
 import bustUp1Src from './assets/humble-bust-up-1.webp'
 import bustUp2Src from './assets/humble-bust-up-2.webp'
+import moneyGunBaseSrc from './assets/humble-moneygun-base.webp'
+import bill0Src from './assets/humble-bill-0.webp'
+import bill1Src from './assets/humble-bill-1.webp'
 import popeKendrickSrc from './assets/humble-pope-kendrick.webp'
 
 const BPM = 75
-const BEAT_SEC = 60 / BPM // 0.80s per 75 BPM half-time 808 hit
-const ACT2_START_SEC = 78.0 // Musical midpoint of HUMBLE. (1:18 -> Verse 2 drop)
-const ACT2_FADE_DUR = 6.0
+const BEAT_SEC = 60 / BPM // 0.80s per 75 BPM half-time 808 hit (150 BPM double-time = 0.40s)
+const ACT2_MONEY_START_SEC = 54.0 // Act 1 (Sea of Heads 0:00-0:54) -> Act 2 (Money Gun 0:54-1:46)
+const ACT2_MONEY_FADE_DUR = 3.5
+const ACT3_CATH_START_SEC = 106.0 // Act 2 (Money Gun) -> Act 3 (Cathedral Finale 1:46-END)
+const ACT3_CATH_FADE_DUR = 4.5
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v))
@@ -454,7 +459,178 @@ function makeKendrickPartMaterial(tex, isFlame = false) {
 }
 
 // ============================================================================
-// ACT 2 — GRAND BEAT-LOCKED BRUTALIST CATHEDRAL & MULTI-SHAFT LIGHT SEQUENCE
+// ACT 2 — OVERHEAD MONEY-GUN CASH CANNON + BEAT-BOUNCING 35MM CHIAROSCURO
+//   Curved 3D paper-bill geometry + dynamic overhead spotlight bounce +
+//   150 BPM cash-cannon muzzle flash strictly locked to the 75/150 BPM beat!
+// ============================================================================
+function createCurvedBillGeometry() {
+  const geo = new THREE.PlaneGeometry(1.0, 0.44, 6, 2)
+  const pos = geo.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) // -0.5 .. +0.5
+    const y = pos.getY(i) // -0.22 .. +0.22
+    // Natural wind-flutter S-curve across the banknote length as it flies out of the cannon!
+    const z = Math.sin(x * Math.PI * 1.45) * 0.085 + Math.cos(y * Math.PI * 2.2) * 0.025
+    pos.setZ(i, z)
+  }
+  geo.computeVertexNormals()
+  return geo
+}
+
+function makeMoneyGunBaseMaterial(tex) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uMap: { value: tex },
+      uOpacity: { value: 0.0 },
+      uTime: { value: 0.0 },
+      uKick: { value: 0.0 },
+      uSnare: { value: 0.0 },
+      uMuzzleFlash: { value: 0.0 },
+      uLightL: { value: 0.4 },
+      uLightC: { value: 0.9 },
+      uLightR: { value: 0.4 },
+      uWinHalfW: { value: 0.92 },
+      uSillY: { value: -0.34 },
+      uWinTopY: { value: 0.90 },
+    },
+    vertexShader: COMMON_VERT,
+    fragmentShader: `
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      uniform sampler2D uMap;
+      uniform float uOpacity;
+      uniform float uTime;
+      uniform float uKick;
+      uniform float uSnare;
+      uniform float uMuzzleFlash;
+      uniform float uLightL;
+      uniform float uLightC;
+      uniform float uLightR;
+      uniform float uWinHalfW;
+      uniform float uSillY;
+      uniform float uWinTopY;
+
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+
+      void main() {
+        if (uOpacity < 0.004) discard;
+        float wx = 1.0 - smoothstep(uWinHalfW - 0.02, uWinHalfW + 0.002, abs(vWorldPos.x));
+        float wyBot = smoothstep(uSillY - 0.002, uSillY + 0.02, vWorldPos.y);
+        float wyTop = 1.0 - smoothstep(uWinTopY - 0.02, uWinTopY + 0.002, vWorldPos.y);
+        float winMask = wx * wyBot * wyTop;
+        if (winMask < 0.005) discard;
+
+        vec4 tex = texture2D(uMap, vUv);
+        vec3 col = tex.rgb;
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+
+        // 1. Deep 35mm cinema chiaroscuro grade matching our HUMBLE. world!
+        col = mix(col * vec3(0.76, 0.80, 0.84), col * vec3(1.06, 1.00, 0.90), smoothstep(0.16, 0.72, lum));
+
+        // 2. BEAT-BOUNCING OVERHEAD STUDIO LIGHTING POOLS (Strictly locked to 75 BPM kick & snare!):
+        //    Left money counter pool, Center Kendrick + Cash Cannon pool, Right counter pool!
+        float poolL = exp(-length((vUv - vec2(0.27, 0.58)) * vec2(2.6, 2.2)) * 1.85);
+        float poolC = exp(-length((vUv - vec2(0.49, 0.52)) * vec2(2.3, 2.0)) * 1.65);
+        float poolR = exp(-length((vUv - vec2(0.69, 0.62)) * vec2(2.6, 2.2)) * 1.85);
+
+        float bounceLight = 0.62 + poolC * (0.42 + uLightC * 0.42 + uKick * 0.28)
+                          + poolL * (uLightL * 0.44)
+                          + poolR * (uLightR * 0.44);
+        col *= bounceLight;
+
+        // Warm incandescent overhead key-sheen kissing the bright $100 bills & counters on the beat!
+        vec3 warmCinema = vec3(1.00, 0.86, 0.64);
+        col += warmCinema * smoothstep(0.25, 0.82, lum) * (poolC * uKick * 0.22 + (poolL * uLightL + poolR * uLightR) * uSnare * 0.16);
+
+        // 3. CRISP CASH-CANNON MUZZLE FLASH right at the black money-gun slot (uv ≈ 0.495, 0.50) on 150 BPM bursts!
+        float mDist = length((vUv - vec2(0.495, 0.505)) * vec2(3.6, 2.4));
+        float mGlow = exp(-mDist * 3.8) * uMuzzleFlash;
+        col += vec3(1.00, 0.90, 0.72) * mGlow * 0.42;
+
+        // Subtle red counter-machine LED blink on the left cash counter (uv ≈ 0.225, 0.61)
+        float ledDist = length((vUv - vec2(0.224, 0.605)) * vec2(18.0, 12.0));
+        col += vec3(1.0, 0.18, 0.12) * exp(-ledDist * 3.2) * (0.4 + uSnare * 0.8);
+
+        // 4. AUTHENTIC 35MM SILVER-HALIDE GRAIN + DEEP OVERHEAD CHIAROSCURO VIGNETTE!
+        float grain = (hash(floor(vUv * vec2(360.0, 220.0)) + floor(uTime * 20.0) * 17.3) - 0.5) * 0.046;
+        col += vec3(grain);
+        float vig = smoothstep(0.36, 1.06, length((vUv - vec2(0.50, 0.50)) * vec2(1.08, 1.08)));
+        col *= (1.0 - vig * (0.64 - uKick * 0.10));
+
+        gl_FragColor = vec4(col, clamp(uOpacity * winMask, 0.0, 0.99));
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+  })
+}
+
+function makeFlyingBillMaterial(tex) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uMap: { value: tex },
+      uOpacity: { value: 0.0 },
+      uKick: { value: 0.0 },
+      uLightC: { value: 0.9 },
+      uWinHalfW: { value: 0.92 },
+      uSillY: { value: -0.34 },
+      uWinTopY: { value: 0.90 },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      uniform sampler2D uMap;
+      uniform float uOpacity;
+      uniform float uKick;
+      uniform float uLightC;
+      uniform float uWinHalfW;
+      uniform float uSillY;
+      uniform float uWinTopY;
+
+      void main() {
+        if (uOpacity < 0.004) discard;
+        float wx = 1.0 - smoothstep(uWinHalfW - 0.025, uWinHalfW + 0.002, abs(vWorldPos.x));
+        float wyBot = smoothstep(uSillY - 0.002, uSillY + 0.025, vWorldPos.y);
+        float wyTop = 1.0 - smoothstep(uWinTopY - 0.025, uWinTopY + 0.002, vWorldPos.y);
+        float winMask = wx * wyBot * wyTop;
+        if (winMask < 0.005) discard;
+
+        vec4 tex = texture2D(uMap, vUv);
+        if (tex.a < 0.04) discard;
+
+        // Real 3D overhead cinema light catching the tumbling curved paper currency!
+        vec3 N = normalize(gl_FrontFacing ? vWorldNormal : -vWorldNormal);
+        vec3 keyDir = normalize(vec3(0.08, 0.28, 0.95));
+        float facing = abs(dot(N, keyDir));
+        float spec = pow(facing, 4.0);
+        // Dark edge shadows when bill flips edge-on, warm ivory-gold cinema flash when catching overhead spotlight!
+        vec3 col = tex.rgb * (0.48 + facing * 0.72) * (0.88 + uLightC * 0.24 + uKick * 0.22);
+        col += vec3(1.0, 0.92, 0.76) * spec * (0.14 + uKick * 0.26);
+
+        gl_FragColor = vec4(col, clamp(tex.a * uOpacity * winMask, 0.0, 0.98));
+      }
+    `,
+    transparent: true,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  })
+}
+
+// ============================================================================
+// ACT 3 — GRAND BEAT-LOCKED BRUTALIST CATHEDRAL & MULTI-SHAFT LIGHT SEQUENCE
 //   Incorporates architectural details directly from the provided HUMBLE. photo:
 //   vaulted ceiling ribs, recessed brutalist double doors & bronze mullions,
 //   6 sequential upper clerestory window slits chasing on beats 1-4, twin
@@ -730,8 +906,9 @@ export class HumbleScene {
     this.parentScene.add(this.root)
 
     this.act1Group = new THREE.Group()
+    this.actMoneyGroup = new THREE.Group()
     this.act2Group = new THREE.Group()
-    this.root.add(this.act1Group, this.act2Group)
+    this.root.add(this.act1Group, this.actMoneyGroup, this.act2Group)
 
     this.winW = 1.84
     this.winH = 1.24
@@ -741,6 +918,7 @@ export class HumbleScene {
 
     this.active = false
     this.fade = 0
+    this.moneyWeight = 0
     this.act2Weight = 0
     this.seqElapsed = 0
     const urlT = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('humbleTime') : null
@@ -784,12 +962,15 @@ export class HumbleScene {
         loadTex(bustUp1Src),
         loadTex(bustUp2Src),
       ],
+      moneyBase: loadTex(moneyGunBaseSrc),
+      bills: [loadTex(bill0Src), loadTex(bill1Src)],
       pope: loadTex(popeKendrickSrc),
       title: createHumbleTitleTexture(),
       ember: createEmberTexture(),
     }
 
     this._buildAct1CrowdAndKendrick()
+    this._buildActMoneyGunSequence()
     this._buildAct2CathedralSequence()
   }
 
@@ -1002,6 +1183,68 @@ export class HumbleScene {
     this.act1Group.add(this.emberPoints)
   }
 
+  // ===========================================================================
+  // BUILD ACT 2: OVERHEAD MONEY-GUN CASH CANNON (44 TRUE 3D TUMBLING $100 BILLS!)
+  // ===========================================================================
+  _buildActMoneyGunSequence() {
+    const mgAspect = 1024 / 540
+    this.moneyBaseMat = makeMoneyGunBaseMaterial(this.tex.moneyBase)
+    this.allWindowMats.push(this.moneyBaseMat)
+    this.moneyBaseMesh = new THREE.Mesh(new THREE.PlaneGeometry(mgAspect, 1), this.moneyBaseMat)
+    this.moneyBaseMesh.position.set(0, 0, -3.62)
+    this.actMoneyGroup.add(this.moneyBaseMesh)
+
+    // 44 True 3D Curved Banknote Meshes launching continuously out of Kendrick's cash-cannon muzzle!
+    const sharedBillGeo = createCurvedBillGeometry()
+    this.billMats = [
+      makeFlyingBillMaterial(this.tex.bills[0]),
+      makeFlyingBillMaterial(this.tex.bills[1]),
+    ]
+    this.allWindowMats.push(this.billMats[0], this.billMats[1])
+
+    this.moneyBills = []
+    const billCount = 44
+    for (let i = 0; i < billCount; i++) {
+      // Dedicated per-bill material clone so each bill fades cleanly on spawn & lens-pass without batch artifacts!
+      const mat = makeFlyingBillMaterial(this.tex.bills[i % 2])
+      this.allWindowMats.push(mat)
+      const mesh = new THREE.Mesh(sharedBillGeo, mat)
+      this.actMoneyGroup.add(mesh)
+
+      // Deterministic pseudo-random fan angles & flutter dynamics shooting downward/outward toward camera!
+      const h1 = Math.sin(i * 12.9898 + 1.23) * 43758.5453
+      const r1 = h1 - Math.floor(h1)
+      const h2 = Math.sin(i * 78.233 + 4.56) * 23421.631
+      const r2 = h2 - Math.floor(h2)
+      const h3 = Math.sin(i * 39.425 + 7.89) * 19381.412
+      const r3 = h3 - Math.floor(h3)
+
+      // Primary fan aims slightly downward-left/center/right over Kendrick's black sweatshirt (just like the photo!)
+      // with ~30% wide high-arc bills fanning across the whole overhead frame!
+      const isWide = (i % 3 === 0)
+      const spreadAng = isWide
+        ? (-Math.PI * 0.5 + (r1 - 0.5) * 2.55)
+        : (-Math.PI * 0.53 + (r1 - 0.5) * 1.28)
+      const speed = isWide ? (0.72 + r2 * 0.52) : (0.58 + r2 * 0.44)
+
+      this.moneyBills.push({
+        mesh,
+        mat,
+        slotOffset: i / billCount,
+        dirX: Math.cos(spreadAng),
+        dirY: Math.sin(spreadAng),
+        speed,
+        spinX: (r1 > 0.5 ? 1 : -1) * (3.2 + r2 * 4.5),
+        spinY: (r2 > 0.5 ? 1 : -1) * (2.6 + r3 * 4.0),
+        spinZ: (r3 > 0.5 ? 1 : -1) * (2.2 + r1 * 3.8),
+        flutterFreq: 5.5 + r2 * 4.5,
+        flutterPhase: r3 * Math.PI * 2,
+        scaleVar: 0.86 + r1 * 0.34,
+        initRotZ: (r2 - 0.5) * 1.1,
+      })
+    }
+  }
+
   _buildAct2CathedralSequence() {
     this.hallMat = makeCathedralHallMaterial()
     this.hallMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.hallMat)
@@ -1144,7 +1387,19 @@ export class HumbleScene {
       r.mesh.scale.set(s * r.flipX, s, s)
     }
 
-    // Layout Act 2 Cathedral Hall, Bowed Pope Kendrick, & Title
+    // Layout Act 2 Money Gun Overhead Plate (cover full window cleanly on both Desktop & Mobile!)
+    const mgAspect = 1024 / 540
+    const mgH = isPortrait ? Math.max(winH * 1.04, (winW * 1.48) / mgAspect) : Math.max(winH * 1.04, (winW * 1.03) / mgAspect)
+    this.moneyBaseH = mgH
+    this.moneyBaseW = mgH * mgAspect
+    this.moneyCenterY = winCenterY
+    this.moneyBaseMesh.scale.set(mgH, mgH, 1)
+    this.moneyBaseMesh.position.set(0, winCenterY, -3.62)
+    // Exact world-space position of the black cash-cannon muzzle slot (u = 0.495, v = 0.505 in plate coords!)
+    this.muzzleX = (0.495 - 0.5) * this.moneyBaseW
+    this.muzzleY = winCenterY + (0.505 - 0.5) * this.moneyBaseH
+
+    // Layout Act 3 Cathedral Hall, Bowed Pope Kendrick, & Title
     this.hallMesh.scale.set(winW + 0.04, winH + 0.04, 1)
     this.hallMesh.position.set(0, winCenterY, -3.66)
     this.hallMat.uniforms.uAspect.value = aspect
@@ -1166,6 +1421,7 @@ export class HumbleScene {
   reset() {
     this.seqElapsed = 0
     this.debugTimeOverride = this.urlDebugTime
+    this.moneyWeight = 0
     this.act2Weight = 0
     this.cathedralMix = 0
     this.beamGlow = 0
@@ -1178,6 +1434,7 @@ export class HumbleScene {
   hideImmediate() {
     this.fade = 0
     this.active = false
+    this.moneyWeight = 0
     this.act2Weight = 0
     this.cathedralMix = 0
     this.beamGlow = 0
@@ -1197,6 +1454,7 @@ export class HumbleScene {
       if (this.fade <= 0.002) {
         this.seqElapsed = 0
         this.debugTimeOverride = null
+        this.moneyWeight = 0
         this.act2Weight = 0
         this.cathedralMix = 0
         this.beamGlow = 0
@@ -1224,12 +1482,19 @@ export class HumbleScene {
     this.smoothBeat += (targetBeat - this.smoothBeat) * Math.min(1, dt * 8.5)
     const sb = this.smoothBeat
 
-    const targetAct2 = smoothstep(ACT2_START_SEC, ACT2_START_SEC + ACT2_FADE_DUR, tStory)
-    this.act2Weight += (targetAct2 - this.act2Weight) * Math.min(1, dt * 4.0)
-    const a2 = this.act2Weight
-    const a1 = 1.0 - a2
+    // 3-ACT TIMELINE: Act 1 (Sea of Heads 0:00-0:54) -> Act 2 (Money Gun 0:54-1:46) -> Act 3 (Cathedral Finale 1:46-END)
+    const enterMoney = smoothstep(ACT2_MONEY_START_SEC, ACT2_MONEY_START_SEC + ACT2_MONEY_FADE_DUR, tStory)
+    const enterCath = smoothstep(ACT3_CATH_START_SEC, ACT3_CATH_START_SEC + ACT3_CATH_FADE_DUR, tStory)
+    const targetMoney = enterMoney * (1.0 - enterCath)
+    const targetCath = enterCath
 
-    this.cathedralMix = a2 * this.fade
+    this.moneyWeight += (targetMoney - this.moneyWeight) * Math.min(1, dt * 4.5)
+    this.act2Weight += (targetCath - this.act2Weight) * Math.min(1, dt * 4.2)
+    const aMoney = this.moneyWeight
+    const a2 = this.act2Weight
+    const a1 = clamp(1.0 - aMoney - a2, 0, 1)
+
+    this.cathedralMix = clamp(aMoney + a2, 0, 1) * this.fade
 
     // =========================================================================
     // ACT 1 UPDATE — NATURAL WEIGHTED HIP-HOP NOD + 5-BEAM REAR LIGHT SHOW!
@@ -1237,7 +1502,7 @@ export class HumbleScene {
     this.act1Group.visible = a1 > 0.005
     if (this.act1Group.visible) {
       const act1Alpha = this.fade * a1
-      const bowOut = smoothstep(ACT2_START_SEC - 3.5, ACT2_START_SEC + 1.5, tStory)
+      const bowOut = smoothstep(ACT2_MONEY_START_SEC - 3.0, ACT2_MONEY_START_SEC + 1.2, tStory)
       const uScale = this.bustUnit || 0.28
 
       // --- A. SEQUENCED 5-BEAM REAR STAGE LIGHT SHOW (Reacting live to the 75 BPM song!) ---
@@ -1342,7 +1607,7 @@ export class HumbleScene {
       this.kHeadMat.uniforms.uSunBeat.value = sb
       this.kHeadMat.uniforms.uBacklight.value = lights[2]
 
-      const flameFade = act1Alpha * kEnter * (1.0 - smoothstep(ACT2_START_SEC - 2.0, ACT2_START_SEC + 2.5, tStory))
+      const flameFade = act1Alpha * kEnter * (1.0 - smoothstep(ACT2_MONEY_START_SEC - 2.0, ACT2_MONEY_START_SEC + 2.0, tStory))
       this.kFlameMat.uniforms.uOpacity.value = flameFade
       this.kFlameMat.uniforms.uTime.value = t
       this.kFlameMat.uniforms.uSunBeat.value = sb
@@ -1447,12 +1712,86 @@ export class HumbleScene {
     }
 
     // =========================================================================
-    // ACT 2 UPDATE — CATHEDRAL VOLUMETRIC GOD-RAY LIGHT SEQUENCE ON POPE KENDRICK
+    // ACT 2 UPDATE — OVERHEAD MONEY-GUN CASH CANNON + BEAT-BOUNCING LIGHTING!
+    // =========================================================================
+    this.actMoneyGroup.visible = aMoney > 0.005
+    if (this.actMoneyGroup.visible) {
+      const mgAlpha = this.fade * aMoney
+      const beatInBarM = Math.floor(totalBeats) % 4
+      const hit150 = Math.exp(-(((totalBeats * 2.0) % 1.0)) * 5.6)
+
+      // 4-Beat Overhead Chiaroscuro Lighting Bounce (strictly locked to 75 BPM kick & snare!):
+      //   Beat 0: Left counter + cash bed -> Beat 1 (Snare): Center Kendrick & Gun ->
+      //   Beat 2: Right counter & masked woman -> Beat 3 (Snare): Full overhead studio flood!
+      const mLightL = (beatInBarM === 0 ? 1.15 : beatInBarM === 3 ? 0.92 : 0.24) * (0.65 + kick75 * 0.45)
+      const mLightC = (beatInBarM === 1 ? 1.25 : beatInBarM === 3 ? 1.10 : 0.72) * (0.72 + kick75 * 0.40)
+      const mLightR = (beatInBarM === 2 ? 1.15 : beatInBarM === 3 ? 0.92 : 0.24) * (0.65 + kick75 * 0.45)
+      const muzzleFlash = clamp(hit150 * 0.75 + kick75 * 0.45, 0, 1.2)
+
+      // Subtle Bolt motion-control camera punch zoom + crisp mechanical snap on every 75 BPM 808 kick!
+      const camZoom = 1.0 + kick75 * 0.022 + Math.sin(totalBeats * Math.PI * 0.25) * 0.010
+      const camTilt = Math.sin(totalBeats * Math.PI * 0.5) * 0.009
+      const mgH = (this.moneyBaseH || 1.28) * camZoom
+      this.moneyBaseMesh.scale.set(mgH, mgH, 1)
+      this.moneyBaseMesh.position.set(0, this.moneyCenterY || 0.28, -3.62)
+      this.moneyBaseMesh.rotation.z = camTilt
+
+      this.moneyBaseMat.uniforms.uOpacity.value = mgAlpha
+      this.moneyBaseMat.uniforms.uTime.value = t
+      this.moneyBaseMat.uniforms.uKick.value = kick75
+      this.moneyBaseMat.uniforms.uSnare.value = snare75
+      this.moneyBaseMat.uniforms.uMuzzleFlash.value = muzzleFlash
+      this.moneyBaseMat.uniforms.uLightL.value = mLightL
+      this.moneyBaseMat.uniforms.uLightC.value = mLightC
+      this.moneyBaseMat.uniforms.uLightR.value = mLightR
+
+      // 44 TRUE 3D CURVED $100 BILLS SHOOTING CONTINUOUSLY OUT OF THE CASH-CANNON MUZZLE!
+      // Launch cycle runs strictly on the 75/150 BPM musical clock (every 4 beats = full stream cycle, ~14 bills/sec!)
+      const streamClock = totalBeats * 0.34 // Smooth rapid-fire cash-cannon stream locked to 75 BPM!
+      const billUnit = Math.min(this.winW, this.winH) * 0.145
+      const mzX = this.muzzleX || 0
+      const mzY = this.muzzleY || 0.28
+
+      for (let i = 0; i < this.moneyBills.length; i++) {
+        const b = this.moneyBills[i]
+        // Age 0.0 (just shot out of black slot!) -> 1.0 (flew close past camera lens & drifted outward!)
+        const age = ((streamClock + b.slotOffset) % 1.0 + 1.0) % 1.0
+        // Decelerating aerodynamic flight curve (explosive launch out of cannon -> floating paper flutter!)
+        const travel = 1.0 - Math.pow(1.0 - age, 2.25)
+        const dist = travel * b.speed * this.winH * (0.95 + kick75 * 0.06)
+
+        // Aerodynamic side-to-side paper flutter wobble perpendicular to flight path
+        const flutter = Math.sin(age * b.flutterFreq * Math.PI + b.flutterPhase) * 0.065 * travel
+        const px = mzX + b.dirX * dist - b.dirY * flutter
+        const py = mzY + b.dirY * dist + b.dirX * flutter
+        // Perspective flight UPWARD TOWARD CAMERA: z = -3.26 (gun muzzle) -> -2.96 (right past the lens!)
+        const pz = -3.26 + Math.pow(age, 0.85) * 0.30
+        const scale = billUnit * b.scaleVar * (0.48 + Math.pow(age, 0.92) * 1.48)
+
+        b.mesh.position.set(px, py, pz)
+        b.mesh.scale.set(scale, scale, scale)
+        // True 3D tumbling spin as the curved paper catches air resistance!
+        b.mesh.rotation.set(
+          age * b.spinX + Math.sin(age * 6.0 + b.flutterPhase) * 0.45,
+          age * b.spinY + Math.cos(age * 5.0 + b.flutterPhase) * 0.40,
+          b.initRotZ + age * b.spinZ
+        )
+
+        // Crisp emergence right out of the black nozzle -> full vivid presence -> soft fade passing the lens!
+        const billAlpha = mgAlpha * smoothstep(0.0, 0.06, age) * (1.0 - smoothstep(0.76, 1.0, age))
+        b.mat.uniforms.uOpacity.value = billAlpha
+        b.mat.uniforms.uKick.value = kick75
+        b.mat.uniforms.uLightC.value = mLightC
+      }
+    }
+
+    // =========================================================================
+    // ACT 3 UPDATE — CATHEDRAL VOLUMETRIC GOD-RAY LIGHT SEQUENCE ON POPE KENDRICK
     // =========================================================================
     this.act2Group.visible = a2 > 0.005
     if (this.act2Group.visible) {
       const act2Alpha = this.fade * a2
-      const t2 = Math.max(0, tStory - ACT2_START_SEC)
+      const t2 = Math.max(0, tStory - ACT3_CATH_START_SEC)
       const isPortrait = (this.winW / Math.max(0.01, this.winH)) < 0.92
 
       // STRICTLY 75 BPM BEAT-LOCKED CATHEDRAL PROCESSION & 4-BAR ARCHITECTURAL LIGHT SEQUENCE!
