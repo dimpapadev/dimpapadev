@@ -388,6 +388,7 @@ function handlePropClick(propId, e) {
     if (track) {
       if (track.id === 'radiohead' && typeof jigsawScene !== 'undefined') jigsawScene.reset()
       if (track.id === 'kendrick') world.resetKendrick()
+      if (track.id === 'jcole') world.resetJCole()
       world.setActiveWallArt(track.posterId || null)
       world.setJukeboxVisual(track.visualKey, track.id)
       stage3d.setAudioPlaying(true)
@@ -1695,8 +1696,13 @@ world.setActiveMemberCanvas(activeMemberScene.canvas)
 
 // Optional timing helpers for auditing multi-act song scenes cleanly
 window.__setHumbleTime = (sec) => world.setKendrickDebugTime(sec)
+window.__setJColeTime = (sec) => world.setJColeDebugTime(sec)
 const _exitUrlT = new URLSearchParams(window.location.search).get('exitTime')
 const _exitDebugStart = _exitUrlT !== null && _exitUrlT !== '' && !Number.isNaN(Number(_exitUrlT)) ? Number(_exitUrlT) : null
+const _jcoleUrlT = new URLSearchParams(window.location.search).get('jcoleTime')
+if (_jcoleUrlT !== null && _jcoleUrlT !== '' && !Number.isNaN(Number(_jcoleUrlT))) {
+  world.setJColeDebugTime(Number(_jcoleUrlT))
+}
 
 function updateSkyLyrics(beatEnergy = 0) {
   const cur = ambient.getCurrentTrack()
@@ -1709,10 +1715,11 @@ function updateSkyLyrics(beatEnergy = 0) {
   const isActiveMember = cur?.id === 'activemember' && !nukeSequence?.active
   const isKendrick = cur?.id === 'kendrick' && !nukeSequence?.active
   const isDamn = cur?.id === 'damn' && !nukeSequence?.active
-  const tSec = isExit || isMysterons || isMassive || isJigsaw || isDiablo || isTafLathos || isActiveMember || isKendrick || isDamn ? ambient.getPlaybackTimeSec() : 0
+  const isJCole = cur?.id === 'jcole' && !nukeSequence?.active
+  const tSec = isExit || isMysterons || isMassive || isJigsaw || isDiablo || isTafLathos || isActiveMember || isKendrick || isDamn || isJCole ? ambient.getPlaybackTimeSec() : 0
   const exitSec = isExit ? (_exitDebugStart !== null ? _exitDebugStart + exitMusicScene.seqElapsed : tSec) : 0
   world.setExitMusicTime(exitSec)
-  stage3d.setWindowGazeMode(isExit || isMysterons || isMassive || isJigsaw || isDiablo || isTafLathos || isActiveMember || isKendrick || isDamn)
+  stage3d.setWindowGazeMode(isExit || isMysterons || isMassive || isJigsaw || isDiablo || isTafLathos || isActiveMember || isKendrick || isDamn || isJCole)
   const dirtyExit = exitMusicScene.render({ isActive: isExit, songSec: exitSec, beatEnergy })
   world.markExitMusicDirty(dirtyExit && exitMusicScene.active)
   const dirtyMyst = mysteronsScene.render({ isActive: isMysterons, songSec: isMysterons ? tSec : 0, beatEnergy })
@@ -1735,6 +1742,7 @@ function updateSkyLyrics(beatEnergy = 0) {
   world.markActiveMemberDirty(dirtyActive && activeMemberScene.active)
   world.setKendrickState(isKendrick, isKendrick ? tSec : 0, beatEnergy)
   world.setDamnState(isDamn, isDamn ? ambient.getDamnPartIndex() : 0, isDamn ? tSec : 0, beatEnergy)
+  world.setJColeState(isJCole, isJCole ? tSec : 0, beatEnergy)
 }
 
 function syncStaticStageLayout() {
